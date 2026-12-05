@@ -7,6 +7,9 @@ Every task is one package and one role. The agent sets up its own branch and wor
 | Test author | [test-author.md](test-author.md) | `You are the test author for Purser package <ID>. Follow docs/agents/test-author.md exactly.` |
 | Builder | [builder.md](builder.md) | `You are the builder for Purser package <ID>. Follow docs/agents/builder.md exactly.` |
 | Reviewer | [reviewer.md](reviewer.md) | `You are the reviewer of pull request #<N> for Purser package <ID>. Follow docs/agents/reviewer.md exactly.` |
+| Orchestrator | [orchestrator.md](orchestrator.md) | `You are the orchestrator of Purser's build. Follow docs/agents/orchestrator.md exactly.` |
+
+The orchestrator, a long-lived Codex thread, starts the other agents and keeps the Notion queue. `python3 -I tools/ready.py` prints every package's next step and owner.
 
 CI: a pull request that changes only Markdown or `docs/` runs the fast `Docs` workflow (briefs, contracts, brief index) instead of the Go and vector checks.
 
@@ -25,7 +28,7 @@ Start every agent in the main checkout (the repository root). It creates its wor
 | Tool | Model and effort |
 | --- | --- |
 | Codex | GPT-6.2 Sol at High: kernel builds (P1-02a to P1-08b), plus the tests and reviews of every package Antigravity builds. Fix CI or review comments in the same chat; use Extra High only in a new chat when a frozen test resists. Never Astra, Max or Ultra. |
-| Antigravity | Gemini 3.8 Flash in Planning mode, highest effort for builds and kernel tests. |
+| Antigravity | Gemini 4 Hydrogen at High (`gemini-4-hydrogen-high` in the CLI). |
 
 Codex writes the tests for, and reviews, the packages Antigravity builds, as the role table in `docs/plan.md` says. `antigravity-2` (a second Antigravity agent in its own chat, which never sees the builder's chat or branch) is still a valid brief value, but no open brief uses it: its test reviews kept finding tests that a correct implementation could not pass.
 
@@ -33,8 +36,9 @@ What the P1-01 bake-off showed: Flash follows the process well, keeps scope and 
 
 The agent needs network access for `git push` and `gh`. If its sandbox blocks the network, approve those commands when it asks.
 
-## What stays with the human
+## Who freezes, merges and decides
 
-- Merging pull requests that change `contracts/`, and every size M or L build.
-- Freezing, for every size: after a review comment that starts with `APPROVE` on the tests pull request, push the tag `frozen/<ID>` at the reviewed commit and close the pull request without merging.
+- The orchestrator freezes tests after Claude's `APPROVE (claude)`, and merges a build when `tools/ready.py` lists it as `merge`: the brief's reviewer approved the head commit (and Claude did too, for every kernel build), and CI is green.
+- Claude merges process, brief and contract PRs. A contract change that adds design, rather than restoring reference behavior, goes to the human first.
+- The human approves designs and makes the decisions only a human can make. The orchestrator lists them in the queue as rows owned by `you`.
 - Removing finished worktrees: `git worktree remove .worktrees/<name>`.
