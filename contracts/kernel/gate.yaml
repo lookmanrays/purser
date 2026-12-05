@@ -31,6 +31,7 @@ interface:
         Assignment  *string
         Witness     *Witness       // observer proof for observation.record (P1-04)
         Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04)
+        Premise     *Premise       // observer proof for assumption.observe (P1-07)
         Attachments map[string]any // launcher-only trusted attachments
     }
 
@@ -50,7 +51,12 @@ interface:
         Environment []byte
     }
 
-    // MaxProofBytes bounds each byte field of a Witness or Criterion.
+    // Premise is the evidence an observer measured for an assumption (reference binding["premise"]).
+    type Premise struct {
+        Artifact []byte
+    }
+
+    // MaxProofBytes bounds each byte field of a Witness, Criterion or Premise.
     const MaxProofBytes = 8 * 1024 * 1024
 
     // ValidCandidate reports whether v is exactly {kind, algorithm, digest} with
@@ -71,10 +77,12 @@ interface:
     func RequestDigest(b Binding, p Proposal) (string, error)
 
     // ReadSet records what an operator read, so the gate can detect stale bases.
-    // Collection reads (a set's insertions and deletions) arrive with P1-07.
+    // Collection records a read of a set (P1-07). changed reports whether one committed
+    // event inserted or removed a member; see Admit's post for how the gate applies it.
     type ReadSet struct{ /* unexported */ }
     func (r *ReadSet) Record(id string)
     func (r *ReadSet) Absent(id string)
+    func (r *ReadSet) Collection(key string, changed func(e codec.Event) bool)
 
     // ArtifactStore is the content-addressed byte store operators use to stage
     // witness bytes. *artifacts.Store (P1-04) implements it; the gate does not
@@ -140,7 +148,8 @@ functions:
   - name: authenticate
     post:
       - "the base checks are unchanged (reference gate.authenticate)"
-      - "at most one of Witness, Criterion and Attachments is set; Witness only with role observer; Criterion only with role verifier"
+      - "at most one of Witness, Criterion, Premise and Attachments is set; Witness only with role observer; Criterion only with role verifier; Premise only with role observer"
+      - "Premise.Artifact is non-empty and at most MaxProofBytes"
       - "every Witness and Criterion byte field is at most MaxProofBytes; empty is allowed"
       - "Witness.Candidate satisfies ValidCandidate; Criterion.Work is a valid ID; Criterion.Observer may be any string"
       - "any violation returns unauthenticated with no receipt, before anything is stored"
@@ -168,6 +177,7 @@ functions:
       - "a non-object op entry fails per-op syntax with invalid_op, in its place in the order (after base validity and scope)"
       - "a read dependency changed after base_revision gives stale_base with conflicts sorted by key"
       - "ops apply in order to tentative state; a rejection discards all tentative events"
+      - "collection reads: the gate reads the verified events after base_revision and, for each collection whose changed function matches any of them, adds the conflict {key, changed: the last matching revision}; record, absence and collection conflicts are merged and sorted by key (reference gate.decide with decisionops.incoming_conflicts), so an insertion and deletion inside one batch still conflicts"
       - "tentative state applies each op's events with Options.Store.Registry(), the registry the store appends and replays with, so an op sees earlier ops' events of any registered type; a tentative event is applied with batch end equal to its own revision, as the reference does"
       - "the receipt event and admitted events form one batch; a rejection is a one-event batch"
       - "a pending outcome records the approval and a needs_principal receipt with the approval ID"
@@ -203,5 +213,4 @@ errors:
   approval_denied: "receipted: the principal denied the approval"
 non_goals:
   - "No identity or role taken from proposal JSON"
-  - "No collection reads yet: no M1 operator reads a set. ReadSet.Collection arrives with the first operators that do (P1-07)"
   - "No retries or scheduling"
