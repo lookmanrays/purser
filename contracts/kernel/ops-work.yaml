@@ -82,8 +82,25 @@ functions:
     errors: [forbidden, not_found, invalid_transition]
     examples:
       - {vector: "golden test_work.test_frontier_from_restart_and_assignment_attenuation"}
+  - name: work.close
+    pre: ["binding role closure, bound to the envelope commitment with no assignment"]
+    post:
+      - "records view.Reads(id), then rechecks the outcome inside the gate transaction; with no current outcome, or when id is the commitment's root (which closes only by work.accept), returns closure_blocked with details {work, reasons}, reasons sorted by (code, refs)"
+      - "already closed: already_decided; otherwise verifies every view.Artifacts(id) digest through the artifact store and emits WorkClosed {id, outcome}"
+    errors: [closure_blocked, already_decided, forbidden, invalid_op, not_found]
+    examples:
+      - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
+  - name: work.accept
+    pre: ["binding role principal with no assignment", "id is the commitment's root, else forbidden"]
+    post:
+      - "records view.Reads(id); no current outcome: closure_blocked; already closed: already_decided; op outcome differs from the current digest: outcome_mismatch"
+      - "verifies view.Artifacts(id), then emits WorkAccepted {id, outcome, principal}, WorkClosed {id, outcome} and CommitmentSatisfied {id: commitment}"
+    errors: [closure_blocked, outcome_mismatch, already_decided, forbidden, invalid_op, not_found]
+    examples:
+      - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
 invariants:
   - "every op records its reads in the ReadSet before deciding"
+  - "P1-05: after every work op in a batch, closed work in the commitment that no longer qualifies reopens with WorkReopened (state submitted with a candidate, assigned with an assignment, else open), repeated to a fixed point; then a satisfied commitment whose root is no longer closed gets CommitmentReopened (workops.reopen_changed). Support-graph transitions (WorkSupportUpdated) are P1-06"
   - "proof bytes over gate.MaxProofBytes fail authentication (unauthenticated, no receipt) before anything is stored"
   - "the result producer is never the observer or verifier of a run over that result"
   - "reducers are registered for every work event type in workevents.py"
@@ -94,6 +111,8 @@ errors:
   invalid_transition: "lifecycle does not allow the op"
   witness_mismatch: "the observer's witness does not match the run, or the observation does not witness the run"
   id_exists: "the obligation ID names a record of another kind"
-  closure_blocked: "P1-05: work.close on ineligible work, with typed reasons"
+  closure_blocked: "P1-05: work.close or work.accept on work with no current outcome, or work.close on the root; details {work, reasons}"
+  outcome_mismatch: "P1-05: work.accept names an outcome digest that is not the current one"
+  already_decided: "P1-05: the work is already closed"
 non_goals:
   - "work.spec is stored, not enforced, until P3 and P4"
