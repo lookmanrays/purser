@@ -11,13 +11,33 @@ import (
 // Binding comes only from trusted ingress, never from proposal JSON.
 type Binding struct {
 	ActorID     string
-	Role        string // principal, planner, executor, observer, verifier, launcher
+	Role        string // principal, intake, planner, executor, observer, verifier, broker
 	PrincipalID string
 	Commitment  *string
 	Assignment  *string
-	Witness     map[string][]byte // observer and verifier witness bytes, by name
-	Attachments map[string]any    // launcher-only trusted attachments
+	Witness     *Witness       // observer proof for observation.record (P1-04)
+	Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04)
+	Attachments map[string]any // unrecognized ingress keys; any entry is unauthenticated
 }
+
+// Witness is what the observer measured (reference binding["witness"]).
+type Witness struct {
+	Candidate   map[string]any // typed candidate identity; see ValidCandidate
+	Definition  []byte
+	Environment []byte
+	Artifact    []byte
+}
+
+// Criterion is a verifier's pinned enrollment (reference binding["criterion"]).
+type Criterion struct {
+	Work        string
+	Observer    string
+	Definition  []byte
+	Environment []byte
+}
+
+// MaxProofBytes bounds each byte field of a Witness, Criterion or Premise.
+const MaxProofBytes = 8 * 1024 * 1024
 
 // Proposal is the envelope for operations to be admitted.
 type Proposal struct {
