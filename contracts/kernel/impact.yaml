@@ -4,50 +4,83 @@ version: 1
 status: draft
 package: internal/kernel/impact
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/view]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection]
 owner: P1-06
 summary: >
-  Pure invalidation: what a contradicted assumption affects, which closed work
-  must reopen after a basis change, and which closures and satisfied
-  commitments no longer hold.
+  The support graph: typed depends_on traversal over one immutable projection.
+  It answers what a contradicted assumption affects, what a work item depends
+  on, which supports are invalid or unmet, and how an automatic generation moves
+  when its acquired inputs change. A line-by-line port of the reference
+  SupportGraph; the view, work operators and decision operators build on it.
 spec_refs:
-  - reference/python/docs/contracts/decisions-v1.md#closure-and-explanation
   - reference/python/purser/kernel/support.py
+  - reference/python/docs/contracts/decisions-v1.md#closure-and-explanation
 vectors:
   - testdata/vectors/purser-v1/lifecycle-v1.json#continuity_overlay
   - testdata/vectors/golden/test_decisions.*
+  - testdata/vectors/golden/test_work.*
 interface:
   go: |
-    type Affected struct {
-        Decisions []string // sorted
-        Work      []string // sorted
-        Edges     []projection.Edge
+    // Graph indexes the depends_on edges of one projection. Every method is pure.
+    type Graph struct{ /* unexported */ }
+
+    func New(p projection.Projection) *Graph
+    func (g *Graph) Incoming(id string) []string // direct dependents, sorted
+    func (g *Graph) Outgoing(id string) []string // direct supports, sorted
+    func (g *Graph) Affected(start string) []string
+    func (g *Graph) Supports(work string) []string
+    func (g *Graph) Decisions(work string) []Decision
+    func (g *Graph) WorkOutcomes(work string) map[string]string // "" means no current outcome
+    func (g *Graph) Acquired(work string) map[string]string
+    func (g *Graph) ChangedOutcomes(work string) []string
+    func (g *Graph) Transition(work string) *Transition // nil when nothing changes
+    func (g *Graph) Issues(work string, reassign bool) []Issue
+    func (g *Graph) EdgesFor(work string) []projection.Edge
+
+    type Decision struct {
+        ID       string
+        Revision int64 // effective_revision
+        Choice   string
+        Support  []string
     }
 
-    func AffectedBy(p projection.Projection, assumptionID string) (Affected, error)
-    func Reopen(p projection.Projection, v *view.View, changed []string) []string
-    func Settle(p projection.Projection, v *view.View) (stale []string, unsatisfied []string)
+    // Transition is the data of a WorkSupportUpdated event.
+    type Transition struct {
+        ID         string
+        Commitment string
+        State      string
+        Generation int64
+        Supports   map[string]string
+        Causes     []string // sorted
+    }
+
+    type Issue struct {
+        Code string   // invalidated_support or unmet_dependency, in that order
+        Refs []string // sorted
+    }
 functions:
-  - name: AffectedBy
+  - name: Affected
     post:
-      - "follows incoming depends_on edges to any depth"
-      - "crosses a decision only when assumptionID is among its triggers"
-      - "terminates on cycles; each ID appears once"
-    errors: [not_found]
+      - "reverse reachability from start over incoming depends_on edges, start excluded, sorted"
+      - "a Decision is entered only when it is not superseded and the record it was reached from is among its triggers (support.affected)"
+      - "terminates on cycles and diamonds; each ID appears once"
     examples:
       - {vector: "lifecycle-v1.json#continuity_overlay: invalidated_assumption affects exactly decision_under_reconsideration and its dependents; unaffected_original_siblings untouched"}
-  - name: Reopen
-    post: ["returns closed work and ancestors whose basis contains a changed ID, sorted, nothing else"]
+  - name: Supports
+    post: ["transitive outgoing depends_on targets, continuing only through WorkItem records (support.supports); sorted"]
     examples:
-      - {given: {changed: ["O-1"], tree: "W-root > W-a(O-1) , W-b"}, then: {result: ["W-a", "W-root"]}}
-  - name: Settle
-    post: ["reports closures whose coverage no longer qualifies and satisfied commitments whose accepted digest differs from the current outcome"]
+      - {given: {edges: "W-a -> W-b, W-b -> D-1, D-1 -> A-1"}, then: {supports_of_W-a: ["D-1", "W-b"]}}
+  - name: Transition
+    post: ["exactly support.transition: assigned work becomes stale with its changed outcomes as causes; automatic parents and coverage work move generation and supports, and recover from stale when no issues remain"]
     examples:
-      - {given: {state: "commitment satisfied for digest D, current outcome D'"}, then: {unsatisfied: ["C-x"]}}
+      - {vector: "golden test_decisions.* and test_work.*: Transition for every WorkItem of every snapshot equals the reference's transition()"}
+  - name: Issues
+    post: ["exactly support.issues: invalidated_support (changed outcomes, stale work and its causes, reconsidering or invalidated decisions, with an Observation's assumption ID added) before unmet_dependency (supporting work that is not closed); reassign skips the work's own changes"]
+    examples:
+      - {vector: "golden test_decisions.*: Issues for every WorkItem of every snapshot equals the reference's issues()"}
 invariants:
-  - "no events and no I/O"
-  - "an inserted edge counts as a change to the relation set"
-errors:
-  not_found: "unknown assumption"
+  - "no events, no I/O, no clock"
+  - "the edge set is part of what is read: an inserted depends_on edge changes Supports and Affected"
+errors: {}
 non_goals:
-  - "No traversal of outgoing edges"
+  - "No events: the view and operators turn results into events (WorkSupportUpdated, WorkReopened)"
