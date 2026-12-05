@@ -100,7 +100,8 @@ functions:
       - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
 invariants:
   - "every op records its reads in the ReadSet before deciding"
-  - "P1-05: after every work op in a batch, closed work in the commitment that no longer qualifies reopens with WorkReopened (state submitted with a candidate, assigned with an assignment, else open), repeated to a fixed point; then a satisfied commitment whose root is no longer closed gets CommitmentReopened (workops.reopen_changed). Support-graph transitions (WorkSupportUpdated) are P1-06"
+  - "P1-05b: after every work op in a batch, closed work in the commitment that no longer qualifies reopens with WorkReopened (state submitted with a candidate, assigned with an assignment, else open), and WorkSupportUpdated is emitted for each impact.Graph.Transition, repeated to a fixed point; then a satisfied commitment whose root is no longer closed gets CommitmentReopened (workops.reopen_changed)"
+  - "P1-05b: support checks as workops.py does: an executor's work.create is forbidden when the parent has support issues; work.assign (reassign), result.submit, run.open and obligation.waive refuse with invalidated_support and details {work, reasons} when Graph.Issues is non-empty; their reads add Graph.Supports of each WorkItem read, and assignment.dispatch adds View.Reads"
   - "proof bytes over gate.MaxProofBytes fail authentication (unauthenticated, no receipt) before anything is stored"
   - "the result producer is never the observer or verifier of a run over that result"
   - "reducers are registered for every work event type in workevents.py"
@@ -111,6 +112,7 @@ errors:
   invalid_transition: "lifecycle does not allow the op"
   witness_mismatch: "the observer's witness does not match the run, or the observation does not witness the run"
   id_exists: "the obligation ID names a record of another kind"
+  invalidated_support: "P1-05b: a support of the work is invalid or unmet; details {work, reasons}"
   closure_blocked: "P1-05: work.close or work.accept on work with no current outcome, or work.close on the root; details {work, reasons}"
   outcome_mismatch: "P1-05: work.accept names an outcome digest that is not the current one"
   already_decided: "P1-05: the work is already closed"

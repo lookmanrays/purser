@@ -33,7 +33,7 @@ internal/kernel/store       SQLite event log, transactions, projections, replay
 internal/kernel/gate        admission, receipts, operator registry, M1 operators
 internal/kernel/ops/...     domain operators (work, decision, effect, later extensions)
 internal/kernel/view        WorkView: basis, outcome, closure, reasons, answers, frontier
-internal/kernel/impact      invalidation and coverage settlement
+internal/kernel/impact      support graph: dependencies, invalidation, transitions
 internal/kernel/artifacts   SHA-256 content store
 internal/effects/git        governed Git effects
 internal/graph/...          system graph

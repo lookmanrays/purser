@@ -176,7 +176,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-03 | Gate | Identity binding, admission, idempotent redelivery, id conflicts, stale bases, receipts; M1 operators including approvals | Codex | Antigravity | M | P1-02a |
 | P1-04 | Work model | Work, result, obligation, run, observation and evidence operators (producer is never observer); artifact store; `work.spec` | Codex | Antigravity | M | P1-03 |
 | P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, q01–q10 answers, frontier; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04 |
-| P1-06 | Impact and invalidation | Recursive dependency query; stale dependents only; parent coverage | Codex | Antigravity | M | P1-05 |
+| P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops | Codex | Antigravity | M |
+| P1-06 | Support graph | Port of SupportGraph: affected, supports, issues, transitions; below the view | Codex | Antigravity | M | P1-05 |
 | P1-07 | Decisions and dispatch | Assumptions, decisions, dependencies, premise observations with local invalidation, dispatch | Antigravity | Codex | M | P1-06 |
 | P1-08a | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Antigravity | M | P1-05 |
 | P1-08b | Git effect adapter | Guarded reftable transactions, protected receipts, independent observer | Codex | Antigravity | M | P1-08a |

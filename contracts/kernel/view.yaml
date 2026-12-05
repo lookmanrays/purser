@@ -4,7 +4,7 @@ version: 1
 status: draft
 package: internal/kernel/view
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/impact]
 owner: P1-05
 summary: >
   Pure reads over a projection: closure eligibility, outcome bases and digests,
@@ -28,7 +28,11 @@ interface:
 
     type Basis map[string]any // keys exactly: work, generation, candidate, coverage, children, witnesses, decisions, obligations, effects
 
+    // View owns the support graph, like the reference WorkView: New builds an
+    // impact.Graph, the basis's decisions come from Graph.Decisions, closure reasons
+    // include Graph.Issues, and Reads includes Graph.Supports.
     type View struct{ /* unexported */ }
+    func (v *View) Graph() *impact.Graph
 
     func New(p projection.Projection) *View
     func (v *View) Basis(workID string) (Basis, error)
