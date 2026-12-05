@@ -4,9 +4,9 @@ version: 1
 status: draft
 package: internal/kernel/ops/decision
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/impact, internal/kernel/artifacts]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/view, internal/kernel/impact, internal/kernel/artifacts]
 owner: P1-07
-summary: Assumption, decision, opinion, dependency, premise-observation and dispatch operators.
+summary: Assumption, decision, opinion, dependency and premise-observation operators. (assignment.dispatch is a work operator, P1-05b.)
 spec_refs:
   - reference/python/docs/contracts/decisions-v1.md
   - reference/python/purser/kernel/decisionops.py
@@ -25,29 +25,33 @@ interface:
         OpDependencyAdd     = "dependency.add"
         OpDependencyRemove  = "dependency.remove"
         OpAssumptionObserve = "assumption.observe"
-        OpAssignmentDispatch = "assignment.dispatch"
     )
 functions:
   - name: assumption.observe
+    pre: ["binding role observer, assignment equal to the op's assumption, with a Premise (decisionops.bound)"]
     post:
-      - "stores the premise artifact and emits PremiseObserved"
-      - "a first contradiction of a trigger assumption invalidates it and applies impact.AffectedBy in the same batch"
-    errors: [forbidden, not_found, invalid_op, digest_mismatch]
+      - "the actor must be the assumption's observer, else forbidden; stores Premise.Artifact in the artifact store and emits PremiseObserved with observer and artifact_sha256"
+      - "a first contradiction invalidates the assumption and, in the same batch, applies impact.Graph.Affected: decisions it enters become reconsidering and dependent work stale"
+      - "reads every assignment of an affected item; collection reads: depends_on:incoming of the assumption and of every affected ID (decisionops.reads, incoming_reads)"
+    errors: [forbidden, not_found, invalid_op, invalid_transition]
     examples:
       - {vector: "decisions-v1.md example"}
       - {vector: "golden test_decisions.*"}
   - name: decision.record
-    post: ["with supersedes: predecessor history kept; incoming depends_on edges redirected in the same event"]
-    errors: [invalid_op, not_found, invalid_transition, id_exists]
+    post:
+      - "every support must be a held assumption not observed by the actor, else invalidated_support or forbidden"
+      - "with supersedes: predecessor history kept; incoming depends_on edges redirected in the same event; reads the predecessor's incoming dependents and the collection depends_on:incoming:<supersedes>"
+    errors: [forbidden, id_exists, invalid_op, invalid_transition, invalidated_support, not_found]
     examples:
       - {given: {supersedes: "D-1 reconsidering with dependents W-a, W-b"}, then: {edges: "W-a and W-b depend on D-2", history: "D-1 queryable as superseded"}}
-  - name: assignment.dispatch
-    post: ["admitted only while support and generation qualify; local release cutoff"]
-    errors: [forbidden, invalid_transition, stale_base]
+  - name: collections
+    post:
+      - "a collection key is depends_on:incoming:<id>; its changed function is decisionops.incoming_conflicts for that ID: DependencyAdded or DependencyRemoved whose support is the ID, or DecisionRecorded whose support, id or supersedes includes it"
     examples:
-      - {given: {state: "dependency invalidated after assignment"}, then: {code: invalid_transition}}
+      - {given: {read: "depends_on:incoming:A-1 at base 10", events_after_base: "DependencyAdded support A-1 at 12, DependencyRemoved support A-1 at 13"}, then: {conflict: {key: "depends_on:incoming:A-1", changed: 13}}}
 invariants:
   - "changing a dependency of assigned work fences its generation"
+  - "executor bindings read their assignment, its work and the work's supports (decisionops.reads)"
   - "reducers registered for every event in decisionevents.py"
 errors:
   invalid_op: "fields malformed"
@@ -55,6 +59,6 @@ errors:
   not_found: "referenced record missing"
   invalid_transition: "lifecycle forbids the op"
   id_exists: "ID already used"
-  digest_mismatch: "premise artifact digest mismatch"
+  invalidated_support: "a decision's supporting assumption is no longer held"
 non_goals:
   - "No effect operators"
