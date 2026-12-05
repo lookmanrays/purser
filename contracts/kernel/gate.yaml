@@ -195,7 +195,9 @@ errors:
   not_found: "receipted: a referenced record does not exist in scope"
   digest_mismatch: "receipted: a supplied digest does not match"
   witness_mismatch: "receipted: the observer's witness does not match the run, or the observation does not witness the run"
-  already_decided: "receipted: the approval is already resolved"
+  already_decided: "receipted: the approval is already resolved, or the work is already closed"
+  closure_blocked: "receipted: the work has no current outcome to close; details {work, reasons}"
+  outcome_mismatch: "receipted: the accepted outcome digest is not the current one"
   approval_expired: "receipted: the approval's expiry has passed"
   approval_denied: "receipted: the principal denied the approval"
 non_goals:

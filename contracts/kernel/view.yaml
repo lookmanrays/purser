@@ -39,6 +39,14 @@ interface:
     func (v *View) Answers(at time.Time) map[string]any // q01..q10
     func (v *View) Frontier(at time.Time) []FrontierItem
     func (v *View) Capabilities(workID string, at time.Time) []string
+    // Reads lists, sorted, every record read to evaluate workID's outcome: the work, its
+    // descendants, their assignments and results, and each record a qualifying or
+    // rejecting verdict or waiver depends on (workview.reads). work.close and
+    // work.accept record them in the ReadSet.
+    func (v *View) Reads(workID string) []string
+    // Artifacts lists, sorted, the SHA-256 digests of artifact.bytes candidates in
+    // workID's outcome and its selected child outcomes (workview.artifacts).
+    func (v *View) Artifacts(workID string) []string
 
     type FrontierItem struct {
         Work   string
