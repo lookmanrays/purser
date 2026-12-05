@@ -76,7 +76,7 @@ Never resolve a worker's question about the specification yourself. A real gap i
 
 ## Queue
 
-The Notion database **Purser queue** mirrors `ready.py`. Each row is one task: `<ID> · <step>`. Its fields are package, step, owner, status, PR, worker and report.
+The Notion database **Purser queue** ([link](https://app.notion.com/p/42dc223f173e819da36fe70bfdccee1d), data source `collection://42dc223f-173e-81b7-86d3-000b58f7ace6`, under the Purser architecture page) mirrors `ready.py`. Use Notion's MCP server. Each row is one task: `<ID> · <step>`. Its fields are package, step, owner, status, PR, worker and report.
 
 - Create a row when a step appears. Set status `In progress` when a worker starts and `Review` when its PR waits for a verdict.
 - When a worker finishes, write its report into the row in three lines: what changed, the evidence (PR, commit, CI run), and the budget count for builds.
