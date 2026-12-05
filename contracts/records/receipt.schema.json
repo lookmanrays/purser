@@ -32,10 +32,15 @@
       "$ref": "defs.schema.json#/$defs/nonempty"
     },
     "details": {
-      "$ref": "defs.schema.json#/$defs/receipt_details"
+      "type": "object"
     },
     "revision": {
       "$ref": "defs.schema.json#/$defs/pos_int"
     }
-  }
+  },
+  "allOf": [
+    {
+      "$ref": "defs.schema.json#/$defs/receipt_by_code"
+    }
+  ]
 }

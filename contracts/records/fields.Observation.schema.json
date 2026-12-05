@@ -1,78 +1,55 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "if": {
-    "anyOf": [
-      {
-        "required": [
-          "assumption"
-        ]
-      },
-      {
-        "required": [
-          "finding"
-        ]
-      }
-    ]
-  },
-  "then": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "assumption",
-      "finding",
-      "observer",
-      "artifact_sha256"
-    ],
-    "properties": {
-      "assumption": {
-        "$ref": "defs.schema.json#/$defs/id"
-      },
-      "finding": {
-        "enum": [
-          "confirms",
-          "contradicts"
-        ]
-      },
-      "observer": {
-        "$ref": "defs.schema.json#/$defs/nonempty"
-      },
-      "artifact_sha256": {
-        "$ref": "defs.schema.json#/$defs/sha256"
-      }
-    }
-  },
-  "else": {
-    "if": {
-      "anyOf": [
-        {
-          "required": [
-            "effect"
-          ]
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run",
+        "observer",
+        "artifact_sha256"
+      ],
+      "properties": {
+        "run": {
+          "$ref": "defs.schema.json#/$defs/id"
         },
-        {
-          "required": [
-            "attempt"
-          ]
+        "observer": {
+          "$ref": "defs.schema.json#/$defs/nonempty"
         },
-        {
-          "required": [
-            "state"
-          ]
-        },
-        {
-          "required": [
-            "reason"
-          ]
-        },
-        {
-          "required": [
-            "work"
-          ]
+        "artifact_sha256": {
+          "$ref": "defs.schema.json#/$defs/sha256"
         }
-      ]
+      }
     },
-    "then": {
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assumption",
+        "finding",
+        "observer",
+        "artifact_sha256"
+      ],
+      "properties": {
+        "assumption": {
+          "$ref": "defs.schema.json#/$defs/id"
+        },
+        "finding": {
+          "enum": [
+            "confirms",
+            "contradicts"
+          ]
+        },
+        "observer": {
+          "$ref": "defs.schema.json#/$defs/nonempty"
+        },
+        "artifact_sha256": {
+          "$ref": "defs.schema.json#/$defs/sha256"
+        }
+      }
+    },
+    {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -111,26 +88,6 @@
           "$ref": "defs.schema.json#/$defs/id"
         }
       }
-    },
-    "else": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "run",
-        "observer",
-        "artifact_sha256"
-      ],
-      "properties": {
-        "run": {
-          "$ref": "defs.schema.json#/$defs/id"
-        },
-        "observer": {
-          "$ref": "defs.schema.json#/$defs/nonempty"
-        },
-        "artifact_sha256": {
-          "$ref": "defs.schema.json#/$defs/sha256"
-        }
-      }
     }
-  }
+  ]
 }

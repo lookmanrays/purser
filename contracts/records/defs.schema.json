@@ -350,178 +350,80 @@
         }
       }
     },
-    "receipt_details": {
+    "empty_object": {
       "type": "object",
-      "if": {
-        "required": [
-          "approval_id"
-        ]
-      },
-      "then": {
-        "if": {
-          "required": [
-            "state"
-          ]
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "approval_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approval_id"
+      ],
+      "properties": {
+        "approval_id": {
+          "$ref": "#/$defs/approval_id"
+        }
+      }
+    },
+    "work_reasons_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "work",
+        "reasons"
+      ],
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/id"
         },
-        "then": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "approval_id",
-            "state"
-          ],
-          "properties": {
-            "approval_id": {
-              "$ref": "#/$defs/approval_id"
-            },
-            "state": {
-              "enum": [
-                "approved",
-                "denied",
-                "expired",
-                "stale"
-              ]
-            }
-          }
-        },
-        "else": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "approval_id"
-          ],
-          "properties": {
-            "approval_id": {
-              "$ref": "#/$defs/approval_id"
-            }
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason"
           }
         }
-      },
-      "else": {
-        "if": {
-          "required": [
-            "conflicts"
-          ]
-        },
-        "then": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "conflicts"
-          ],
+      }
+    },
+    "receipt_by_code": {
+      "anyOf": [
+        {
           "properties": {
-            "conflicts": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "key",
-                  "changed"
-                ],
-                "properties": {
-                  "key": {
-                    "$ref": "#/$defs/min1"
-                  },
-                  "changed": {
-                    "$ref": "#/$defs/pos_int"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "else": {
-          "if": {
-            "anyOf": [
-              {
-                "required": [
-                  "work"
-                ]
-              },
-              {
-                "required": [
-                  "reasons"
-                ]
-              }
-            ]
-          },
-          "then": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "work",
-              "reasons"
-            ],
-            "properties": {
-              "work": {
-                "$ref": "#/$defs/id"
-              },
-              "reasons": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/reason"
-                }
-              }
-            }
-          },
-          "else": {
-            "if": {
+            "disposition": {
+              "const": "admitted"
+            },
+            "code": {
+              "const": "ok"
+            },
+            "details": {
+              "type": "object",
               "anyOf": [
                 {
+                  "type": "object",
+                  "additionalProperties": false,
                   "required": [
-                    "effect"
-                  ]
-                },
-                {
-                  "required": [
-                    "attempt"
-                  ]
-                },
-                {
-                  "required": [
-                    "intent_digest"
-                  ]
-                }
-              ]
-            },
-            "then": {
-              "if": {
-                "required": [
-                  "intent_digest"
-                ]
-              },
-              "then": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "effect",
-                  "attempt",
-                  "intent_digest",
-                  "state"
-                ],
-                "properties": {
-                  "effect": {
-                    "$ref": "#/$defs/id"
-                  },
-                  "attempt": {
-                    "$ref": "#/$defs/id"
-                  },
-                  "intent_digest": {
-                    "$ref": "#/$defs/sha256"
-                  },
-                  "state": {
-                    "const": "dispatching"
+                    "effect",
+                    "attempt",
+                    "intent_digest",
+                    "state"
+                  ],
+                  "properties": {
+                    "effect": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "attempt": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "intent_digest": {
+                      "$ref": "#/$defs/sha256"
+                    },
+                    "state": {
+                      "const": "dispatching"
+                    }
                   }
-                }
-              },
-              "else": {
-                "if": {
-                  "required": [
-                    "attempt"
-                  ]
                 },
-                "then": {
+                {
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -545,7 +447,7 @@
                     }
                   }
                 },
-                "else": {
+                {
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -567,17 +469,191 @@
                       ]
                     }
                   }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "approval_id",
+                    "state"
+                  ],
+                  "properties": {
+                    "approval_id": {
+                      "$ref": "#/$defs/approval_id"
+                    },
+                    "state": {
+                      "enum": [
+                        "approved",
+                        "denied",
+                        "expired",
+                        "stale"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "$ref": "#/$defs/approval_detail"
+                },
+                {
+                  "$ref": "#/$defs/empty_object"
                 }
-              }
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "pending"
             },
-            "else": {
+            "code": {
+              "const": "needs_principal"
+            },
+            "details": {
+              "$ref": "#/$defs/approval_detail"
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "rejected"
+            },
+            "code": {
+              "const": "stale_base"
+            },
+            "details": {
               "type": "object",
               "additionalProperties": false,
-              "properties": {}
+              "required": [
+                "conflicts"
+              ],
+              "properties": {
+                "conflicts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key",
+                      "changed"
+                    ],
+                    "properties": {
+                      "key": {
+                        "$ref": "#/$defs/min1"
+                      },
+                      "changed": {
+                        "$ref": "#/$defs/pos_int"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "rejected"
+            },
+            "code": {
+              "const": "closure_blocked"
+            },
+            "details": {
+              "$ref": "#/$defs/work_reasons_detail"
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "rejected"
+            },
+            "code": {
+              "const": "approval_denied"
+            },
+            "details": {
+              "$ref": "#/$defs/approval_detail"
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "rejected"
+            },
+            "code": {
+              "const": "approval_expired"
+            },
+            "details": {
+              "type": "object",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/approval_detail"
+                },
+                {
+                  "$ref": "#/$defs/empty_object"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "rejected"
+            },
+            "code": {
+              "const": "invalidated_support"
+            },
+            "details": {
+              "type": "object",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/work_reasons_detail"
+                },
+                {
+                  "$ref": "#/$defs/empty_object"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "disposition": {
+              "const": "rejected"
+            },
+            "code": {
+              "enum": [
+                "already_decided",
+                "bad_revision",
+                "digest_mismatch",
+                "effect_unavailable",
+                "forbidden",
+                "grant_expired",
+                "grant_revoked",
+                "id_exists",
+                "inactive_assignment",
+                "intent_conflict",
+                "invalid_op",
+                "invalid_transition",
+                "not_found",
+                "outcome_mismatch",
+                "ref_unresolved",
+                "scope_mismatch",
+                "slot_occupied",
+                "unknown_op",
+                "witness_mismatch"
+              ]
+            },
+            "details": {
+              "$ref": "#/$defs/empty_object"
             }
           }
         }
-      }
+      ]
     },
     "receipt_data": {
       "type": "object",
@@ -611,9 +687,14 @@
           "$ref": "#/$defs/nonempty"
         },
         "details": {
-          "$ref": "#/$defs/receipt_details"
+          "type": "object"
         }
-      }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/receipt_by_code"
+        }
+      ]
     }
   }
 }

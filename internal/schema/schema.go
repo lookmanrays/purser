@@ -106,12 +106,16 @@ func Validate(schemaName string, value any) error {
 
 func leafViolation(verr *jsonschema.ValidationError) ([]string, string) {
 	if len(verr.Causes) > 0 {
-		for _, cause := range verr.Causes {
-			switch cause.ErrorKind.(type) {
-			case *kind.OneOf, *kind.AnyOf:
-				continue
+		switch verr.ErrorKind.(type) {
+		case *kind.AnyOf, *kind.OneOf:
+			best := verr.Causes[0]
+			bestCount := violationCount(best)
+			for _, cause := range verr.Causes[1:] {
+				if n := violationCount(cause); n < bestCount {
+					best, bestCount = cause, n
+				}
 			}
-			return leafViolation(cause)
+			return leafViolation(best)
 		}
 		return leafViolation(verr.Causes[0])
 	}
@@ -129,6 +133,38 @@ func leafViolation(verr *jsonschema.ValidationError) ([]string, string) {
 		loc = append(loc, k.Property)
 	}
 	return loc, verr.Error()
+}
+
+func violationCount(verr *jsonschema.ValidationError) int {
+	switch k := verr.ErrorKind.(type) {
+	case *kind.Required:
+		return len(k.Missing)
+	case *kind.DependentRequired:
+		return len(k.Missing)
+	case *kind.Dependency:
+		return len(k.Missing)
+	case *kind.AdditionalProperties:
+		return len(k.Properties)
+	case *kind.AnyOf, *kind.OneOf:
+		if len(verr.Causes) == 0 {
+			return 1
+		}
+		best := violationCount(verr.Causes[0])
+		for _, cause := range verr.Causes[1:] {
+			if n := violationCount(cause); n < best {
+				best = n
+			}
+		}
+		return best
+	}
+	if len(verr.Causes) == 0 {
+		return 1
+	}
+	total := 0
+	for _, cause := range verr.Causes {
+		total += violationCount(cause)
+	}
+	return total
 }
 
 func formatPointer(tokens []string) string {
