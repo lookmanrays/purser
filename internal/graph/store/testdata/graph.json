@@ -1,5 +1,5 @@
 {
-  "_comment": "Hand-built Go and TypeScript batches based on contracts/graph/store.yaml; ApplyCredit, its defining edge, and the metadata tool/version are adapted from its examples. digest is from Python 3 hashlib.sha256 over compact UTF-8 JSON in the contract's field order (omitting absent optional keys, applying Go's JSON HTML escaping, and appending LF to every row), with the nodes sorted by ID followed by edges sorted by (from, kind, to). P2-01 has no Python reference.",
+  "_comment": "Hand-built Go and TypeScript batches based on contracts/graph/store.yaml; ApplyCredit, its defining edge, and the metadata tool/version are adapted from its examples. The digest comes from Go's encoding/json: TestAC5_DigestMatchesCanonicalStreamAcrossOrderAndMetadata marshals the store.Node and store.Edge structs with json.Marshal, appends LF after every row, and hashes the resulting stream with SHA-256. Nodes are sorted by ID, followed by edges sorted by (from, kind, to). P2-01 has no Python reference.",
   "batch": {
     "Files": [
       "file:billing/credit.go",
@@ -343,5 +343,5 @@
     "AffectedFiles": 5,
     "UpdatedAt": "2026-12-05T15:04:05.123456Z"
   },
-  "digest": "6943dd7ced9eabfc5c509115610c70cf5688b2d09e5a929033af915322c8de89"
+  "digest": "e37a5ddc5d0533e2069f47adb2a0d7cb22ced57dbd5d47e05bae62dcbb6f882c"
 }
