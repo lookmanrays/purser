@@ -35,8 +35,7 @@ func (s *Store) Find(q Query) ([]Node, error) {
 	for _, f := range [2][2]string{{"name", q.NamePrefix}, {"path", q.PathPrefix}} {
 		if f[1] != "" {
 			conds, args = append(conds, f[0]+" >= ?"), append(args, f[1])
-			b := []byte(f[1])
-			for i := len(b) - 1; i >= 0; i-- {
+			for b, i := []byte(f[1]), len(f[1])-1; i >= 0; i-- {
 				if b[i]++; b[i] != 0 {
 					conds, args = append(conds, f[0]+" < ?"), append(args, string(b[:i+1]))
 					break
@@ -62,12 +61,12 @@ func (s *Store) queryNodes(query string, args ...any) ([]Node, error) {
 	var out []Node
 	return out, forEachRow(db, query, args, func(r *sql.Rows) error {
 		var raw []byte
-		if err := r.Scan(&raw); err != nil {
-			return err
-		}
 		var n Node
-		err := json.Unmarshal(raw, &n)
-		out = append(out, n)
+		err := r.Scan(&raw)
+		if err == nil {
+			err = json.Unmarshal(raw, &n)
+			out = append(out, n)
+		}
 		return err
 	})
 }
@@ -93,13 +92,13 @@ func (s *Store) Edges(id string, d Direction, kinds ...EdgeKind) ([]Edge, error)
 	if !ok {
 		return nil, fmt.Errorf("invalid_direction: %d", d)
 	}
-	args := []any{id}
-	if d == Both {
-		args = append(args, id)
-	}
 	kc, ka := edgeKindFilter("", kinds)
+	args := append([]any{id}, ka...)
+	if d == Both {
+		args = append([]any{id}, args...)
+	}
 	var out []Edge
-	return out, forEachRow(db, `SELECT from_id, to_id, kind, source, weight FROM edges WHERE `+pred+kc+` ORDER BY from_id COLLATE BINARY ASC, kind COLLATE BINARY ASC, to_id COLLATE BINARY ASC`, append(args, ka...), func(r *sql.Rows) error {
+	return out, forEachRow(db, `SELECT from_id, to_id, kind, source, weight FROM edges WHERE `+pred+kc+` ORDER BY from_id COLLATE BINARY ASC, kind COLLATE BINARY ASC, to_id COLLATE BINARY ASC`, args, func(r *sql.Rows) error {
 		e, err := scanEdge(r)
 		out = append(out, e)
 		return err
@@ -111,11 +110,8 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 	var sub Subgraph
 	return sub, s.withTx(func(tx *sql.Tx) error {
 		start, ok, err := queryJSONRow[Node](tx, `SELECT raw FROM nodes WHERE id = ?`, id)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return fmt.Errorf("not_found: node %q", id)
+		if err != nil || !ok {
+			return cmp.Or(err, fmt.Errorf("not_found: node %q", id))
 		}
 		if limit <= 0 {
 			sub.Truncated = true
@@ -128,17 +124,16 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 		for d := 0; d < depth && len(queue) > 0 && !sub.Truncated; d++ {
 			var next []string
 			for i := 0; i < len(queue) && !sub.Truncated; i++ {
-				u := queue[i]
 				for j := 0; j < 2 && !sub.Truncated; j++ {
 					q := `SELECT e.from_id, e.to_id, e.kind, e.source, e.weight, n.raw FROM edges e LEFT JOIN nodes n ON n.id = e.` + dirs[j][1] + ` WHERE e.` + dirs[j][0] + ` = ?` + kc + ` ORDER BY ` + dirs[j][2]
-					if err := forEachRow(tx, q, append([]any{u}, ka...), func(r *sql.Rows) error {
+					if err := forEachRow(tx, q, append([]any{queue[i]}, ka...), func(r *sql.Rows) error {
 						var e Edge
 						var raw []byte
 						if err := r.Scan(&e.From, &e.To, &e.Kind, &e.Source, &e.Weight, &raw); err != nil || len(raw) == 0 {
 							return err
 						}
 						v := e.To
-						if v == u {
+						if v == queue[i] {
 							v = e.From
 						}
 						if seen[e] = struct{}{}; visited[v] {
@@ -173,6 +168,5 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 
 // Interface returns a package's exported signatures.
 func (s *Store) Interface(pkgID string) ([]Node, error) {
-	const q = `SELECT s.raw FROM nodes s WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 AND (EXISTS (SELECT 1 FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.to_id = s.id AND d.kind = 'defines') OR EXISTS (SELECT 1 FROM edges c WHERE c.from_id = ? AND c.kind = 'contains' AND (c.to_id = s.owner OR c.to_id = s.id))) ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`
-	return s.queryNodes(q, pkgID, pkgID)
+	return s.queryNodes(`SELECT s.raw FROM nodes s WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 AND (EXISTS (SELECT 1 FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.to_id = s.id AND d.kind = 'defines') OR EXISTS (SELECT 1 FROM edges c WHERE c.from_id = ? AND c.kind = 'contains' AND (c.to_id = s.owner OR c.to_id = s.id))) ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`, pkgID, pkgID)
 }
