@@ -74,8 +74,9 @@ functions:
       - "the measurement is Broker.Prepare(intent) under OpenBroker(*repo), closed before admission; it becomes GitPreparation{IntentDigest, RepositoryInstance, ChangedPaths} on a copy of the executor binding"
       - "a Git error during measurement: Redelivery again (a concurrent original may have bound the effect); its receipt if any; else, if the measurement is still needed, the Git error; else admit without a preparation"
       - "then Gate.Admit with the binding, the preparation attached only when measured"
+      - "a *git.Error from the broker propagates unchanged, with its effects-git.yaml code; the gate's own errors propagate too"
       - "repo nil when a measurement is needed: unavailable"
-    errors: [invalid_input, unauthenticated, unavailable, "gate errors", "*git.Error codes"]
+    errors: [invalid_input, unauthenticated, id_conflict, unavailable, integrity_error]
     examples:
       - {given: {executor: "binding with GitPreparation set"}, then: {error: unauthenticated}}
       - {given: {proposal: "exact retry of an admitted request", repo: nil}, then: {receipt: "the original receipt", appended: 0}}
@@ -88,7 +89,7 @@ functions:
       - "then OpenBroker(*repo) and Broker.Dispatch(intent, op.id, authorize, hooks); authorize calls Gate.AuthorizeAttempt with GitPreparation from the Prepared facts and returns {disposition, details} of the gate's receipt with its release flag; DispatchEffect returns the gate's receipt and the broker's issued; the broker is closed before returning"
       - "a Git error before any AuthorizeAttempt released: Redelivery; its receipt with issued false if any; else the Git error. After a release, the Git error returns and the attempt stays dispatching for reconcile"
       - "repo nil with no earlier receipt: unavailable"
-    errors: [invalid_input, unauthenticated, not_found, effect_unavailable, unavailable, "gate errors", "*git.Error codes"]
+    errors: [invalid_input, unauthenticated, id_conflict, not_found, effect_unavailable, unavailable, integrity_error]
     examples:
       - {given: {state: "grant revoked before the cutoff"}, then: {receipt: {disposition: rejected, code: grant_revoked}, issued: false, native_writes: 0}}
       - {given: {state: "grant revoked in hooks.AfterAuthorization"}, then: {issued: true, native_writes: 1}}
@@ -98,7 +99,7 @@ functions:
       - "the binding is {ActorID: effect.Observer, Role: observer, PrincipalID: Principal, Commitment: the proposal's, Assignment: op.attempt}"
       - "Gate.Redelivery first; then the intent as DispatchEffect reads it; then git.Observe(*repo, intent, op.attempt), whose Report becomes GitObservation field for field; then Gate.Admit"
       - "repo nil with no earlier receipt: unavailable"
-    errors: [invalid_input, unauthenticated, not_found, effect_unavailable, unavailable, "gate errors", "*git.Error codes"]
+    errors: [invalid_input, unauthenticated, id_conflict, not_found, effect_unavailable, unavailable, integrity_error]
     examples:
       - {given: {state: "writer killed after the native write, observed later"}, then: {receipt: {disposition: admitted}, details_state: confirmed_happened}}
   - name: Step
@@ -110,8 +111,8 @@ functions:
       - "execute and every other action are skipped: P1 has no executors"
       - "no action run: State idle, the head revision and the q10 list"
       - "token is 32 lowercase hex from crypto/rand, fresh for each call, so two processes that pick the same action never share a proposal ID"
-      - "errors from the effect calls and the gate propagate"
-    errors: ["as RequestEffect, DispatchEffect and ReconcileEffect"]
+      - "errors from the effect calls, the gate and the broker (*git.Error) propagate"
+    errors: [invalid_input, unauthenticated, id_conflict, not_found, effect_unavailable, unavailable, integrity_error]
     examples:
       - {given: {state: "intent recorded, nothing dispatched", repo: "its binding"}, then: {state: dispatched, issued: true}}
       - {given: {state: "intent recorded, nothing dispatched", repo: nil}, then: {state: idle}}
