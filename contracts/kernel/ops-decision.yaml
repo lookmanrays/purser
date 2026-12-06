@@ -54,7 +54,7 @@ functions:
 invariants:
   - "changing a dependency of assigned work fences its generation"
   - "executor bindings read their assignment, its work and the work's supports (decisionops.reads)"
-  - "reducers registered for every event in decisionevents.py"
+  - "reducers registered for every event in decisionevents.py except WorkSupportUpdated, which ops/work registers (P1-05b)"
   - "every op ends with work.Settle, as decisionops.apply ends with reopen_changed"
 errors:
   invalid_op: "fields malformed"
