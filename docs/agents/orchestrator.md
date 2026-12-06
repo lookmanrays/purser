@@ -9,7 +9,7 @@ Run as one long-lived Codex thread in the desktop app, at medium effort, in the 
 Repeat every 30 minutes, and right after any worker reports:
 
 1. `git fetch origin --prune --tags --force`, then `python3 -I tools/ready.py --json`. It prints every package's next step and its owner. It is the source of truth; the queue mirrors it.
-2. For each step owned by `codex` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
+2. For each step owned by `codex`, `codex-2` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
 3. For `freeze` and `merge`, act yourself (see Freeze and Merge).
 4. For steps owned by `claude`, make sure the queue has a row for Claude with the PR link. Claude works through them on its own schedule.
 5. Check every running worker (see Stalls).
@@ -29,7 +29,9 @@ One package and one role per worker. Every worker starts from the main checkout 
 | fix tests, fix build | In the same worker that opened the PR: `PR #<N> has a review comment or failing check. Address it following your playbook, push, and stop.` |
 | resume (after an escalation) | In the same worker: `The escalation in PR #<N> is resolved on main. Merge origin/main, delete the contradiction note, continue following your playbook, push, and stop.` |
 
-**Codex workers.** Create a separate background thread for the task, at High effort. Name it `<ID> <role>`, for example `P1-05 build`, so you can find it again. For Codex builds, add the delegation sentence below when `docs/agents/delegation.md` lists the package.
+**Codex workers.** Create a separate background thread for the task, at High effort. Name it `<ID> <role>`, for example `P1-05 build`, so you can find it again.
+
+**`codex-2` workers** are Codex threads too: the test author (and build reviewer) for packages that Codex builds. Independence comes from the thread: a `codex-2` thread never sees the builder's thread or branch, and the builder's thread never takes a `codex-2` step. Because every worker already gets its own thread per package and role, `P1-05 write tests` and `P1-05 build` are always different threads; never reuse one for the other, even to fix or resume. For Codex builds, add the delegation sentence below when `docs/agents/delegation.md` lists the package.
 
 **Antigravity workers.** Run the CLI from the main checkout, with no time limit, and save the session ID from the JSON output:
 
@@ -82,6 +84,7 @@ The Notion database **Purser queue** ([link](https://app.notion.com/p/42dc223f17
 - When a worker finishes, write its report into the row in three lines: what changed, the evidence (PR, commit, CI run), and the budget count for builds.
 - Set `Done` only when `ready.py` has moved past that step. The evidence is on GitHub, never only in Notion.
 - Rows owned by `claude` are Claude's to close. Rows owned by `you` are decisions only the human can make.
+- A `codex-2` step's row has owner `codex`, with the thread name (for example `P1-05 write tests`) in its worker field.
 
 ## Never
 
