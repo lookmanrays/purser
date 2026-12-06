@@ -23,7 +23,12 @@ functions:
     examples:
       - {given: {repo: "testdata/ts-no-typescript"}, then: {error: typescript_missing}}
 invariants:
-  - "symbol IDs start with sym:syntax: and never equal SCIP IDs"
+  - "symbol IDs are sym:syntax:<lang>:<path>:<name>, with Type.Method for methods, so they never equal SCIP IDs"
+  - "node IDs: file:<repository-relative path>; pkg:<Go import path or npm package name>; mod:<Go module path>"
+  - "owners: a file node owns itself and symbol nodes are owned by their file; module and package nodes have no owner, so Replace upserts them. Each batch lists its own file IDs in Files"
+  - "ranges: 1-based lines and 0-based byte columns, as store.Range"
+  - "a Go package ID is the go.mod module path joined with the directory; a TypeScript package ID is the nearest package.json name"
+  - "ExtractTS resolves typescript from the repository's node_modules, else from the directory in PURSER_TYPESCRIPT (a test and CI hook); neither gives typescript_missing"
   - "every node and edge has source syntax"
 errors:
   node_missing: "node is not on PATH"
