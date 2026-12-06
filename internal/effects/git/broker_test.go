@@ -198,6 +198,16 @@ func assertReportMatchesMap(t *testing.T, got Report, want map[string]any) {
 	}
 }
 
+func observeBoth(t *testing.T, b Binding, intent map[string]any, attempt string) Report {
+	t.Helper()
+	got, err := Observe(b, intent, attempt)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	assertReportMatchesMap(t, got, runPythonObserve(t, b, intent, attempt))
+	return got
+}
+
 func snapshotRepoFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := make(map[string]string)
@@ -299,7 +309,9 @@ func TestBrokerHelperProcess(t *testing.T) {
 	signalCut := func() {
 		_, _ = io.WriteString(os.Stdout, "PURSER_CUT\n")
 		_ = os.Stdout.Sync()
-		select {}
+		for {
+			time.Sleep(time.Hour)
+		}
 	}
 	switch mode {
 	case "after_authorization":
@@ -373,6 +385,12 @@ func startBrokerHelper(t *testing.T, mode string, b Binding, intent map[string]a
 		_ = cmd.Wait()
 		t.Fatalf("timed out waiting for helper %s: %s", mode, strings.TrimSpace(stderr.String()))
 	}
+	t.Cleanup(func() {
+		if cmd.ProcessState == nil && cmd.Process != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
+	})
 	return cmd
 }
 
@@ -526,10 +544,7 @@ func TestAC1_DispatchUpdatesBranchAndReceiptAtomically(t *testing.T) {
 		if err := br.Close(); err != nil {
 			t.Fatalf("Close: %v", err)
 		}
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe sha256: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "confirmed_happened" || rpt.Reason != "protected_receipt_verified" || rpt.ReceiptTarget == nil || *rpt.ReceiptTarget != src256.cEmpty || len(*rpt.ReceiptTarget) != 64 {
 			t.Fatalf("unexpected sha256 Report: %+v", rpt)
 		}
@@ -541,6 +556,23 @@ func TestAC1_DispatchUpdatesBranchAndReceiptAtomically(t *testing.T) {
 		b, err := Initialize(gitDir, "R-notify", branch, stage.gitDir, stage.c0, []string{stage.c1, stage.c2, stage.cMerge, stage.cBadPath})
 		if err != nil {
 			t.Fatalf("Initialize: %v", err)
+		}
+		for _, probe := range parity.IntentProbes {
+			if probe.OK {
+				rpt := observeBoth(t, b, probe.Intent, "T1")
+				if rpt.IntentDigest != probe.IntentDigest {
+					t.Fatalf("probe %s IntentDigest = %q, want %q", probe.Name, rpt.IntentDigest, probe.IntentDigest)
+				}
+			}
+		}
+		probeIntent := makeIntent("R-notify", branch, "sha1", stage.c0, stage.c1)
+		for _, probe := range parity.AttemptProbes {
+			if probe.OK {
+				rpt := observeBoth(t, b, probeIntent, probe.Attempt)
+				if rpt.Attempt != probe.Attempt {
+					t.Fatalf("attempt probe %s Attempt = %q, want %q", probe.Name, rpt.Attempt, probe.Attempt)
+				}
+			}
 		}
 		br, err := OpenBroker(b)
 		if err != nil {
@@ -693,10 +725,7 @@ func TestAC2_InterruptionBeforeGitConfirmedAbsent(t *testing.T) {
 
 	t.Run("initial_quiescent_absent", func(t *testing.T) {
 		defer guard(t)
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "confirmed_absent" || rpt.Reason != "quiescent_no_application" ||
 			!rpt.WriterQuiescent || !rpt.HistoryIntact ||
 			rpt.BranchTip == nil || *rpt.BranchTip != stage.c0 ||
@@ -711,11 +740,7 @@ func TestAC2_InterruptionBeforeGitConfirmedAbsent(t *testing.T) {
 		cmd := startBrokerHelper(t, "after_authorization", b, intent, "T1")
 
 		// While the child broker holds the exclusive lease, Observe sees writer_may_still_apply.
-		pending, err := Observe(b, intent, "T1")
-		if err != nil {
-			killAndWait(t, cmd)
-			t.Fatalf("Observe while paused: %v", err)
-		}
+		pending := observeBoth(t, b, intent, "T1")
 		if pending.State != "pending" || pending.Reason != "writer_may_still_apply" || pending.WriterQuiescent {
 			killAndWait(t, cmd)
 			t.Fatalf("expected pending/writer_may_still_apply while broker active, got %+v", pending)
@@ -723,10 +748,7 @@ func TestAC2_InterruptionBeforeGitConfirmedAbsent(t *testing.T) {
 
 		killAndWait(t, cmd)
 
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe after kill: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "confirmed_absent" || rpt.Reason != "quiescent_no_application" ||
 			!rpt.WriterQuiescent || !rpt.HistoryIntact ||
 			rpt.BranchTip == nil || *rpt.BranchTip != stage.c0 ||
@@ -740,10 +762,7 @@ func TestAC2_InterruptionBeforeGitConfirmedAbsent(t *testing.T) {
 		if err != nil || !issued {
 			t.Fatalf("reauthorized Dispatch T2: issued=%v err=%v", issued, err)
 		}
-		after, err := Observe(b, intent, "T2")
-		if err != nil {
-			t.Fatalf("Observe T2: %v", err)
-		}
+		after := observeBoth(t, b, intent, "T2")
 		if after.State != "confirmed_happened" || after.Reason != "protected_receipt_verified" {
 			t.Fatalf("unexpected T2 report: %+v", after)
 		}
@@ -764,10 +783,7 @@ func TestAC2_InterruptionBeforeGitConfirmedAbsent(t *testing.T) {
 		})
 		requireCode(t, err, "broker_lease_ended")
 
-		rpt, err := Observe(b2, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe: %v", err)
-		}
+		rpt := observeBoth(t, b2, intent, "T1")
 		if rpt.State != "confirmed_absent" || rpt.Reason != "quiescent_no_application" {
 			t.Fatalf("unexpected report: %+v", rpt)
 		}
@@ -788,11 +804,7 @@ func TestAC3_InterruptionAfterGitConfirmedHappened(t *testing.T) {
 
 	cmd := startBrokerHelper(t, "after_write", b, intent, "T1")
 
-	pending, err := Observe(b, intent, "T1")
-	if err != nil {
-		killAndWait(t, cmd)
-		t.Fatalf("Observe while paused: %v", err)
-	}
+	pending := observeBoth(t, b, intent, "T1")
 	if pending.State != "pending" || pending.Reason != "writer_may_still_apply" || pending.WriterQuiescent {
 		killAndWait(t, cmd)
 		t.Fatalf("expected pending/writer_may_still_apply, got %+v", pending)
@@ -800,10 +812,7 @@ func TestAC3_InterruptionAfterGitConfirmedHappened(t *testing.T) {
 
 	killAndWait(t, cmd)
 
-	rpt, err := Observe(b, intent, "T1")
-	if err != nil {
-		t.Fatalf("Observe after write kill: %v", err)
-	}
+	rpt := observeBoth(t, b, intent, "T1")
 	if rpt.State != "confirmed_happened" || rpt.Reason != "protected_receipt_verified" ||
 		!rpt.WriterQuiescent || !rpt.HistoryIntact ||
 		rpt.BranchTip == nil || *rpt.BranchTip != stage.c1 ||
@@ -813,10 +822,7 @@ func TestAC3_InterruptionAfterGitConfirmedHappened(t *testing.T) {
 	}
 
 	// Observing with a different attempt must report pending/receipt_attempt_mismatch.
-	other, err := Observe(b, intent, "T2")
-	if err != nil {
-		t.Fatalf("Observe T2: %v", err)
-	}
+	other := observeBoth(t, b, intent, "T2")
 	if other.State != "pending" || other.Reason != "receipt_attempt_mismatch" ||
 		!other.WriterQuiescent || !other.HistoryIntact ||
 		other.MatchingTransitions == nil || *other.MatchingTransitions != 0 {
@@ -846,11 +852,7 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 		intent := makeIntent("R-notify", branch, "sha1", stage.c0, stage.c1)
 
 		cmd := startBrokerHelper(t, "hold_broker", b, intent, "T1")
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			killAndWait(t, cmd)
-			t.Fatalf("Observe: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "pending" || rpt.Reason != "writer_may_still_apply" ||
 			rpt.WriterQuiescent || rpt.HistoryIntact || rpt.MatchingTransitions != nil {
 			killAndWait(t, cmd)
@@ -858,10 +860,7 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 		}
 		killAndWait(t, cmd)
 
-		after, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe after release: %v", err)
-		}
+		after := observeBoth(t, b, intent, "T1")
 		if after.State != "confirmed_absent" || after.Reason != "quiescent_no_application" {
 			t.Fatalf("unexpected post-release report: %+v", after)
 		}
@@ -879,10 +878,7 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 		if _, err := Initialize(b.GitDir, "R-notify", branch, stage.gitDir, stage.c0, []string{stage.c1}); err != nil {
 			t.Fatalf("Initialize replacement: %v", err)
 		}
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe replaced repo: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "pending" || rpt.Reason != "repository_instance_mismatch" || rpt.WriterQuiescent {
 			t.Fatalf("expected pending/repository_instance_mismatch, got %+v", rpt)
 		}
@@ -921,10 +917,7 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 		if err := os.Rename(moved, b.GitDir); err != nil {
 			t.Fatalf("Rename original back: %v", err)
 		}
-		okRpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe restored original: %v", err)
-		}
+		okRpt := observeBoth(t, b, intent, "T1")
 		if okRpt.State != "confirmed_happened" || okRpt.Reason != "protected_receipt_verified" {
 			t.Fatalf("expected confirmed_happened on original fd, got %+v", okRpt)
 		}
@@ -939,20 +932,14 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 		if err := os.WriteFile(lockPath, nil, 0o600); err != nil {
 			t.Fatalf("WriteFile lock: %v", err)
 		}
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe with lock: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "pending" || rpt.Reason != "native_transaction_unfinished" || rpt.WriterQuiescent {
 			t.Fatalf("expected pending/native_transaction_unfinished, got %+v", rpt)
 		}
 		if err := os.Remove(lockPath); err != nil {
 			t.Fatalf("Remove lock: %v", err)
 		}
-		clean, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe after lock removal: %v", err)
-		}
+		clean := observeBoth(t, b, intent, "T1")
 		if clean.State != "confirmed_absent" {
 			t.Fatalf("expected confirmed_absent after lock removal, got %+v", clean)
 		}
@@ -963,10 +950,7 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 
 		checkPending := func(t *testing.T, b Binding, intent map[string]any, attempt, wantReason string) Report {
 			t.Helper()
-			rpt, err := Observe(b, intent, attempt)
-			if err != nil {
-				t.Fatalf("Observe: %v", err)
-			}
+			rpt := observeBoth(t, b, intent, attempt)
 			if rpt.State != "pending" || rpt.Reason != wantReason {
 				t.Fatalf("Observe = (state=%q, reason=%q), want (pending, %q); report=%+v", rpt.State, rpt.Reason, wantReason, rpt)
 			}
@@ -1137,10 +1121,7 @@ func TestAC4_PendingOnBusyWriterRewrittenHistoryReplacedRepoOrLock(t *testing.T)
 			t.Fatalf("Dispatch: %v", err)
 		}
 		before := snapshotRepoFiles(t, b.GitDir)
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "confirmed_happened" {
 			t.Fatalf("unexpected state: %+v", rpt)
 		}
@@ -1175,10 +1156,7 @@ func TestAC5_LaterFastForwardPreservesAttribution(t *testing.T) {
 	// Non-purser fast-forward to c2.
 	runLeaseGit(t, b, "update-ref", "-m", "legitimate later advance", branch, stage.c2, stage.c1)
 
-	rpt1, err := Observe(b, intent1, "T1")
-	if err != nil {
-		t.Fatalf("Observe intent1 after fast-forward: %v", err)
-	}
+	rpt1 := observeBoth(t, b, intent1, "T1")
 	if rpt1.State != "confirmed_happened" || rpt1.Reason != "protected_receipt_verified" ||
 		!rpt1.WriterQuiescent || !rpt1.HistoryIntact ||
 		rpt1.BranchTip == nil || *rpt1.BranchTip != stage.c2 ||
@@ -1194,20 +1172,14 @@ func TestAC5_LaterFastForwardPreservesAttribution(t *testing.T) {
 		t.Fatalf("Dispatch intent2: issued=%v err=%v", issued, err)
 	}
 
-	rpt1Again, err := Observe(b, intent1, "T1")
-	if err != nil {
-		t.Fatalf("Observe intent1 after intent2: %v", err)
-	}
+	rpt1Again := observeBoth(t, b, intent1, "T1")
 	if rpt1Again.State != "confirmed_happened" ||
 		rpt1Again.BranchTip == nil || *rpt1Again.BranchTip != stage.cMerge ||
 		rpt1Again.ReceiptTarget == nil || *rpt1Again.ReceiptTarget != stage.c1 {
 		t.Fatalf("unexpected intent1 report after intent2: %+v", rpt1Again)
 	}
 
-	rpt2, err := Observe(b, intent2, "T2")
-	if err != nil {
-		t.Fatalf("Observe intent2: %v", err)
-	}
+	rpt2 := observeBoth(t, b, intent2, "T2")
 	if rpt2.State != "confirmed_happened" || rpt2.Reason != "protected_receipt_verified" ||
 		rpt2.BranchTip == nil || *rpt2.BranchTip != stage.cMerge ||
 		rpt2.ReceiptTarget == nil || *rpt2.ReceiptTarget != stage.cMerge ||
@@ -1364,10 +1336,7 @@ func TestAC6_ReplayFalseAndAuthorizationMismatch(t *testing.T) {
 		if issued {
 			t.Fatal("issued=true on stale CAS failure")
 		}
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "pending" || rpt.Reason != "branch_precondition_changed" ||
 			rpt.ReceiptTarget != nil || rpt.MatchingTransitions == nil || *rpt.MatchingTransitions != 0 {
 			t.Fatalf("unexpected stale CAS report: %+v", rpt)
@@ -1391,10 +1360,7 @@ func TestAC7_ReportEqualsReferenceObserver(t *testing.T) {
 			t.Fatalf("Initialize: %v", err)
 		}
 		intent := makeIntent("R-parity", branch, "sha1", stage.c0, stage.c1)
-		rpt, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Observe: %v", err)
-		}
+		rpt := observeBoth(t, b, intent, "T1")
 		if rpt.State != "confirmed_absent" {
 			t.Fatalf("unexpected initial state: %+v", rpt)
 		}
@@ -1556,10 +1522,7 @@ print(json.dumps({"binding": repo.binding, "report": rpt}))
 			t.Fatalf("Unmarshal Binding: %v", err)
 		}
 		wantReport := doc["report"].(map[string]any)
-		gotReport, err := Observe(b, intent, "T1")
-		if err != nil {
-			t.Fatalf("Go Observe on Python repo: %v", err)
-		}
+		gotReport := observeBoth(t, b, intent, "T1")
 		assertReportMatchesMap(t, gotReport, wantReport)
 	})
 }
