@@ -26,6 +26,7 @@ request:
     - {name: frontier, flags: ["--revision N", "--as-of TIME"]}
     - {name: context, args: [ASSIGNMENT], flags: ["--revision N", "--as-of TIME"]}
     - {name: graph, flags: ["--work", "--format text|dot|json"]}
+    - {name: step, flags: ["--git-binding FILE"]} # P1-08f
 responses:
   schemas: contracts/cli/
   exit_codes: contracts/cli/exit-codes.yaml
@@ -35,11 +36,12 @@ responses:
     - "without --as-of, the single sampled clock instant is reported as as_of"
     - "--json is the machine output and the default; --text and graph --work are human output added in v2, and never change a JSON reply"
     - "argument errors exit 2 with usage on stderr and nothing on stdout, as the reference argparse does"
+    - "step (P1-08f) is the reference run: launch.Step at one sampled instant, with the repository from launch.LoadBinding when --git-binding is given; the reply is StepResult.Object(); exit 4 when the reply's receipt is rejected, else 0; a *git.Error, including one from LoadBinding, is unavailable with details {reason: its code}"
     - "the store path resolves through symlinks; a missing file is unavailable except for init, a non-regular file is unavailable, a file another user owns is unauthenticated, and any other OS error is unavailable (reference cli.local_store)"
 invariants:
   - "the human CLI is bound to principal:local; no flag or JSON selects identity"
   - "no command calls a model or the network"
-  - "propose admits with the principal:local binding and the gate's wall clock; operators are registered in one place (internal/cli/register.go)"
+  - "propose admits with the principal:local binding and the gate's wall clock; operators, and the commands added after P1-09, are registered in one place (internal/cli/register.go)"
 errors:
   invalid_input: "exit 2"
   unauthenticated: "exit 5"
@@ -51,4 +53,4 @@ errors:
   id_conflict: "exit 4"
   inactive_assignment: "exit 4 (context)"
 non_goals:
-  - "No index, plan, run, cost or serve commands. The reference's run --git-binding belongs to the effect runner (P1-08f)"
+  - "No index, plan, run, cost or serve commands. The reference's run --git-binding is step (P1-08f), because purser run is P4-11's feature run"
