@@ -39,6 +39,7 @@ The agent needs network access for `git push` and `gh`. If its sandbox blocks th
 ## Who freezes, merges and decides
 
 - The orchestrator freezes tests after Claude's `APPROVE (claude)`, and merges a build when `tools/ready.py` lists it as `merge`: the brief's reviewer approved the head commit (and Claude did too, for every kernel build), and CI is green.
+- A brief's `merge: human` predates the orchestrator. It means a build needs its reviews before merging, not that the human merges by hand. `reviewer: you` means Claude reviews.
 - Claude merges process, brief and contract PRs. A contract change that adds design, rather than restoring reference behavior, goes to the human first.
 - The human approves designs and makes the decisions only a human can make. The orchestrator lists them in the queue as rows owned by `you`.
 - Removing finished worktrees: `git worktree remove .worktrees/<name>`.
