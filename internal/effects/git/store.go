@@ -135,14 +135,14 @@ func canonicalTarget(path string) (string, error) {
 	for name == "." {
 		parent, name = filepath.Split(strings.TrimRight(parent, "/"))
 	}
-	if name == "" {
-		return filepath.Abs(path)
+	if !filepath.IsAbs(path) {
+		parent = "/proc/self/cwd/" + parent
 	}
-	parent, err := filepath.EvalSymlinks(parent)
+	parent, err := filepath.EvalSymlinks("/" + strings.TrimLeft(parent, "/"))
 	if err != nil {
 		return "", err
 	}
-	return filepath.Abs(filepath.Join(parent, name))
+	return filepath.Join(parent, name), nil
 }
 
 func stagingPack(path, branch, initialOID string, candidates []string) (string, []byte, error) {
