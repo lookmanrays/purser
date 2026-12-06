@@ -99,6 +99,7 @@ functions:
     post:
       - "records view.Reads(id), then rechecks the outcome inside the gate transaction; with no current outcome, or when id is the commitment's root (which closes only by work.accept), returns closure_blocked with details {work, reasons}, reasons sorted by (code, refs)"
       - "already closed: already_decided; otherwise verifies every view.Artifacts(id) digest through the artifact store and emits WorkClosed {id, outcome}"
+      - "a missing or corrupt artifact returns the artifact store's error (unavailable or integrity_error) from Apply: no receipt, no events, the revision unchanged (reference test_measured_git_subject_real_artifact_bytes_and_changed_subject)"
     errors: [closure_blocked, already_decided, forbidden, invalid_op, not_found]
     examples:
       - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
@@ -119,7 +120,7 @@ functions:
     pre: ["binding role principal with no assignment", "id is the commitment's root, else forbidden"]
     post:
       - "records view.Reads(id); no current outcome: closure_blocked; already closed: already_decided; op outcome differs from the current digest: outcome_mismatch"
-      - "verifies view.Artifacts(id), then emits WorkAccepted {id, outcome, principal}, WorkClosed {id, outcome} and CommitmentSatisfied {id: commitment}"
+      - "verifies view.Artifacts(id), then emits WorkAccepted {id, outcome, principal}, WorkClosed {id, outcome} and CommitmentSatisfied {id: commitment}; a missing or corrupt artifact aborts as work.close does"
     errors: [closure_blocked, outcome_mismatch, already_decided, forbidden, invalid_op, not_found]
     examples:
       - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
