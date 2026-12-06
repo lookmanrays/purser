@@ -185,24 +185,26 @@ func initializePack(b Binding, pack []byte) (result Binding, err error) {
 		}
 		return Binding{}, gitError("repository_unavailable", "create repository", err)
 	}
+	info, err := os.Lstat(b.GitDir)
+	if err != nil {
+		return Binding{}, gitError("repository_unavailable", "stat new repository", err)
+	}
+	defer func() {
+		if err != nil {
+			result = Binding{}
+			if current, statErr := os.Lstat(b.GitDir); statErr == nil && os.SameFile(info, current) {
+				err = errors.Join(err, os.RemoveAll(b.GitDir))
+			}
+		}
+	}()
 	repo, err := openDirectory(b.GitDir)
 	if err != nil {
 		return Binding{}, err
 	}
 	defer func() { _ = repo.Close() }()
-	info, err := repo.file.Stat()
-	if err != nil {
-		return Binding{}, gitError("repository_unavailable", "stat new repository", err)
+	if opened, err := repo.file.Stat(); err != nil || !os.SameFile(info, opened) {
+		return Binding{}, gitError("repository_unavailable", "verify new repository inode", err)
 	}
-	defer func() {
-		if err == nil {
-			return
-		}
-		result = Binding{}
-		if current, statErr := os.Lstat(b.GitDir); statErr == nil && os.SameFile(info, current) {
-			err = errors.Join(err, os.RemoveAll(b.GitDir))
-		}
-	}()
 	if _, err := repo.output(nil, "init", "-q", "--bare", "--template=", "--ref-format=reftable",
 		"--object-format="+b.Algorithm, "."); err != nil {
 		return Binding{}, err

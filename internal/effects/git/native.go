@@ -15,10 +15,8 @@ import (
 // MinGitVersion is the minimum supported Git release.
 const MinGitVersion = "2.45.0"
 
-const gitSearchPath = "/bin:/usr/bin"
-
 var gitEnvVars = []string{
-	"PATH=" + gitSearchPath, "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1",
+	"PATH=/bin:/usr/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1",
 	"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_OPTIONAL_LOCKS=0",
 	"GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1",
 	"GIT_COMMITTER_NAME=Purser local broker", "GIT_COMMITTER_EMAIL=broker@purser.invalid",
