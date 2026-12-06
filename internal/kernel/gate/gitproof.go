@@ -119,30 +119,30 @@ func validOID(s string) bool { return validHex(s, 40) || validHex(s, 64) }
 // as the reference does with a canonical round trip.
 func freezeGitProofs(b Binding) (Binding, error) {
 	if p := b.GitPreparation; p != nil {
-		copy := *p
-		copy.ChangedPaths = slices.Clone(p.ChangedPaths)
-		for _, path := range copy.ChangedPaths {
+		frozen := *p
+		frozen.ChangedPaths = slices.Clone(p.ChangedPaths)
+		for _, path := range frozen.ChangedPaths {
 			if !utf8.ValidString(path) {
 				return Binding{}, &codec.Error{Code: "invalid_input", Detail: "Git preparation path is not UTF-8"}
 			}
 		}
-		b.GitPreparation = &copy
+		b.GitPreparation = &frozen
 	}
 	if o := b.GitObservation; o != nil {
-		copy := *o
+		frozen := *o
 		if o.BranchTip != nil {
-			copy.BranchTip = new(*o.BranchTip)
+			frozen.BranchTip = new(*o.BranchTip)
 		}
 		if o.ReceiptTarget != nil {
-			copy.ReceiptTarget = new(*o.ReceiptTarget)
+			frozen.ReceiptTarget = new(*o.ReceiptTarget)
 		}
 		if o.MatchingTransitions != nil {
-			copy.MatchingTransitions = new(*o.MatchingTransitions)
+			frozen.MatchingTransitions = new(*o.MatchingTransitions)
 		}
-		if _, err := codec.Encode(copy.Object()); err != nil {
+		if _, err := codec.Encode(frozen.Object()); err != nil {
 			return Binding{}, fmt.Errorf("%w: %w", &codec.Error{Code: "invalid_input", Detail: "encode Git observation"}, err)
 		}
-		b.GitObservation = &copy
+		b.GitObservation = &frozen
 	}
 	return b, nil
 }
