@@ -46,18 +46,17 @@ func (e *Error) Error() string {
 
 var contractSchema = func() *jsonschema.Schema {
 	var doc any
-	must := func(err error) {
-		if err != nil {
-			panic(err)
-		}
+	if err := json.Unmarshal(format.ContractV1Schema, &doc); err != nil {
+		panic(err)
 	}
-	must(json.Unmarshal(format.ContractV1Schema, &doc))
 	c := jsonschema.NewCompiler()
-	c.DefaultDraft(jsonschema.Draft2020)
-	const url = "purser://format/contract-v1.schema.json"
-	must(c.AddResource(url, doc))
-	sch, err := c.Compile(url)
-	must(err)
+	if err := c.AddResource("purser://format/contract-v1.schema.json", doc); err != nil {
+		panic(err)
+	}
+	sch, err := c.Compile("purser://format/contract-v1.schema.json")
+	if err != nil {
+		panic(err)
+	}
 	return sch
 }()
 
@@ -75,14 +74,24 @@ func Load(path string) (*Contract, error) {
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return nil, &Error{Path: path, Message: "unexpected trailing YAML document"}
 	}
+	var ver *yaml.Node
+	if len(doc.Content) > 0 {
+		var badKey, msg string
+		if badKey, msg, ver = inspectYAML(doc.Content[0], nil, map[*yaml.Node]bool{}, map[*yaml.Node]bool{}, true); msg != "" {
+			return nil, &Error{Path: path, Key: badKey, Message: msg}
+		}
+	}
 	var root any
-	_ = doc.Decode(&root)
+	if err := doc.Decode(&root); err != nil {
+		return nil, &Error{Path: path, Message: fmt.Sprintf("invalid YAML: %v", err)}
+	}
 	fields, ok := root.(map[string]any)
 	if !ok {
 		return nil, &Error{Path: path, Message: "contract root must be a YAML mapping"}
 	}
-	if badKey, err := checkStringKeys(root, nil); err != nil {
-		return nil, &Error{Path: path, Key: badKey, Message: err.Error()}
+	version, err := exactVersion(ver, fields)
+	if err != nil {
+		return nil, &Error{Path: path, Key: "version", Message: err.Error()}
 	}
 	if err := contractSchema.Validate(fields); err != nil {
 		if verr, ok := errors.AsType[*jsonschema.ValidationError](err); ok {
@@ -90,10 +99,6 @@ func Load(path string) (*Contract, error) {
 			return nil, &Error{Path: path, Key: formatKey(tokens), Message: msg}
 		}
 		return nil, &Error{Path: path, Message: err.Error()}
-	}
-	version, err := exactVersion(&doc)
-	if err != nil {
-		return nil, &Error{Path: path, Key: "version", Message: err.Error()}
 	}
 	return &Contract{
 		ID: fields["contract"].(string), Kind: fields["kind"].(string),
@@ -112,40 +117,98 @@ func Digest(path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func exactVersion(doc *yaml.Node) (int, error) {
-	m := doc.Content[0]
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == "version" {
-			s := strings.ReplaceAll(m.Content[i+1].Value, "_", "")
-			if r, ok := new(big.Rat).SetString(s); ok && r.IsInt() {
-				if v, err := strconv.ParseInt(r.Num().String(), 10, 0); err == nil && v >= 1 {
-					return int(v), nil
-				}
-			}
-			return 0, errors.New("version must be an exact positive Go int")
-		}
+func deref(n *yaml.Node) *yaml.Node {
+	for seen := map[*yaml.Node]bool{}; n != nil && n.Kind == yaml.AliasNode && !seen[n]; n = n.Alias {
+		seen[n] = true
 	}
-	return 0, errors.New("missing version")
+	return n
 }
 
-func checkStringKeys(v any, loc []string) (string, error) {
-	switch x := v.(type) {
-	case map[string]any:
-		for k, val := range x {
-			if bad, err := checkStringKeys(val, append(loc, k)); err != nil {
-				return bad, err
+func inspectYAML(n *yaml.Node, loc []string, seen, memo map[*yaml.Node]bool, atRoot bool) (string, string, *yaml.Node) {
+	n = deref(n)
+	if n == nil || seen[n] || (!atRoot && memo[n]) {
+		return "", "", nil
+	}
+	seen[n] = true
+	defer delete(seen, n)
+	if !atRoot {
+		memo[n] = true
+	}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		if n.ShortTag() == "!!float" && (strings.HasSuffix(strings.ToLower(n.Value), "nan") || strings.HasSuffix(strings.ToLower(n.Value), "inf")) {
+			return formatKey(loc), "non-finite float is not valid JSON", nil
+		}
+	case yaml.SequenceNode:
+		var fv *yaml.Node
+		for i, c := range n.Content {
+			cl := loc
+			if !atRoot {
+				cl = append(slices.Clip(loc), strconv.Itoa(i))
+			}
+			k, m, v := inspectYAML(c, cl, seen, memo, atRoot)
+			if m != "" {
+				return k, m, nil
+			}
+			if fv == nil {
+				fv = v
 			}
 		}
-	case map[any]any:
-		return formatKey(loc), errors.New("mapping keys must be strings")
-	case []any:
-		for i, val := range x {
-			if bad, err := checkStringKeys(val, append(loc, strconv.Itoa(i))); err != nil {
-				return bad, err
+		return "", "", fv
+	case yaml.MappingNode:
+		keys := make(map[string]bool, len(n.Content)/2)
+		var dv, mv *yaml.Node
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn := deref(n.Content[i])
+			if kn == nil || kn.Kind != yaml.ScalarNode || (kn.ShortTag() != "!!str" && (kn.ShortTag() != "!!merge" || kn.Value != "<<")) {
+				return formatKey(loc), "mapping keys must be strings", nil
 			}
+			id := kn.ShortTag() + "\x00" + kn.Value
+			if keys[id] {
+				return formatKey(append(slices.Clip(loc), kn.Value)), "duplicate mapping key", nil
+			}
+			keys[id] = true
+			if kn.ShortTag() == "!!merge" {
+				k, m, v := inspectYAML(n.Content[i+1], loc, seen, memo, atRoot)
+				if m != "" {
+					return k, m, nil
+				}
+				if mv == nil {
+					mv = v
+				}
+				continue
+			}
+			if atRoot && kn.Value == "version" {
+				dv = deref(n.Content[i+1])
+			}
+			if k, m, _ := inspectYAML(n.Content[i+1], append(slices.Clip(loc), kn.Value), seen, memo, false); m != "" {
+				return k, m, nil
+			}
+		}
+		if dv != nil {
+			mv = dv
+		}
+		return "", "", mv
+	}
+	return "", "", nil
+}
+
+func exactVersion(vn *yaml.Node, fields map[string]any) (int, error) {
+	if vn == nil || vn.Kind != yaml.ScalarNode || (vn.ShortTag() != "!!int" && vn.ShortTag() != "!!float") {
+		return 0, nil
+	}
+	s := strings.ReplaceAll(vn.Value, "_", "")
+	v, err := strconv.ParseInt(s, 0, 0)
+	if err != nil && vn.ShortTag() == "!!float" && !strings.Contains(s, "/") {
+		if r, ok := new(big.Rat).SetString(s); ok && r.IsInt() {
+			v, err = strconv.ParseInt(r.Num().String(), 10, 0)
 		}
 	}
-	return "", nil
+	if err != nil || v < 1 {
+		return 0, errors.New("version must be an exact positive Go int")
+	}
+	fields["version"] = int(v)
+	return int(v), nil
 }
 
 func leafViolation(verr *jsonschema.ValidationError, parentLoc []string) ([]string, string) {

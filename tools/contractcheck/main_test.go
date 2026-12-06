@@ -94,14 +94,26 @@ func TestPublishedSchemaStandardDraft2020(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bad := map[string]any{
-		"contract": "demo.fn", "kind": "function", "version": 1, "status": "draft",
-		"package": "internal/demo", "owner": "P0-04", "summary": "Demo.",
-		"interface": map[string]any{"go": "func F()"},
-		"vectors":   []any{" "},
+	for _, badVec := range []string{" ", "\u00a0", "\u2003", "\v", "\ufeff"} {
+		bad := map[string]any{
+			"contract": "demo.fn", "kind": "function", "version": 1, "status": "draft",
+			"package": "internal/demo", "owner": "P0-04", "summary": "Demo.",
+			"interface": map[string]any{"go": "func F()"},
+			"vectors":   []any{badVec},
+		}
+		if err := sch.Validate(bad); err == nil {
+			t.Fatalf("standard Draft 2020-12 schema accepted blank vector %q", badVec)
+		}
 	}
-	if err := sch.Validate(bad); err == nil {
-		t.Fatal("standard Draft 2020-12 schema accepted blank vector reference")
+	badMod := map[string]any{
+		"contract": "demo.mod", "kind": "module", "version": 1, "status": "draft",
+		"package": "internal/demo", "layer": "tools", "allowed_imports": []any{},
+		"owner": "P0-04", "summary": "Mod.",
+		"interface": map[string]any{"go": "func F()"},
+		"functions": []any{map[string]any{"name": "F"}},
+	}
+	if err := sch.Validate(badMod); err == nil {
+		t.Fatal("standard Draft 2020-12 schema accepted module function without examples")
 	}
 }
 
@@ -109,7 +121,7 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 	base := "contract: demo.test\nkind: data\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\ndata:\n  - {name: id, type: string, required: true}\n"
 	dir := t.TempDir()
 
-	// Exact scalar version cases (integral decimal, precision beyond float64, MaxInt boundary).
+	// Exact scalar version cases (integral decimal, precision beyond float64, MaxInt boundary, octal).
 	for _, vc := range []struct {
 		name string
 		raw  string
@@ -118,15 +130,34 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		{"integral_decimal", "1.0", 1},
 		{"beyond_float64", "9007199254740993.0", 9007199254740993},
 		{"max_int", "9223372036854775807", math.MaxInt},
+		{"octal", "010", 8},
 	} {
 		p := filepath.Join(dir, "v_"+vc.name+".yaml")
 		if err := os.WriteFile(p, []byte(strings.Replace(base, "version: 1", "version: "+vc.raw, 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		c, err := contract.Load(p)
-		if err != nil || c.Version != vc.want {
-			t.Fatalf("version %s Load = (%+v, %v), want Version=%d", vc.raw, c, err, vc.want)
+		if err != nil || c.Version != vc.want || c.Fields["version"] != vc.want {
+			t.Fatalf("version %s Load = (%+v, %v), want Version and Fields[version] == %d", vc.raw, c, err, vc.want)
 		}
+	}
+
+	aliasPath := filepath.Join(dir, "v_alias.yaml")
+	aliasYAML := "contract: demo.alias\nkind: function\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Alias.\ninterface:\n  go: func A()\nfunctions:\n  - name: A\n    examples:\n      - {given: {v: &rev 1}, then: {}}\nversion: *rev\n"
+	if err := os.WriteFile(aliasPath, []byte(aliasYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := contract.Load(aliasPath); err != nil || c.Version != 1 || c.Fields["version"] != 1 {
+		t.Fatalf("alias version Load = (%+v, %v), want Version=1", c, err)
+	}
+
+	nestedMergePath := filepath.Join(dir, "v_nested_merge.yaml")
+	nestedMergeYAML := "contract: demo.merge\nkind: function\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Merge.\ninterface:\n  go: func A()\nfunctions:\n  - name: A\n    examples:\n      - given:\n          base: &a {version: 2}\n          mid: &b\n            <<: *a\n            version: 3\n        then: {}\n<<: *b\n"
+	if err := os.WriteFile(nestedMergePath, []byte(nestedMergeYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := contract.Load(nestedMergePath); err != nil || c.Version != 3 || c.Fields["version"] != 3 {
+		t.Fatalf("nested merge version Load = (%+v, %v), want Version=3", c, err)
 	}
 
 	twoFnPath := filepath.Join(dir, "twofn.yaml")
@@ -176,6 +207,13 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		{"two_fn_no_examples", strings.Replace(twoFnYAML, "    examples:\n      - {given: {}, then: {}}\n", "", 1), ""},
 		{"endpoint_missing_responses", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest: {}\n", "responses"},
 		{"ui_missing_states", "contract: ui.x\nkind: ui\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\n", "states"},
+		{"nested_dup_endpoint", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest:\n  invoice:\n    total: 1\n    total: 2\nresponses: {}\n", "request.invoice.total"},
+		{"nested_dup_example", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: {a: 1, a: 2}, then: {}}\n", "functions[0].examples[0].given.a"},
+		{"module_fn_missing_examples", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: internal/demo\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n", "functions[0].examples"},
+		{"nbsp_vector", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\nvectors: [\"\u00a0\"]\ninterface:\n  go: func F()\n", "vectors[0]"},
+		{"em_space_vector", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\nvectors: [\"\u2003\"]\ninterface:\n  go: func F()\n", "vectors[0]"},
+		{"nan_in_example", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: {x: .nan}, then: {}}\n", "functions[0].examples[0].given.x"},
+		{"cyclic_alias", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: &cyc [*cyc], then: {}}\n", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -372,6 +410,84 @@ linters:
 			wantExit:   0,
 			wantWarn:   false,
 		},
+		{
+			name: "glob_char_class_matches_source",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["${config-path}/internal/source/[s]ource.go"]
+          allow: [$gostd]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   1,
+		},
+		{
+			name: "glob_caret_is_literal_in_gobwas",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["${config-path}/internal/source/[^s]ource.go"]
+          allow: [$gostd]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   1,
+		},
+		{
+			name: "glob_brace_alternation_matches_source",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["${config-path}/internal/source/{other,{sourc*,nope}}.go"]
+          allow: [$gostd]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   1,
+		},
+		{
+			name: "prefix_allow_with_exact_and_subpkg_deny_still_warns_for_sibling",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["$all", "!$test"]
+          allow: [$gostd, example.com/demo/internal/tool]
+          deny:
+            - pkg: example.com/demo/internal/tool$
+              desc: exact
+            - pkg: example.com/demo/internal/tool/
+              desc: sub
+`,
+			allowedImp: "",
+			goImport:   "fmt",
+			wantExit:   0,
+			wantWarn:   true,
+		},
 	}
 
 	for _, tc := range cases {
@@ -440,5 +556,50 @@ linters:
 				t.Fatalf("warns = %v, wantWarn = %v", warns, tc.wantWarn)
 			}
 		})
+	}
+}
+
+func TestDepguardUnimplementedPackageGlobs(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/demo\n\ngo 1.27\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	yml := `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        nested_brace:
+          list-mode: strict
+          files: ["${config-path}/internal/unimpl/{other,{sourc*,nope}}.go"]
+          allow: [$gostd]
+        neg_list:
+          list-mode: strict
+          files: ["${config-path}/internal/neglist/[!x]*.go"]
+          allow: [$gostd]
+`
+	if err := os.WriteFile(filepath.Join(repo, ".golangci.yml"), []byte(yml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rules, modPath, err := loadDepguard(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pkg := range []string{"internal/unimpl", "internal/neglist"} {
+		cp := filepath.Join(repo, filepath.Base(pkg)+".yaml")
+		cy := "contract: demo." + filepath.Base(pkg) + "\nkind: module\nversion: 1\nstatus: draft\npackage: " + pkg + "\nlayer: tools\nallowed_imports: [internal/target]\nowner: P0-04\nsummary: Unimpl.\ninterface:\n  go: func F()\n"
+		if err := os.WriteFile(cp, []byte(cy), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := contract.Load(cp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		errs, _ := checkDepguard(repo, cp, c, rules, modPath)
+		if len(errs) == 0 {
+			t.Fatalf("expected depguard error for unimplemented package %s, got none", pkg)
+		}
 	}
 }

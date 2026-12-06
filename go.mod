@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.10.4
+	github.com/gobwas/glob v0.2.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/perf v0.0.0-20261117185222-4febdb082b2c
 	gopkg.in/yaml.v3 v3.0.1
