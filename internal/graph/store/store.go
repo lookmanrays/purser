@@ -12,15 +12,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
-	"unicode"
-	"unicode/utf8"
 
 	_ "modernc.org/sqlite" // Register sqlite driver.
 )
 
 const danglingPred = `NOT EXISTS (SELECT 1 FROM nodes n WHERE n.id = edges.from_id) OR NOT EXISTS (SELECT 1 FROM nodes n WHERE n.id = edges.to_id)`
-const maxJSONInt = 9007199254740991
 
 var errStop = errors.New("stop")
 
@@ -32,54 +28,6 @@ func unavail(op string, err error) error {
 		return nil
 	}
 	return fmt.Errorf("unavailable: %s: %w", op, err)
-}
-
-func resolveAbs(p string, links int, leaf, inSym bool) (string, error) {
-	if links > 255 {
-		return "", syscall.ELOOP
-	}
-	if r, err := filepath.EvalSymlinks(p); err == nil {
-		return r, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	parent, seg := filepath.Split(strings.TrimRight(p, string(filepath.Separator)))
-	if seg == ".." || (inSym && !leaf) {
-		return "", os.ErrNotExist
-	}
-	r, err := resolveAbs(parent, links, false, inSym)
-	if err != nil || seg == "." {
-		return r, err
-	}
-	next := filepath.Join(r, seg)
-	if fi, err := os.Lstat(next); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-		if !leaf {
-			return "", os.ErrNotExist
-		}
-		target, err := os.Readlink(next)
-		if err != nil {
-			return "", err
-		}
-		if _, tb := filepath.Split(target); tb == "" || tb == "." || tb == ".." {
-			return "", fmt.Errorf("invalid store path %q", p)
-		}
-		if !filepath.IsAbs(target) {
-			target = r + string(filepath.Separator) + target
-		}
-		return resolveAbs(target, links+1, true, true)
-	}
-	return next, nil
-}
-
-func resolvePath(p string) (string, error) {
-	if !filepath.IsAbs(p) {
-		wd, err := syscall.Getwd()
-		if err != nil {
-			return "", err
-		}
-		p = wd + string(filepath.Separator) + p
-	}
-	return resolveAbs(p, 0, true, false)
 }
 
 // Open opens the graph store at the given path.
@@ -216,6 +164,11 @@ func writeNodes(tx *sql.Tx, nodes []Node) error {
 }
 
 func writeEdges(tx *sql.Tx, edges []Edge) error {
+	ins, err := tx.Prepare(`INSERT INTO edges (from_id, to_id, kind, source, weight) VALUES (?,?,?,?,?)`)
+	if err != nil {
+		return unavail("prepare edges", err)
+	}
+	defer func() { _ = ins.Close() }()
 	for _, e := range edges {
 		owner, src, w := "", "", 0
 		if qerr := tx.QueryRow(`SELECT COALESCE(n.owner, 'x'), e.source, e.weight FROM edges e LEFT JOIN nodes n ON n.id = e.from_id WHERE e.from_id = ? AND e.kind = ? AND e.to_id = ?`, e.From, string(e.Kind), e.To).Scan(&owner, &src, &w); qerr == nil {
@@ -226,7 +179,7 @@ func writeEdges(tx *sql.Tx, edges []Edge) error {
 		} else if !errors.Is(qerr, sql.ErrNoRows) {
 			return unavail("check surviving edge", qerr)
 		}
-		if _, err := tx.Exec(`INSERT INTO edges (from_id, to_id, kind, source, weight) VALUES (?,?,?,?,?)`, e.From, e.To, string(e.Kind), e.Source, e.Weight); err != nil {
+		if _, err := ins.Exec(e.From, e.To, string(e.Kind), e.Source, e.Weight); err != nil {
 			return unavail("insert edge", err)
 		}
 	}
@@ -347,53 +300,3 @@ func forEachRow(q any, sqlStr string, args []any, fn func(*sql.Rows) error) erro
 	}
 	return unavail("iterate rows", rows.Err())
 }
-
-func validateBatch(b Batch, m Meta) error {
-	if y := m.UpdatedAt.UTC().Year(); !utf8.ValidString(m.GitCommit) || m.GitCommit == "" || (m.Mode != "full" && m.Mode != "incremental") || m.Indexers == nil || m.AffectedFiles < 0 || m.AffectedFiles > maxJSONInt || y < 0 || y > 9999 || slices.ContainsFunc(m.Indexers, func(x Indexer) bool {
-		return !validUTF8(x.Name, x.Version) || strings.IndexFunc(x.Name, nonblank) < 0 || strings.IndexFunc(x.Version, nonblank) < 0
-	}) {
-		return fmt.Errorf("invalid_meta: invalid metadata %+v", m)
-	}
-	if slices.ContainsFunc(b.Files, func(f string) bool { return !utf8.ValidString(f) || !hasPatternPrefix(f, "file:") }) {
-		return fmt.Errorf("invalid_node: invalid file selector")
-	}
-	seenIDs, seenEdges := make(map[string]bool, len(b.Nodes)), make(map[[3]string]bool, len(b.Edges))
-	prefixes := map[NodeKind]string{KindModule: "mod:", KindPackage: "pkg:", KindFile: "file:", KindSymbol: "sym:", KindTest: "test:"}
-	for i, n := range b.Nodes {
-		p, ok := prefixes[n.Kind]
-		if seenIDs[n.ID] || !validUTF8(n.ID, n.Name, n.Path, n.Signature, n.Doc, n.Error, n.Owner) || !ok || !hasPatternPrefix(n.ID, p) || (n.Lang != "go" && n.Lang != "typescript") || n.Name == "" || !slices.Contains([]string{"scip", "syntax", "lsp", "coverage"}, n.Source) {
-			return fmt.Errorf("invalid_node: node[%d] %q (%s)", i, n.ID, n.Kind)
-		}
-		seenIDs[n.ID] = true
-		if n.Path != "" && (strings.ContainsRune(n.Path, '\\') || strings.IndexByte(n.Path, 0) >= 0 || slices.ContainsFunc(strings.Split(n.Path, "/"), func(s string) bool { return s == "" || s == "." || s == ".." })) {
-			return fmt.Errorf("invalid_node: node[%d] invalid relative path %q", i, n.Path)
-		}
-		if r := n.Range; r != nil && (r.StartLine < 1 || r.StartLine > maxJSONInt || r.EndLine < 1 || r.EndLine > maxJSONInt || r.StartCol < 0 || r.StartCol > maxJSONInt || r.EndCol < 0 || r.EndCol > maxJSONInt) {
-			return fmt.Errorf("invalid_node: node[%d] range out of bounds: %+v", i, *r)
-		}
-		if (n.SymbolKind != "" && (n.Kind != KindSymbol || !slices.Contains([]string{"function", "method", "type", "interface", "field", "const", "var", "class", "enum"}, n.SymbolKind))) || (n.ContentSHA256 != "" && (n.Kind != KindFile || len(n.ContentSHA256) != 64 || strings.IndexFunc(n.ContentSHA256, func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') }) >= 0)) || (n.Error != "" && n.Kind != KindFile) {
-			return fmt.Errorf("invalid_node: node[%d] %q invalid symbol/sha/error", i, n.ID)
-		}
-		if isC := n.Kind == KindModule || n.Kind == KindPackage; (isC && n.Owner != "") || (!isC && !hasPatternPrefix(n.Owner, "file:")) {
-			return fmt.Errorf("invalid_node: node[%d] invalid owner %q", i, n.Owner)
-		}
-	}
-	for i, e := range b.Edges {
-		k := [3]string{e.From, string(e.Kind), e.To}
-		if !validUTF8(e.From, e.To, e.Source) || e.From == "" || e.To == "" || e.Source == "" || !slices.Contains([]EdgeKind{EdgeContains, EdgeDefines, EdgeReferences, EdgeCalls, EdgeImports, EdgeImplements, EdgeCoveredBy}, e.Kind) || e.Weight < 0 || e.Weight > maxJSONInt || seenEdges[k] {
-			return fmt.Errorf("invalid_edge: edge[%d] (%q -> %q)", i, e.From, e.To)
-		}
-		seenEdges[k] = true
-	}
-	return nil
-}
-
-func hasPatternPrefix(s, p string) bool {
-	return strings.HasPrefix(s, p) && len(s) > len(p) && s[len(p)] != '\n'
-}
-
-func validUTF8(ss ...string) bool {
-	return !slices.ContainsFunc(ss, func(s string) bool { return !utf8.ValidString(s) })
-}
-
-func nonblank(r rune) bool { return !unicode.IsSpace(r) && (r < 0x1c || r > 0x1f) }
