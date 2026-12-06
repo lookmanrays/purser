@@ -92,6 +92,9 @@
         }
       },
       "if": {
+        "required": [
+          "algorithm"
+        ],
         "properties": {
           "algorithm": {
             "const": "sha1"
@@ -136,6 +139,9 @@
         }
       },
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "artifact.bytes"
@@ -162,6 +168,9 @@
           }
         },
         "if": {
+          "required": [
+            "algorithm"
+          ],
           "properties": {
             "algorithm": {
               "const": "sha1"
@@ -207,6 +216,9 @@
         }
       },
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "k_of_n"
@@ -386,164 +398,221 @@
         }
       }
     },
+    "receipt_code": {
+      "enum": [
+        "ok",
+        "needs_principal",
+        "stale_base",
+        "closure_blocked",
+        "approval_denied",
+        "approval_expired",
+        "invalidated_support",
+        "already_decided",
+        "bad_revision",
+        "digest_mismatch",
+        "effect_unavailable",
+        "forbidden",
+        "grant_expired",
+        "grant_revoked",
+        "id_exists",
+        "inactive_assignment",
+        "intent_conflict",
+        "invalid_op",
+        "invalid_transition",
+        "not_found",
+        "outcome_mismatch",
+        "ref_unresolved",
+        "scope_mismatch",
+        "slot_occupied",
+        "unknown_op",
+        "witness_mismatch"
+      ]
+    },
     "receipt_by_code": {
-      "anyOf": [
+      "allOf": [
         {
-          "properties": {
-            "disposition": {
-              "const": "admitted"
-            },
-            "code": {
-              "const": "ok"
-            },
-            "details": {
-              "type": "object",
-              "anyOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "effect",
-                    "attempt",
-                    "intent_digest",
-                    "state"
-                  ],
-                  "properties": {
-                    "effect": {
-                      "$ref": "#/$defs/id"
-                    },
-                    "attempt": {
-                      "$ref": "#/$defs/id"
-                    },
-                    "intent_digest": {
-                      "$ref": "#/$defs/sha256"
-                    },
-                    "state": {
-                      "const": "dispatching"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "effect",
-                    "attempt",
-                    "state"
-                  ],
-                  "properties": {
-                    "effect": {
-                      "$ref": "#/$defs/id"
-                    },
-                    "attempt": {
-                      "$ref": "#/$defs/id"
-                    },
-                    "state": {
-                      "enum": [
-                        "pending",
-                        "confirmed_happened",
-                        "confirmed_absent"
-                      ]
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "effect",
-                    "state"
-                  ],
-                  "properties": {
-                    "effect": {
-                      "$ref": "#/$defs/id"
-                    },
-                    "state": {
-                      "enum": [
-                        "ready",
-                        "superseded",
-                        "dispatching",
-                        "pending",
-                        "confirmed_happened",
-                        "confirmed_absent"
-                      ]
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "approval_id",
-                    "state"
-                  ],
-                  "properties": {
-                    "approval_id": {
-                      "$ref": "#/$defs/approval_id"
-                    },
-                    "state": {
-                      "enum": [
-                        "approved",
-                        "denied",
-                        "expired",
-                        "stale"
-                      ]
-                    }
-                  }
-                },
-                {
-                  "$ref": "#/$defs/approval_detail"
-                },
-                {
-                  "$ref": "#/$defs/empty_object"
-                }
-              ]
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "ok"
+              }
             }
-          }
-        },
-        {
-          "properties": {
-            "disposition": {
-              "const": "pending"
-            },
-            "code": {
-              "const": "needs_principal"
-            },
-            "details": {
-              "$ref": "#/$defs/approval_detail"
-            }
-          }
-        },
-        {
-          "properties": {
-            "disposition": {
-              "const": "rejected"
-            },
-            "code": {
-              "const": "stale_base"
-            },
-            "details": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "conflicts"
-              ],
-              "properties": {
-                "conflicts": {
-                  "type": "array",
-                  "items": {
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "admitted"
+              },
+              "details": {
+                "type": "object",
+                "anyOf": [
+                  {
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
-                      "key",
-                      "changed"
+                      "effect",
+                      "attempt",
+                      "intent_digest",
+                      "state"
                     ],
                     "properties": {
-                      "key": {
-                        "$ref": "#/$defs/min1"
+                      "effect": {
+                        "$ref": "#/$defs/id"
                       },
-                      "changed": {
-                        "$ref": "#/$defs/pos_int"
+                      "attempt": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "intent_digest": {
+                        "$ref": "#/$defs/sha256"
+                      },
+                      "state": {
+                        "const": "dispatching"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "effect",
+                      "attempt",
+                      "state"
+                    ],
+                    "properties": {
+                      "effect": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "attempt": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "state": {
+                        "enum": [
+                          "pending",
+                          "confirmed_happened",
+                          "confirmed_absent"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "effect",
+                      "state"
+                    ],
+                    "properties": {
+                      "effect": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "state": {
+                        "enum": [
+                          "ready",
+                          "superseded",
+                          "dispatching",
+                          "pending",
+                          "confirmed_happened",
+                          "confirmed_absent"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "approval_id",
+                      "state"
+                    ],
+                    "properties": {
+                      "approval_id": {
+                        "$ref": "#/$defs/approval_id"
+                      },
+                      "state": {
+                        "enum": [
+                          "approved",
+                          "denied",
+                          "expired",
+                          "stale"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "$ref": "#/$defs/approval_detail"
+                  },
+                  {
+                    "$ref": "#/$defs/empty_object"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "needs_principal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "pending"
+              },
+              "details": {
+                "$ref": "#/$defs/approval_detail"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "stale_base"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "rejected"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "conflicts"
+                ],
+                "properties": {
+                  "conflicts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "key",
+                        "changed"
+                      ],
+                      "properties": {
+                        "key": {
+                          "$ref": "#/$defs/min1"
+                        },
+                        "changed": {
+                          "$ref": "#/$defs/pos_int"
+                        }
                       }
                     }
                   }
@@ -553,103 +622,148 @@
           }
         },
         {
-          "properties": {
-            "disposition": {
-              "const": "rejected"
-            },
-            "code": {
-              "const": "closure_blocked"
-            },
-            "details": {
-              "$ref": "#/$defs/work_reasons_detail"
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "closure_blocked"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "rejected"
+              },
+              "details": {
+                "$ref": "#/$defs/work_reasons_detail"
+              }
             }
           }
         },
         {
-          "properties": {
-            "disposition": {
-              "const": "rejected"
-            },
-            "code": {
-              "const": "approval_denied"
-            },
-            "details": {
-              "$ref": "#/$defs/approval_detail"
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "approval_denied"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "rejected"
+              },
+              "details": {
+                "$ref": "#/$defs/approval_detail"
+              }
             }
           }
         },
         {
-          "properties": {
-            "disposition": {
-              "const": "rejected"
-            },
-            "code": {
-              "const": "approval_expired"
-            },
-            "details": {
-              "type": "object",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/approval_detail"
-                },
-                {
-                  "$ref": "#/$defs/empty_object"
-                }
-              ]
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "approval_expired"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "rejected"
+              },
+              "details": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/approval_detail"
+                  },
+                  {
+                    "$ref": "#/$defs/empty_object"
+                  }
+                ]
+              }
             }
           }
         },
         {
-          "properties": {
-            "disposition": {
-              "const": "rejected"
-            },
-            "code": {
-              "const": "invalidated_support"
-            },
-            "details": {
-              "type": "object",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/work_reasons_detail"
-                },
-                {
-                  "$ref": "#/$defs/empty_object"
-                }
-              ]
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "invalidated_support"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "rejected"
+              },
+              "details": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/work_reasons_detail"
+                  },
+                  {
+                    "$ref": "#/$defs/empty_object"
+                  }
+                ]
+              }
             }
           }
         },
         {
-          "properties": {
-            "disposition": {
-              "const": "rejected"
-            },
-            "code": {
-              "enum": [
-                "already_decided",
-                "bad_revision",
-                "digest_mismatch",
-                "effect_unavailable",
-                "forbidden",
-                "grant_expired",
-                "grant_revoked",
-                "id_exists",
-                "inactive_assignment",
-                "intent_conflict",
-                "invalid_op",
-                "invalid_transition",
-                "not_found",
-                "outcome_mismatch",
-                "ref_unresolved",
-                "scope_mismatch",
-                "slot_occupied",
-                "unknown_op",
-                "witness_mismatch"
-              ]
-            },
-            "details": {
-              "$ref": "#/$defs/empty_object"
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "already_decided",
+                  "bad_revision",
+                  "digest_mismatch",
+                  "effect_unavailable",
+                  "forbidden",
+                  "grant_expired",
+                  "grant_revoked",
+                  "id_exists",
+                  "inactive_assignment",
+                  "intent_conflict",
+                  "invalid_op",
+                  "invalid_transition",
+                  "not_found",
+                  "outcome_mismatch",
+                  "ref_unresolved",
+                  "scope_mismatch",
+                  "slot_occupied",
+                  "unknown_op",
+                  "witness_mismatch"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "rejected"
+              },
+              "details": {
+                "$ref": "#/$defs/empty_object"
+              }
             }
           }
         }
@@ -684,7 +798,7 @@
           ]
         },
         "code": {
-          "$ref": "#/$defs/nonempty"
+          "$ref": "#/$defs/receipt_code"
         },
         "details": {
           "type": "object"

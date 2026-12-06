@@ -304,6 +304,9 @@
           }
         },
         "if": {
+          "required": [
+            "action"
+          ],
           "properties": {
             "action": {
               "const": "principal_approve"

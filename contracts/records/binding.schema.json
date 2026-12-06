@@ -41,6 +41,9 @@
     }
   },
   "if": {
+    "required": [
+      "role"
+    ],
     "properties": {
       "role": {
         "const": "principal"

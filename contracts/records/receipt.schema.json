@@ -29,7 +29,7 @@
       ]
     },
     "code": {
-      "$ref": "defs.schema.json#/$defs/nonempty"
+      "$ref": "defs.schema.json#/$defs/receipt_code"
     },
     "details": {
       "type": "object"

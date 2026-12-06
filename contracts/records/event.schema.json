@@ -96,6 +96,10 @@
   "allOf": [
     {
       "if": {
+        "required": [
+          "type",
+          "event_version"
+        ],
         "properties": {
           "type": {
             "const": "CommitmentCreated"
@@ -136,6 +140,10 @@
     },
     {
       "if": {
+        "required": [
+          "type",
+          "event_version"
+        ],
         "properties": {
           "type": {
             "const": "CommitmentCreated"
@@ -176,6 +184,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "not": {
@@ -194,6 +205,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "CommitmentEdited"
@@ -223,6 +237,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ApprovalRequested"
@@ -271,6 +288,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ApprovalResolved"
@@ -305,6 +325,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "enum": [
@@ -334,6 +357,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ProposalReceipted"
@@ -350,6 +376,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "WorkCreated"
@@ -387,6 +416,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "CoverageSet"
@@ -416,6 +448,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "WorkAssigned"
@@ -457,6 +492,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ResultSubmitted"
@@ -506,6 +544,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ObligationSet"
@@ -563,6 +604,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "RunOpened"
@@ -640,6 +684,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ObservationRecorded"
@@ -681,6 +728,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "EvidenceRecorded"
@@ -730,6 +780,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "ObligationWaived"
@@ -791,6 +844,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "WorkAccepted"
@@ -824,6 +880,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "WorkClosed"
@@ -853,6 +912,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "WorkReopened"
@@ -886,6 +948,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "AssumptionCreated"
@@ -923,6 +988,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "DecisionRecorded"
@@ -992,6 +1060,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "DecisionOpinionRecorded"
@@ -1033,6 +1104,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "PremiseObserved"
@@ -1081,6 +1155,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "enum": [
@@ -1117,6 +1194,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "WorkSupportUpdated"
@@ -1177,6 +1257,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "EffectRequired"
@@ -1230,6 +1313,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "GrantIssued"
@@ -1299,6 +1385,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "GrantRevoked"
@@ -1339,6 +1428,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "EffectIntentBound"
@@ -1380,6 +1472,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "EffectDispatchAuthorized"
@@ -1421,6 +1516,9 @@
     },
     {
       "if": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "const": "GitEffectObserved"

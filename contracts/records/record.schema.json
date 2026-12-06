@@ -49,6 +49,9 @@
     }
   },
   "if": {
+    "required": [
+      "kind"
+    ],
     "properties": {
       "kind": {
         "const": "Approval"
@@ -72,6 +75,9 @@
   "allOf": [
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Commitment"
@@ -88,6 +94,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "WorkItem"
@@ -104,6 +113,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Approval"
@@ -120,6 +132,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Assignment"
@@ -136,6 +151,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Result"
@@ -152,6 +170,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Obligation"
@@ -168,6 +189,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "VerificationRun"
@@ -184,6 +208,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Observation"
@@ -200,6 +227,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Evidence"
@@ -216,6 +246,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Waiver"
@@ -232,6 +265,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Assumption"
@@ -248,6 +284,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Decision"
@@ -264,6 +303,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "DecisionOpinion"
@@ -280,6 +322,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Effect"
@@ -296,6 +341,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "AuthorityGrant"
@@ -312,6 +360,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "EffectAttempt"
@@ -328,6 +379,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Contract"
@@ -344,6 +398,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "GraphSnapshot"
@@ -360,6 +417,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Contradiction"
@@ -376,6 +436,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Routing"
@@ -392,6 +455,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "Cost"

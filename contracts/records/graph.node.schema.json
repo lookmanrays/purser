@@ -104,6 +104,9 @@
   "allOf": [
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "module"
@@ -126,6 +129,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "package"
@@ -148,6 +154,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "file"
@@ -168,6 +177,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "symbol"
@@ -189,6 +201,9 @@
     },
     {
       "if": {
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "const": "test"
