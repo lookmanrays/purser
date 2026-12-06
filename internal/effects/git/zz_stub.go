@@ -10,26 +10,6 @@ type Prepared struct {
 	ChangedPaths       []string
 }
 
-// Report is the fifteen-field observation; JSON keys and nulls exactly as the
-// reference report.
-type Report struct {
-	IntentDigest        string  `json:"intent_digest"`
-	RepositoryInstance  string  `json:"repository_instance"`
-	Attempt             string  `json:"attempt"`
-	State               string  `json:"state"`
-	Reason              string  `json:"reason"`
-	Repository          string  `json:"repository"`
-	Resource            string  `json:"resource"`
-	ExpectedOld         string  `json:"expected_old"`
-	Target              string  `json:"target"`
-	BranchTip           *string `json:"branch_tip"`
-	ReceiptRef          string  `json:"receipt_ref"`
-	ReceiptTarget       *string `json:"receipt_target"`
-	WriterQuiescent     bool    `json:"writer_quiescent"`
-	HistoryIntact       bool    `json:"history_intact"`
-	MatchingTransitions *int64  `json:"matching_transitions"`
-}
-
 // AuthorizeFunc is the launcher's cutoff (gate.AuthorizeAttempt): the receipt as
 // its JSON object, and whether this call committed a fresh release.
 type AuthorizeFunc func(p Prepared) (receipt map[string]any, release bool, err error)
@@ -66,10 +46,4 @@ func (*Broker) Dispatch(_ map[string]any, _ string, _ AuthorizeFunc, _ Hooks) (m
 func (*Broker) Close() error {
 	unimplemented()
 	return nil
-}
-
-// Observe inspects the repository under a fresh shared lease without writing.
-func Observe(_ Binding, _ map[string]any, _ string) (Report, error) {
-	unimplemented()
-	return Report{}, nil
 }
