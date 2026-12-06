@@ -89,6 +89,7 @@ linters:
             - github.com/lookmanrays/purser/internal/kernel/artifacts$
             - github.com/lookmanrays/purser/internal/kernel/view$
             - github.com/lookmanrays/purser/internal/kernel/impact$
+            - github.com/lookmanrays/purser/internal/kernel/ops/work$
         effects:
           list-mode: strict
           files:

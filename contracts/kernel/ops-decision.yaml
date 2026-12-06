@@ -4,7 +4,7 @@ version: 1
 status: draft
 package: internal/kernel/ops/decision
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/view, internal/kernel/impact, internal/kernel/artifacts]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/view, internal/kernel/impact, internal/kernel/artifacts, internal/kernel/ops/work]
 owner: P1-07
 summary: Assumption, decision, opinion, dependency and premise-observation operators. (assignment.dispatch is a work operator, P1-05b.)
 spec_refs:
@@ -30,6 +30,7 @@ functions:
   - name: assumption.observe
     pre: ["binding role observer, assignment equal to the op's assumption, with a Premise (decisionops.bound)"]
     post:
+      - "the actor must not execute the assignment of any item in impact.Graph.Affected of the assumption, else forbidden"
       - "the actor must be the assumption's observer, else forbidden; stores Premise.Artifact in the artifact store and emits PremiseObserved with observer and artifact_sha256"
       - "a first contradiction invalidates the assumption and, in the same batch, applies impact.Graph.Affected: decisions it enters become reconsidering and dependent work stale"
       - "reads every assignment of an affected item; collection reads: depends_on:incoming of the assumption and of every affected ID (decisionops.reads, incoming_reads)"
@@ -46,6 +47,7 @@ functions:
       - {given: {supersedes: "D-1 reconsidering with dependents W-a, W-b"}, then: {edges: "W-a and W-b depend on D-2", history: "D-1 queryable as superseded"}}
   - name: collections
     post:
+      - "with a base that is neither 0 nor the head, the incoming IDs are those computed on the current state and on Tentative.Base (gate.decide)"
       - "a collection key is depends_on:incoming:<id>; its changed function is decisionops.incoming_conflicts for that ID: DependencyAdded or DependencyRemoved whose support is the ID, or DecisionRecorded whose support, id or supersedes includes it"
     examples:
       - {given: {read: "depends_on:incoming:A-1 at base 10", events_after_base: "DependencyAdded support A-1 at 12, DependencyRemoved support A-1 at 13"}, then: {conflict: {key: "depends_on:incoming:A-1", changed: 13}}}
@@ -53,6 +55,7 @@ invariants:
   - "changing a dependency of assigned work fences its generation"
   - "executor bindings read their assignment, its work and the work's supports (decisionops.reads)"
   - "reducers registered for every event in decisionevents.py"
+  - "every op ends with work.Settle, as decisionops.apply ends with reopen_changed"
 errors:
   invalid_op: "fields malformed"
   forbidden: "binding may not perform the op"

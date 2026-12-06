@@ -44,6 +44,13 @@ interface:
 
     // Registered by P1-05b.
     const OpAssignmentDispatch = "assignment.dispatch"
+
+    // Settle is workops.reopen_changed for any operator: it applies events to t's
+    // projection with reg and returns them followed, to a fixed point, by the
+    // WorkReopened, WorkSupportUpdated and CommitmentReopened events for
+    // t.Commitment. Work ops use it; decision (P1-07) and effect (P1-08c)
+    // operators call it, as the reference's do through WorkAdmission. P1-05b.
+    func Settle(reg *projection.Registry, t gate.Tentative, events []codec.EventSpec) ([]codec.EventSpec, error)
 functions:
   - name: work.spec
     pre: ["binding role is principal or planner", "work exists in the envelope commitment and is not closed"]
@@ -102,6 +109,10 @@ functions:
     errors: [forbidden, invalid_transition, invalidated_support, invalid_op, not_found]
     examples:
       - {given: {state: "dependency invalidated after assignment"}, then: {code: invalidated_support}}
+  - name: Settle
+    post: ["the P1-05b reopening invariant, applied after the given events with tentative revisions continuing from t.Revision"]
+    examples:
+      - {given: {events: "DependencyAdded making a closed work's support unmet"}, then: {appended: ["WorkReopened for that work and each closed ancestor that no longer qualifies"]}}
   - name: work.accept
     pre: ["binding role principal with no assignment", "id is the commitment's root, else forbidden"]
     post:
