@@ -5,7 +5,7 @@ status: draft
 package: internal/kernel/artifacts
 layer: kernel
 allowed_imports: [internal/kernel/codec]
-owner: P1-04
+owner: P1-04a
 summary: Content-addressed artifact bytes under their SHA-256, verified on every read.
 spec_refs:
   - reference/python/docs/contracts/work-v1.md

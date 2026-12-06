@@ -4,15 +4,22 @@ version: 1
 status: draft
 package: internal/kernel/ops/effect
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/artifacts, internal/kernel/view]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/artifacts, internal/kernel/view, internal/kernel/impact, internal/kernel/ops/work]
 owner: P1-08a
-summary: Effect slots, authority grants, intents, authorization cutoffs and reconciliation.
+summary: >
+  Effect events and intent rules (P1-08a), then the effect.require,
+  grant.request, grant.revoke, effect.request, effect.authorize and
+  effect.reconcile operators (P1-08c), as the reference effectevents.py,
+  effectpolicy.py and effectops.py. The authority predicates the work view
+  shares are in view (P1-05q). The binding proofs, holds, approvals,
+  redelivery and the dispatch cutoff are in the gate (P1-08g).
 spec_refs:
   - reference/python/docs/contracts/effects-v1.md
   - reference/python/docs/contracts/kernel-v1.md#evidence-decisions-and-the-external-effect-cutoff
   - reference/python/purser/kernel/effectops.py
   - reference/python/purser/kernel/effectevents.py
   - reference/python/purser/kernel/effectpolicy.py
+  - reference/python/purser/kernel/gate.py
 vectors:
   - testdata/vectors/purser-v1/lifecycle-v1.json#immutable_effect
   - testdata/vectors/purser-v1/lifecycle-v1.json#alternative_cutoff_orders
@@ -20,7 +27,23 @@ vectors:
   - testdata/vectors/golden/test_effects.*
 interface:
   go: |
-    func Register(g *gate.Gate, reg *projection.Registry) error
+    // P1-08a
+    func RegisterEvents(reg *projection.Registry) error // the six events of effectevents.py
+
+    const (
+        Capability = "git.commit"
+        Broker     = "broker:git"
+        Observer   = "observer:git"
+    )
+
+    func IntentDigest(intent map[string]any) (string, error) // codec.Hash(codec.TagEffect, intent)
+    func ReceiptRef(digest string) string                    // "refs/purser/receipts/" + digest
+    func ValidIntent(v any) bool                              // effectpolicy.intent_valid
+    // Observes is effectpolicy.observes for the effect's fields and attempt.
+    func Observes(o gate.GitObservation, effect map[string]any, attempt string) bool
+
+    // P1-08c
+    func Register(g *gate.Gate, reg *projection.Registry) error // RegisterEvents plus the operators
 
     const (
         OpEffectRequire   = "effect.require"
@@ -30,40 +53,123 @@ interface:
         OpEffectAuthorize = "effect.authorize"
         OpEffectReconcile = "effect.reconcile"
     )
-
-    func IntentDigest(intent map[string]any) (string, error) // codec.Hash(TagEffect, intent)
-    func ReceiptRef(digest string) string                    // "refs/purser/receipts/" + digest
-
-    // Redelivery returns an earlier exact receipt for a retried request, or ok=false.
-    func Redelivery(p projection.Projection, b gate.Binding, raw []byte) (r projection.Receipt, ok bool, err error)
 functions:
+  - name: RegisterEvents
+    post:
+      - "each reducer is effectevents.project: exact keys, ID, hash, path and branch checks, the cross-record checks, and integrity_error with the event's revision on any violation"
+      - "records: Effect, AuthorityGrant (state, capability, repository_instance from the slot), EffectAttempt, Observation, and the WorkItem's effect_slots"
+    errors: [integrity_error]
+    examples:
+      - {given: {event: "GrantRevoked whose in_flight differs from the grant's sorted unresolved attempts"}, then: {error: integrity_error}}
+      - {vector: "golden test_effects.* (folded in P1-08c, with work and decision reducers)"}
   - name: IntentDigest
     examples:
       - {vector: "lifecycle-v1.json#immutable_effect.intent_digest"}
   - name: ReceiptRef
     examples:
       - {vector: "lifecycle-v1.json#immutable_effect.protected_receipt_ref"}
+  - name: ValidIntent
+    post:
+      - "exactly the 13 intent keys; repository, commitment, work, assignment, slot, effect and grant valid IDs; generation an integer of at least 1; capability git.commit; resource gate.ValidBranch; purpose non-blank; expected_old and target pass gate.ValidCandidate with kind git.commit and a non-zero digest, share an algorithm and differ"
+    examples:
+      - {given: {intent: "the trace intent with target equal to expected_old"}, then: false}
+  - name: Observes
+    post:
+      - "digest, instance, attempt, receipt ref (ReceiptRef of the digest), repository, resource, expected_old and target must match the effect; pending needs nothing more"
+      - "otherwise the writer is quiescent and history intact; confirmed_absent needs reason quiescent_no_application, zero matching transitions, no receipt target and the branch at expected_old; confirmed_happened needs reason protected_receipt_verified, one matching transition, the receipt at target and an observed branch"
+    examples:
+      - {given: {state: confirmed_absent, matching_transitions: 1}, then: false}
+  - name: callers
+    post:
+      - "effect.authorize: role broker, actor broker:git, assignment the op's effect, with a GitPreparation; effect.reconcile: role observer, actor observer:git, assignment the op's attempt, with a GitObservation"
+      - "effect.request: role executor, assignment the intent's assignment; grant.request: that executor (assignment the op's assignment, actor the grantee) or an unassigned principal or planner; effect.require: an unassigned principal or planner; grant.revoke: an unassigned principal"
+      - "any other binding is forbidden, after the field checks (effectops.bound, validate)"
+      - "PriorAccess (P1-04a): the same rule, plus, for an executor, holding its assignment in the binding's commitment at the receipt's revision (effectops.prior_access)"
+    examples:
+      - {given: {op: effect.authorize, actor: "broker:git", role: broker, git_preparation: absent}, then: {code: forbidden}}
+  - name: fields
+    post:
+      - "grant.request and effect.authorize must be a proposal's only op (Tentative.OpCount), else invalid_op before any other check"
+      - "exact fields per op (effectops.OPS); IDs valid; paths non-empty and gate.ValidGitPaths; resource gate.ValidBranch; repository_instance 64 lowercase hex; else invalid_op"
+      - "grant.request: expires_at a valid time; generation an integer of at least 1; grantee non-blank and not broker:git, observer:git or the principal; id differs from assignment"
+      - "effect.request: ValidIntent and the intent's effect equals the op's id"
+      - "a referenced ID that exists in another commitment gives not_found"
+    examples:
+      - {given: {op: grant.request, grantee: "broker:git"}, then: {code: invalid_op}}
+  - name: effect.require
+    post: ["id_exists if the ID is used; slot_occupied if the work already has the slot; emits EffectRequired, then work.Settle"]
+    errors: [id_exists, slot_occupied, not_found]
+    examples:
+      - {given: {slot: "already declared on the work"}, then: {code: slot_occupied}}
+  - name: grant.request
+    post:
+      - "check_grant: the slot exists, the request's repository and resource equal it and its paths are a subset, else scope_mismatch; an existing assignment must match grantee, work, the work's current assignment and generation, else scope_mismatch; a not-yet-existing assignment is allowed only to a principal or planner and with generation equal to the work's, plus one when the work is assigned, else scope_mismatch; an inactive commitment gives invalid_transition"
+      - "returns Outcome.Hold with expires_at and the reads: the commitment, the grant ID, the work, the assignment and what effectops.reads adds"
+      - "implements gate.Approver: check_grant again on the answer's state, then GrantIssued with the requested fields, the commitment and the answering principal"
+    errors: [id_exists, scope_mismatch, invalid_transition, approval_expired, not_found]
+    examples:
+      - {given: {at: "equal to the request's expires_at"}, then: {code: approval_expired}}
+  - name: grant.revoke
+    post: ["the grant must be an AuthorityGrant in scope, else not_found; a revoked grant gives already_decided; GrantRevoked records the principal and in_flight, the sorted unresolved attempts under the grant"]
+    errors: [not_found, already_decided]
+    examples:
+      - {given: {grant: "G with attempt X dispatching"}, then: {event: {type: GrantRevoked, in_flight: ["X"]}}}
+  - name: effect.request
+    post:
+      - "an exact redelivery (the sole op, its ID an Effect with the identical intent in this commitment, and the executor holding its assignment) records no reads and admits with details {effect, state} of the current effect (effectops.same_intent)"
+      - "the intent's commitment must be the scope and its assignment's executor the actor, else forbidden; an ID of another kind gives id_exists; a bound ID with a different intent gives intent_conflict"
+      - "a new binding needs a GitPreparation whose intent_digest is IntentDigest(intent), else witness_mismatch; then view.LiveAuthority with its instance and paths, else that code"
+      - "replacing the slot's effect gives slot_occupied unless the former effect has an intent, is resolved, is not the same intent under a new ID, is not confirmed_happened in the same generation and is not a still-eligible ready effect"
+      - "emits EffectIntentBound with the preparation's repository_instance and changed_paths, then work.Settle; details {effect, state: ready}"
+    errors: [forbidden, id_exists, intent_conflict, witness_mismatch, scope_mismatch, inactive_assignment, invalidated_support, grant_expired, grant_revoked, slot_occupied, not_found]
+    examples:
+      - {vector: "lifecycle-v1.json#immutable_effect"}
+      - {given: {intent: "the same effect ID with a different purpose"}, then: {code: intent_conflict}}
   - name: effect.authorize
     post:
-      - "requires a current grant for the slot, assignment and generation"
-      - "expiry is exclusive: authorization at exactly expires_at is refused"
-      - "a second live dispatch to the same ref is excluded while the first is unresolved"
-    errors: [forbidden, approval_expired, invalid_transition, stale_base]
+      - "id_exists if the attempt ID is used; view.Dispatchable must pass, else its code; expiry is exclusive"
+      - "the GitPreparation's intent_digest, repository_instance and changed_paths must equal the effect's, else witness_mismatch"
+      - "emits EffectDispatchAuthorized with broker and authorized_at (codec.FormatTime(At)); details {effect, attempt, intent_digest, state: dispatching}"
+      - "collection read git_ref:<repository_instance>:<resource>: changed matches EffectDispatchAuthorized whose id, or GitEffectObserved whose attempt, is in view.RefAttempts for the effect, so the conflict carries the last such revision (effectops.ref_conflict)"
+    errors: [id_exists, effect_unavailable, scope_mismatch, inactive_assignment, invalidated_support, grant_expired, grant_revoked, ref_unresolved, witness_mismatch, stale_base]
     examples:
       - {vector: "lifecycle-v1.json#alternative_cutoff_orders"}
+      - {given: {at: "exactly the grant's expires_at"}, then: {code: grant_expired}}
   - name: effect.reconcile
-    pre: ["git_observation attachment from the launcher binding with exactly its listed keys"]
-    errors: [forbidden, invalid_op, invalid_transition]
+    post:
+      - "id_exists if the observation ID is used; the attempt must be the effect's current attempt and unresolved, else invalid_transition"
+      - "Observes(GitObservation, effect, attempt), else witness_mismatch"
+      - "stores codec.Encode(GitObservation.Object()) in the artifact store; emits GitEffectObserved with observer, state, reason and artifact_sha256, then work.Settle; details {effect, attempt, state}"
+    errors: [id_exists, invalid_transition, witness_mismatch, not_found]
     examples:
       - {vector: "lifecycle-v1.json#alternative_recovery"}
+  - name: reads
+    post:
+      - "an executor without its assignment (effectops.executor_access) is forbidden before reads"
+      - "every op reads its referenced IDs and the commitment; effect.request and effect.authorize also read the intent's work, assignment and grant, the slot's current effect and, when it differs, that effect's grant and assignment, plus Graph.Supports of the work and its result (effectops.reads)"
+    examples:
+      - {given: {state: "the grant changed after the base"}, then: {code: stale_base}}
 invariants:
-  - "trusted attachments git_preparation and git_observation come only from the launcher binding"
-  - "an earlier revocation prevents authorization; a later one records in-flight attempts"
   - "the gate transaction never runs Git"
+  - "an earlier revocation prevents authorization; a later one records in-flight attempts"
+  - "reconciliation stays available after revocation, expiry and reassignment"
 errors:
-  forbidden: "binding or attachment not allowed"
-  invalid_op: "fields or attachment keys malformed"
-  invalid_transition: "effect or attempt state forbids the op"
-  approval_expired: "grant expired at or before the instant"
+  invalid_op: "fields malformed, or a sole-op operator shares its proposal"
+  forbidden: "binding not allowed"
+  not_found: "referenced record missing in scope"
+  id_exists: "ID already used"
+  slot_occupied: "the slot is taken"
+  scope_mismatch: "grant, slot, assignment or measured scope differs"
+  invalid_transition: "commitment, effect or attempt state forbids the op"
+  already_decided: "grant already revoked"
+  intent_conflict: "the effect ID is bound to a different intent"
+  witness_mismatch: "the Git proof does not match the intent or effect"
+  inactive_assignment: "the intent's assignment, generation or candidate is no longer current"
+  invalidated_support: "a support of the work has issues"
+  grant_expired: "the grant expired at or before the instant"
+  grant_revoked: "the grant was revoked"
+  effect_unavailable: "the effect cannot be dispatched in its state"
+  ref_unresolved: "another attempt on the same ref is unresolved"
+  approval_expired: "the grant request expired before it was held or answered"
 non_goals:
   - "No Git process execution (P1-08b)"

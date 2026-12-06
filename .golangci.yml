@@ -53,6 +53,7 @@ linters:
             - $gostd
             - github.com/lookmanrays/purser/internal/kernel/codec$
             - github.com/lookmanrays/purser/internal/kernel/projection$
+            - github.com/lookmanrays/purser/internal/kernel/impact$
         impact:
           list-mode: strict
           files:
@@ -62,7 +63,6 @@ linters:
             - $gostd
             - github.com/lookmanrays/purser/internal/kernel/codec$
             - github.com/lookmanrays/purser/internal/kernel/projection$
-            - github.com/lookmanrays/purser/internal/kernel/view$
         gate:
           list-mode: strict
           files:
@@ -89,6 +89,7 @@ linters:
             - github.com/lookmanrays/purser/internal/kernel/artifacts$
             - github.com/lookmanrays/purser/internal/kernel/view$
             - github.com/lookmanrays/purser/internal/kernel/impact$
+            - github.com/lookmanrays/purser/internal/kernel/ops/work$
         effects:
           list-mode: strict
           files:

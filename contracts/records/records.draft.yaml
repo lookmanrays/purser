@@ -127,12 +127,14 @@ interface:
     // codec.Decode produces it: map[string]any, []any, string, int64, bool or nil.
     // schemaName is the schema's file name in contracts/records without
     // ".schema.json", for example "proposal", "fields.Commitment" or "graph.node".
+    // P0-05 adds "cli.<reply>" (contracts/cli/<reply>.schema.json) and
+    // "tool-contract" (contracts/format/tool-contract-v1.schema.json).
     // It returns nil, a *ValidationError, or an error wrapping ErrUnknownSchema.
     func Validate(schemaName string, value any) error
   pointer_rules:
     - "a missing required property: the pointer of that property, e.g. /data/statement for an event whose data lacks statement"
     - "a property that is not allowed: the pointer of that property, e.g. /data/extra"
     - "any other violation: the pointer of the value that fails, e.g. /base_revision; the whole value is the empty pointer \"\""
-    - "where a value must match one of several shapes (Observation kinds, Effect states, receipt details by code), the violation is reported from the shape the value violates least: the variant with the fewest violations, the first such variant on a tie. Adding one property from another variant therefore reports that property, and removing one required property reports it. Express such unions as anyOf of closed variants and pick the variant in the error walker; do not select by a single discriminating key"
+    - "where a value must match one of several shapes, first select by its discriminator when the value carries a valid one that names a known variant: receipts and ProposalReceipted.data by code, events by type, records by kind, Effect by state. Report violations against the selected variant. Use the fewest-violations rule (the variant with the fewest violations, the first on a tie) only among the shapes the discriminator still allows, such as the detail shapes of one code, or where there is no discriminator, such as Observation kinds. A discriminator that is missing or names no variant is itself the reported violation. So adding one foreign property reports that property, and removing one required property reports it"
     - "receipt details follow kernel-v1.md by code in both the projected receipt and ProposalReceipted.data, for example approval_id for needs_principal and conflicts for stale_base; one shared definition serves both"
     - "with several violations, which one is reported is unspecified; tests use values with exactly one violation"

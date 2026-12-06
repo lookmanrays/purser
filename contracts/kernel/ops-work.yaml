@@ -5,7 +5,7 @@ status: draft
 package: internal/kernel/ops/work
 layer: kernel
 allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/artifacts, internal/kernel/view]
-owner: P1-04
+owner: P1-04c
 summary: >
   Work, result, obligation, run, observation, evidence and waiver operators
   from purser-main's work contract, plus the v2 work.spec operator. P1-05 adds
@@ -20,9 +20,10 @@ vectors:
   - testdata/vectors/golden/test_work.*
 interface:
   go: |
-    func Register(g *gate.Gate, reg *projection.Registry) error
+    func RegisterEvents(reg *projection.Registry) error        // P1-04b: reducers for every event in workevents.py
+    func Register(g *gate.Gate, reg *projection.Registry) error // P1-04c: RegisterEvents plus the operators
 
-    // Operator names registered by P1-04.
+    // Operator names registered by P1-04c.
     const (
         OpWorkCreate        = "work.create"
         OpWorkCoverage      = "work.coverage"
@@ -41,6 +42,16 @@ interface:
         OpWorkClose  = "work.close"
         OpWorkAccept = "work.accept"
     )
+
+    // Registered by P1-05b.
+    const OpAssignmentDispatch = "assignment.dispatch"
+
+    // Settle is workops.reopen_changed for any operator: it applies events to t's
+    // projection with reg and returns them followed, to a fixed point, by the
+    // WorkReopened, WorkSupportUpdated and CommitmentReopened events for
+    // t.Commitment. Work ops use it; decision (P1-07) and effect (P1-08c)
+    // operators call it, as the reference's do through WorkAdmission. P1-05b.
+    func Settle(reg *projection.Registry, t gate.Tentative, events []codec.EventSpec) ([]codec.EventSpec, error)
 functions:
   - name: work.spec
     pre: ["binding role is principal or planner", "work exists in the envelope commitment and is not closed"]
@@ -82,8 +93,39 @@ functions:
     errors: [forbidden, not_found, invalid_transition]
     examples:
       - {vector: "golden test_work.test_frontier_from_restart_and_assignment_attenuation"}
+  - name: work.close
+    pre: ["binding role closure, bound to the envelope commitment with no assignment"]
+    post:
+      - "records view.Reads(id), then rechecks the outcome inside the gate transaction; with no current outcome, or when id is the commitment's root (which closes only by work.accept), returns closure_blocked with details {work, reasons}, reasons sorted by (code, refs)"
+      - "already closed: already_decided; otherwise verifies every view.Artifacts(id) digest through the artifact store and emits WorkClosed {id, outcome}"
+    errors: [closure_blocked, already_decided, forbidden, invalid_op, not_found]
+    examples:
+      - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
+  - name: assignment.dispatch
+    pre: ["binding role executor whose assignment is the op's id"]
+    post:
+      - "admitted with no domain event: the receipt is the local release cutoff, and every physical callback attempt uses a distinct proposal ID"
+      - "invalid_transition unless the assignment is current, its executor is the actor, its work names it and has no result, and the commitment is active; invalidated_support when the work's supports have issues"
+      - "reads View.Reads of the work (workops.reads)"
+    errors: [forbidden, invalid_transition, invalidated_support, invalid_op, not_found]
+    examples:
+      - {given: {state: "dependency invalidated after assignment"}, then: {code: invalidated_support}}
+  - name: Settle
+    post: ["the P1-05b reopening invariant, applied after the given events with tentative revisions continuing from t.Revision"]
+    examples:
+      - {given: {events: "DependencyAdded making a closed work's support unmet"}, then: {appended: ["WorkReopened for that work and each closed ancestor that no longer qualifies"]}}
+  - name: work.accept
+    pre: ["binding role principal with no assignment", "id is the commitment's root, else forbidden"]
+    post:
+      - "records view.Reads(id); no current outcome: closure_blocked; already closed: already_decided; op outcome differs from the current digest: outcome_mismatch"
+      - "verifies view.Artifacts(id), then emits WorkAccepted {id, outcome, principal}, WorkClosed {id, outcome} and CommitmentSatisfied {id: commitment}"
+    errors: [closure_blocked, outcome_mismatch, already_decided, forbidden, invalid_op, not_found]
+    examples:
+      - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
 invariants:
   - "every op records its reads in the ReadSet before deciding"
+  - "P1-05b: after every work op in a batch, closed work in the commitment that no longer qualifies reopens with WorkReopened (state submitted with a candidate, assigned with an assignment, else open), and WorkSupportUpdated is emitted for each impact.Graph.Transition, repeated to a fixed point; then a satisfied commitment whose root is no longer closed gets CommitmentReopened (workops.reopen_changed)"
+  - "P1-05b: support checks as workops.py does: an executor's work.create is forbidden when the parent has support issues; work.assign (reassign), result.submit, run.open and obligation.waive refuse with invalidated_support and details {work, reasons} when Graph.Issues is non-empty; their reads add Graph.Supports of each WorkItem read, and assignment.dispatch adds View.Reads"
   - "proof bytes over gate.MaxProofBytes fail authentication (unauthenticated, no receipt) before anything is stored"
   - "the result producer is never the observer or verifier of a run over that result"
   - "reducers are registered for every work event type in workevents.py"
@@ -94,6 +136,9 @@ errors:
   invalid_transition: "lifecycle does not allow the op"
   witness_mismatch: "the observer's witness does not match the run, or the observation does not witness the run"
   id_exists: "the obligation ID names a record of another kind"
-  closure_blocked: "P1-05: work.close on ineligible work, with typed reasons"
+  invalidated_support: "P1-05b: a support of the work is invalid or unmet; details {work, reasons}"
+  closure_blocked: "P1-05: work.close or work.accept on work with no current outcome, or work.close on the root; details {work, reasons}"
+  outcome_mismatch: "P1-05: work.accept names an outcome digest that is not the current one"
+  already_decided: "P1-05: the work is already closed"
 non_goals:
   - "work.spec is stored, not enforced, until P3 and P4"

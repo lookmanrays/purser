@@ -25,13 +25,16 @@ interface:
     // Binding comes only from trusted ingress, never from proposal JSON.
     type Binding struct {
         ActorID     string
-        Role        string // principal, planner, executor, observer, verifier, launcher
+        Role        string // principal, intake, planner, executor, observer, verifier, broker
         PrincipalID string
         Commitment  *string
         Assignment  *string
-        Witness     *Witness       // observer proof for observation.record (P1-04)
-        Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04)
-        Attachments map[string]any // launcher-only trusted attachments
+        Witness     *Witness       // observer proof for observation.record (P1-04a)
+        Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04a)
+        Premise     *Premise       // observer proof for assumption.observe (P1-07)
+        GitPreparation *GitPreparation // executor or broker proof for effect.request and effect.authorize (P1-08g)
+        GitObservation *GitObservation // observer proof for effect.reconcile (P1-08g)
+        Attachments    map[string]any  // binding keys ingress did not recognize: any entry is unauthenticated
     }
 
     // Witness is what the observer measured (reference binding["witness"]).
@@ -50,12 +53,57 @@ interface:
         Environment []byte
     }
 
-    // MaxProofBytes bounds each byte field of a Witness or Criterion.
+    // Premise is the evidence an observer measured for an assumption (reference binding["premise"]).
+    type Premise struct {
+        Artifact []byte
+    }
+
+    // GitPreparation is what the trusted launcher measured before Git runs
+    // (reference binding["git_preparation"], effects-v1.md). P1-08g.
+    type GitPreparation struct {
+        IntentDigest       string   // 64 lowercase hex
+        RepositoryInstance string   // 64 lowercase hex
+        ChangedPaths       []string // ValidGitPaths; may be empty
+    }
+
+    // GitObservation is the independent observer's report on one attempt
+    // (reference binding["git_observation"]). P1-08g.
+    type GitObservation struct {
+        IntentDigest        string
+        RepositoryInstance  string
+        Attempt             string
+        State               string // confirmed_happened, confirmed_absent or pending
+        Reason              string
+        Repository          string
+        Resource            string
+        ExpectedOld         string
+        Target              string
+        BranchTip           *string
+        ReceiptRef          string
+        ReceiptTarget       *string
+        WriterQuiescent     bool
+        HistoryIntact       bool
+        MatchingTransitions *int64
+    }
+
+    // Object is the report as the reference keeps it: exactly the 15 snake_case
+    // keys of effectpolicy.OBSERVATION, nil as null. effect.reconcile stores
+    // codec.Encode(Object()).
+    func (o GitObservation) Object() map[string]any
+
+    // ValidBranch is effectpolicy.branch: an exact canonical refs/heads/ ref. P1-08g.
+    func ValidBranch(s string) bool
+
+    // ValidGitPaths is effectpolicy.git_paths: sorted, unique, repository-relative
+    // paths with no NUL and no empty, "." or ".." segment. P1-08g.
+    func ValidGitPaths(paths []string) bool
+
+    // MaxProofBytes bounds each byte field of a Witness, Criterion or Premise.
     const MaxProofBytes = 8 * 1024 * 1024
 
     // ValidCandidate reports whether v is exactly {kind, algorithm, digest} with
     // kind git.commit and algorithm sha1 (40 lowercase hex) or sha256 (64), or kind
-    // artifact.bytes and algorithm sha256 (64). Reference rules.candidate. P1-04.
+    // artifact.bytes and algorithm sha256 (64). Reference rules.candidate. P1-04a.
     func ValidCandidate(v any) bool
 
     type Proposal struct {
@@ -71,14 +119,16 @@ interface:
     func RequestDigest(b Binding, p Proposal) (string, error)
 
     // ReadSet records what an operator read, so the gate can detect stale bases.
-    // Collection reads (a set's insertions and deletions) arrive with P1-07.
+    // Collection records a read of a set (P1-07). changed reports whether one committed
+    // event inserted or removed a member; see Admit's post for how the gate applies it.
     type ReadSet struct{ /* unexported */ }
     func (r *ReadSet) Record(id string)
     func (r *ReadSet) Absent(id string)
+    func (r *ReadSet) Collection(key string, changed func(e codec.Event) bool)
 
     // ArtifactStore is the content-addressed byte store operators use to stage
-    // witness bytes. *artifacts.Store (P1-04) implements it; the gate does not
-    // import that package, so it can be built and tested before P1-04.
+    // witness bytes. *artifacts.Store (P1-04a) implements it; the gate does not
+    // import that package, so it can be built and tested before P1-04a.
     type ArtifactStore interface {
         Put(data []byte) (digest string, err error)
         Get(digest string) ([]byte, error)
@@ -94,6 +144,8 @@ interface:
         Binding    Binding
         Commitment string
         Artifacts  ArtifactStore
+        OpCount    int                    // ops in the proposal (P1-08g)
+        Base       *projection.Projection // the snapshot at BaseRevision when it is neither 0 nor the head (P1-07)
     }
 
     type Rejection struct {
@@ -110,6 +162,20 @@ interface:
         Events    []codec.EventSpec
         Rejection *Rejection
         Pending   *Pending
+        Hold      *Hold // P1-08g
+    }
+
+    // Hold asks the gate to hold a sole-op proposal for the principal, as it
+    // holds commitment.request_acceptance (reference Admission.hold). P1-08g.
+    type Hold struct {
+        ExpiresAt string
+        Reads     []string
+    }
+
+    // Approver is implemented by an operator whose held op takes effect when the
+    // principal approves it (reference Admission.resolve, grant.request). P1-08g.
+    type Approver interface {
+        Approve(t Tentative, request map[string]any) (Outcome, error)
     }
 
     type Operator interface {
@@ -119,7 +185,7 @@ interface:
 
     // PriorAccess is implemented by operators whose receipts a binding may
     // redeliver only if it could act on the op as of the receipt's revision
-    // (the reference's prior_access for work, decision and effect operators). P1-04.
+    // (the reference's prior_access for work, decision and effect operators). P1-04a.
     type PriorAccess interface {
         PriorAccess(at store.Snapshot, op map[string]any, b Binding) bool
     }
@@ -135,12 +201,24 @@ interface:
     func New(opts Options) *Gate
     func (g *Gate) Register(op Operator) error
     func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error)
+
+    // Redelivery reads the receipt an exact retry would get, without appending
+    // (reference gate.redelivery). P1-08g.
+    func (g *Gate) Redelivery(b Binding, raw []byte) (r projection.Receipt, ok bool, err error)
+
+    // AuthorizeAttempt admits a sole effect.authorize proposal; release is true only
+    // for the call that committed it (reference gate.authorize_attempt). P1-08g.
+    func (g *Gate) AuthorizeAttempt(b Binding, raw []byte) (r projection.Receipt, release bool, err error)
     func RegisterM1(g *Gate) error
 functions:
   - name: authenticate
     post:
       - "the base checks are unchanged (reference gate.authenticate)"
-      - "at most one of Witness, Criterion and Attachments is set; Witness only with role observer; Criterion only with role verifier"
+      - "at most one of Witness, Criterion, Premise, GitPreparation and GitObservation is set; Witness only with role observer; Criterion only with role verifier; Premise only with role observer; GitPreparation only with role executor or broker; GitObservation only with role observer"
+      - "any Attachments entry is unauthenticated: the reference rejects binding keys it does not know, and has no launcher role (the trusted launcher is the process that attaches the Git proofs)"
+      - "GitPreparation: both digests 64 lowercase hex; ChangedPaths ValidGitPaths (effectpolicy.proof_valid). P1-08g"
+      - "GitObservation: both digests 64 lowercase hex; Attempt and Repository valid IDs; Resource ValidBranch; State confirmed_happened, confirmed_absent or pending; Reason non-blank; ExpectedOld and Target 40 or 64 lowercase hex; BranchTip and ReceiptTarget nil or lowercase hex of Target's length; MatchingTransitions nil or at least 0 (effectpolicy.proof_valid). P1-08g"
+      - "Premise.Artifact is non-empty and at most MaxProofBytes"
       - "every Witness and Criterion byte field is at most MaxProofBytes; empty is allowed"
       - "Witness.Candidate satisfies ValidCandidate; Criterion.Work is a valid ID; Criterion.Observer may be any string"
       - "any violation returns unauthenticated with no receipt, before anything is stored"
@@ -148,6 +226,8 @@ functions:
     examples:
       - {given: {role: observer, witness_definition_bytes: 8388609}, then: {error: unauthenticated}}
       - {given: {role: verifier, witness: present}, then: {error: unauthenticated}}
+      - {given: {role: executor, git_observation: present}, then: {error: unauthenticated}}
+      - {given: {role: broker, git_preparation: {changed_paths: ["b", "a"]}}, then: {error: unauthenticated}}
   - name: ParseProposal
     post: ["closed envelope fields; v == 1; ops non-empty; IDs valid", "op entries are kept exactly as decoded, whatever their JSON type, so RequestDigest covers them; operators validate them later"]
     errors: [invalid_input]
@@ -168,13 +248,41 @@ functions:
       - "a non-object op entry fails per-op syntax with invalid_op, in its place in the order (after base validity and scope)"
       - "a read dependency changed after base_revision gives stale_base with conflicts sorted by key"
       - "ops apply in order to tentative state; a rejection discards all tentative events"
+      - "collection reads: the gate reads the verified events after base_revision and, for each collection whose changed function matches any of them, adds the conflict {key, changed: the last matching revision}; record, absence and collection conflicts are merged and sorted by key (reference gate.decide with decisionops.incoming_conflicts), so an insertion and deletion inside one batch still conflicts"
       - "tentative state applies each op's events with Options.Store.Registry(), the registry the store appends and replays with, so an op sees earlier ops' events of any registered type; a tentative event is applied with batch end equal to its own revision, as the reference does"
       - "the receipt event and admitted events form one batch; a rejection is a one-event batch"
       - "a pending outcome records the approval and a needs_principal receipt with the approval ID"
+      - "an Outcome with Hold: approval_expired when codec.FormatTime(At) >= ExpiresAt; otherwise ApprovalRequested with read_versions over Reads sorted, each {key, changed} with 0 for an absent record, and the pending needs_principal receipt (reference Admission.hold). P1-08g"
+      - "approving an approval whose request's op is registered by an Approver: Approve's events replace CommitmentActivated; its rejection rejects the answer with that code and the approval stays pending (reference Admission.resolve). P1-08g"
+      - "Tentative.OpCount is the number of ops in the proposal; Tentative.Base is set as declared (P1-07)"
     errors: [invalid_input, unauthenticated, id_conflict, unavailable, integrity_error]
     examples:
       - {vector: "wire-v1.json#expected.admission_replies"}
       - {vector: "wire-v1.json#independent_case_branches"}
+  - name: Redelivery
+    post:
+      - "authenticate, ParseProposal and RequestDigest as Admit, then Admit's redelivery check against the head: the earlier receipt for the same actor, proposal ID and digest, or ok=false"
+      - "never appends; a broker or observer reading an existing receipt may omit its Git proof (effects-v1.md)"
+    errors: [invalid_input, unauthenticated, id_conflict, unavailable, integrity_error]
+    examples:
+      - {given: {proposal: "a grant.request the principal has approved since"}, then: {ok: true, receipt: "the finalized origin receipt"}}
+      - {given: {proposal: "never submitted"}, then: {ok: false}}
+  - name: AuthorizeAttempt
+    post:
+      - "as Admit, but the proposal must be exactly one op object named effect.authorize, else invalid_input with no receipt, before the transaction"
+      - "release is true only when this call committed a new admitted receipt; a redelivered receipt or a rejection never releases"
+    errors: [invalid_input, unauthenticated, id_conflict, unavailable, integrity_error]
+    examples:
+      - {given: {calls: "the same authorize proposal twice"}, then: {first: {release: true}, second: {release: false, receipt: "the first one"}}}
+  - name: ValidBranch
+    examples:
+      - {given: {s: "refs/heads/main"}, then: true}
+      - {given: {s: "refs/heads/a..b"}, then: false}
+  - name: ValidGitPaths
+    examples:
+      - {given: {paths: ["a/b", "c"]}, then: true}
+      - {given: {paths: ["c", "a/b"]}, then: false}
+      - {given: {paths: []}, then: true}
 invariants:
   - "the gate never runs Git, models or network calls inside the transaction"
   - "authorization and conflict errors never disclose another commitment's data to an unbound caller"
@@ -195,10 +303,20 @@ errors:
   not_found: "receipted: a referenced record does not exist in scope"
   digest_mismatch: "receipted: a supplied digest does not match"
   witness_mismatch: "receipted: the observer's witness does not match the run, or the observation does not witness the run"
-  already_decided: "receipted: the approval is already resolved"
+  already_decided: "receipted: the approval is already resolved, or the work is already closed"
+  closure_blocked: "receipted: the work has no current outcome to close; details {work, reasons}"
+  outcome_mismatch: "receipted: the accepted outcome digest is not the current one"
+  invalidated_support: "receipted: a support of the work is invalid or unmet; details {work, reasons}"
   approval_expired: "receipted: the approval's expiry has passed"
   approval_denied: "receipted: the principal denied the approval"
+  slot_occupied: "receipted: the work's effect slot is taken"
+  scope_mismatch: "receipted: the grant, slot, assignment or measured scope does not match"
+  intent_conflict: "receipted: the effect ID is bound to a different intent"
+  inactive_assignment: "receipted: the commitment, assignment, generation or candidate no longer matches the intent"
+  grant_expired: "receipted: the grant expired at or before the instant"
+  grant_revoked: "receipted: the grant was revoked"
+  effect_unavailable: "receipted: the effect cannot be dispatched in its state"
+  ref_unresolved: "receipted: another attempt on the same ref is unresolved"
 non_goals:
   - "No identity or role taken from proposal JSON"
-  - "No collection reads yet: no M1 operator reads a set. ReadSet.Collection arrives with the first operators that do (P1-07)"
   - "No retries or scheduling"
