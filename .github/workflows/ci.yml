@@ -36,6 +36,10 @@ jobs:
         with:
           version: v2.15.0
           install-only: true
+      - name: TypeScript for graph extraction tests
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/ts" typescript@5.6.3
+          echo "PURSER_TYPESCRIPT=$RUNNER_TEMP/ts/node_modules/typescript" >> "$GITHUB_ENV"
       - name: Check Go
         run: make check
       - name: Check package briefs
