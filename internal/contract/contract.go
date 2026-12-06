@@ -9,11 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -66,16 +66,15 @@ var contractSchema = func() *jsonschema.Schema {
 }()
 
 func validateNonblank(v any) error {
-	s, ok := v.(string)
-	if !ok {
-		return nil
-	}
-	for _, r := range s {
-		if !unicode.IsSpace(r) && (r < 0x1c || r > 0x1f) {
-			return nil
+	if s, ok := v.(string); ok {
+		for _, r := range s {
+			if !unicode.IsSpace(r) && (r < 0x1c || r > 0x1f) {
+				return nil
+			}
 		}
+		return errors.New("blank string")
 	}
-	return errors.New("blank string")
+	return nil
 }
 
 // Load decodes and validates the contract at the given path.
@@ -96,18 +95,24 @@ func Load(path string) (*Contract, error) {
 	if !ok {
 		return nil, &Error{Path: path, Message: "contract root must be a YAML mapping"}
 	}
-	norm, badKey, err := normalize(root, nil)
-	if err != nil {
+	if badKey, err := checkStringKeys(root, nil); err != nil {
 		return nil, &Error{Path: path, Key: badKey, Message: err.Error()}
 	}
-	if err := contractSchema.Validate(norm); err != nil {
+	if err := contractSchema.Validate(fields); err != nil {
 		if verr, ok := errors.AsType[*jsonschema.ValidationError](err); ok {
 			tokens, msg := leafViolation(verr, nil)
 			return nil, &Error{Path: path, Key: formatKey(tokens), Message: msg}
 		}
 		return nil, &Error{Path: path, Message: err.Error()}
 	}
-	version, _ := fields["version"].(int)
+	var version int
+	if i, ok := fields["version"].(int); ok {
+		version = i
+	} else if f, ok := fields["version"].(float64); ok && math.Trunc(f) == f && f >= 1 && f < (1<<63) {
+		version = int(f)
+	} else {
+		return nil, &Error{Path: path, Key: "version", Message: "version cannot be represented as positive Go int"}
+	}
 	return &Contract{
 		ID: fields["contract"].(string), Kind: fields["kind"].(string),
 		Version: version, Status: fields["status"].(string),
@@ -125,35 +130,24 @@ func Digest(path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func normalize(v any, loc []string) (any, string, error) {
+func checkStringKeys(v any, loc []string) (string, error) {
 	switch x := v.(type) {
 	case map[string]any:
-		out := make(map[string]any, len(x))
 		for k, val := range x {
-			nv, badKey, err := normalize(val, append(loc, k))
-			if err != nil {
-				return nil, badKey, err
+			if bad, err := checkStringKeys(val, append(loc, k)); err != nil {
+				return bad, err
 			}
-			out[k] = nv
 		}
-		return out, "", nil
 	case map[any]any:
-		return nil, formatKey(loc), errors.New("mapping keys must be strings")
+		return formatKey(loc), errors.New("mapping keys must be strings")
 	case []any:
-		out := make([]any, len(x))
 		for i, val := range x {
-			nv, badKey, err := normalize(val, append(loc, strconv.Itoa(i)))
-			if err != nil {
-				return nil, badKey, err
+			if bad, err := checkStringKeys(val, append(loc, strconv.Itoa(i))); err != nil {
+				return bad, err
 			}
-			out[i] = nv
 		}
-		return out, "", nil
-	case time.Time:
-		return x.Format(time.RFC3339Nano), "", nil
-	default:
-		return v, "", nil
 	}
+	return "", nil
 }
 
 func leafViolation(verr *jsonschema.ValidationError, parentLoc []string) ([]string, string) {
@@ -165,22 +159,10 @@ func leafViolation(verr *jsonschema.ValidationError, parentLoc []string) ([]stri
 		if len(loc) == 0 && strings.HasSuffix(verr.SchemaURL, "/properties/errors/propertyNames") {
 			loc = []string{"errors"}
 		}
-		out := append(slices.Clone(loc), pn.Property)
-		if len(verr.Causes) > 0 {
-			return out, verr.Causes[0].Error()
-		}
-		return out, verr.Error()
+		return append(slices.Clone(loc), pn.Property), verr.Error()
 	}
 	if len(verr.Causes) > 0 {
-		best := verr.Causes[0]
-		if _, isOneOf := verr.ErrorKind.(*kind.OneOf); isOneOf {
-			for _, c := range verr.Causes[1:] {
-				if len(c.Causes) < len(best.Causes) {
-					best = c
-				}
-			}
-		}
-		return leafViolation(best, loc)
+		return leafViolation(verr.Causes[0], loc)
 	}
 	out := slices.Clone(loc)
 	switch k := verr.ErrorKind.(type) {

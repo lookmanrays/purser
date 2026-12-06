@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,8 +14,7 @@ import (
 
 func TestContractCheckRepoContracts(t *testing.T) {
 	var stderr bytes.Buffer
-	code := run(nil, &stderr)
-	if code != 0 {
+	if code := run(nil, &stderr); code != 0 {
 		t.Fatalf("run(nil) = %d, want 0\nstderr:\n%s", code, stderr.String())
 	}
 }
@@ -74,8 +74,29 @@ func TestContractCheckDepguard(t *testing.T) {
 	}
 }
 
-func TestContractNegativeSpace(t *testing.T) {
+func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 	base := "contract: demo.test\nkind: data\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\ndata:\n  - {name: id, type: string, required: true}\n"
+	dir := t.TempDir()
+
+	// Valid edge cases: version: 1.0 and two-function contract with one example.
+	vFloatPath := filepath.Join(dir, "vfloat.yaml")
+	if err := os.WriteFile(vFloatPath, []byte(strings.Replace(base, "version: 1", "version: 1.0", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := contract.Load(vFloatPath)
+	if err != nil || c.Version != 1 {
+		t.Fatalf("version 1.0 Load = (%+v, %v), want Version=1", c, err)
+	}
+
+	twoFnPath := filepath.Join(dir, "twofn.yaml")
+	twoFnYAML := "contract: demo.two\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Two.\ninterface:\n  go: |\n    func A()\n    func B()\nfunctions:\n  - name: A\n    examples:\n      - {given: {}, then: {}}\n  - name: B\n"
+	if err := os.WriteFile(twoFnPath, []byte(twoFnYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contract.Load(twoFnPath); err != nil {
+		t.Fatalf("two-function with one example failed: %v", err)
+	}
+
 	tests := []struct {
 		name    string
 		yaml    string
@@ -83,19 +104,25 @@ func TestContractNegativeSpace(t *testing.T) {
 	}{
 		{"empty", "", ""},
 		{"list_root", "- a\n- b\n", ""},
-		{"trailing_doc", base + "---\ncontract: extra\n", ""},
+		{"trailing_doc", base + "---\ncontract: demo.extra\n", ""},
 		{"duplicate_key", base + "owner: P0-05\n", ""},
 		{"non_string_key", base + "errors:\n  1: bad\n", "errors"},
 		{"blank_owner", strings.Replace(base, "owner: P0-04", "owner: \"   \"", 1), "owner"},
+		{"date_owner", strings.Replace(base, "owner: P0-04", "owner: 2026-12-06", 1), "owner"},
+		{"date_allowed_import", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: internal/demo\nlayer: tools\nallowed_imports: [2026-12-06]\nowner: P0-04\nsummary: Demo.\ninterface:\n  go: func F()\n", "allowed_imports[0]"},
+		{"overflow_version", strings.Replace(base, "version: 1", "version: 9223372036854775808", 1), "version"},
 		{"zero_version", strings.Replace(base, "version: 1", "version: 0", 1), "version"},
 		{"float_version", strings.Replace(base, "version: 1", "version: 1.5", 1), "version"},
+		{"undotted_id", strings.Replace(base, "demo.test", "billing", 1), "contract"},
+		{"double_dot_id", strings.Replace(base, "demo.test", "billing..ApplyCredit.", 1), "contract"},
 		{"unknown_key", base + "extra_key: 1\n", "extra_key"},
 		{"camel_error_map", base + "errors:\n  badCode: nope\n", "errors.badCode"},
 		{"empty_data", strings.Replace(base, "  - {name: id, type: string, required: true}\n", "  []\n", 1), "data"},
+		{"named_data_bad_required", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: internal/demo\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Demo.\ninterface:\n  go: func F()\ndata:\n  Item:\n    - {name: id, type: string, required: \"yes\"}\n", "data.Item[0].required"},
+		{"two_fn_no_examples", strings.Replace(twoFnYAML, "    examples:\n      - {given: {}, then: {}}\n", "", 1), ""},
 		{"endpoint_missing_responses", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest: {}\n", "responses"},
 		{"ui_missing_states", "contract: ui.x\nkind: ui\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\n", "states"},
 	}
-	dir := t.TempDir()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			p := filepath.Join(dir, tt.name+".yaml")
@@ -112,6 +139,176 @@ func TestContractNegativeSpace(t *testing.T) {
 			}
 			if tt.wantKey != "" && cerr.Key != tt.wantKey {
 				t.Fatalf("Load(%s) Key = %q, want %q (err: %v)", tt.name, cerr.Key, tt.wantKey, cerr)
+			}
+		})
+	}
+}
+
+func TestDepguardParityWithGolangciLint(t *testing.T) {
+	if _, err := exec.LookPath("golangci-lint"); err != nil {
+		t.Skip("golangci-lint not installed")
+	}
+	cases := []struct {
+		name        string
+		golangciYML string
+		allowedImp  string
+		goImport    string
+		wantExit    int
+		wantWarn    bool
+	}{
+		{
+			name: "specific_file_and_deny_struct_forbidden",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["${config-path}/internal/source/source.go"]
+          allow: [$gostd]
+          deny:
+            - pkg: example.com/demo/internal/target
+              desc: forbidden target
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   1,
+		},
+		{
+			name: "strict_allow_more_specific_than_deny",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["${config-path}/internal/source/source.go"]
+          allow: [$gostd, example.com/demo/internal/target$]
+          deny:
+            - pkg: example.com/demo/internal
+              desc: deny general
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   0,
+			wantWarn:   false,
+		},
+		{
+			name: "strict_equal_deny_overrides_allow_no_false_warn",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: strict
+          files: ["${config-path}/internal/source/source.go"]
+          allow: [$gostd, example.com/demo/internal/target$]
+          deny:
+            - pkg: example.com/demo/internal/target$
+              desc: blocked
+`,
+			allowedImp: "",
+			goImport:   "fmt",
+			wantExit:   0,
+			wantWarn:   false,
+		},
+		{
+			name: "lax_with_deny_all_internal_no_warn",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        src:
+          list-mode: lax
+          files: ["$all", "!$test"]
+          allow: [example.com/demo/internal/target$]
+          deny:
+            - pkg: example.com/demo/internal
+              desc: block other internal
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   0,
+			wantWarn:   false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := t.TempDir()
+			if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/demo\n\ngo 1.27\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, ".golangci.yml"), []byte(tc.golangciYML), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(repo, "internal", "target"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, "internal", "target", "target.go"), []byte("package target\nfunc X() {}\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(repo, "internal", "source"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			srcCode := "package source\nimport _ \"" + tc.goImport + "\"\n"
+			if tc.goImport == "example.com/demo/internal/target" {
+				srcCode = "package source\nimport \"example.com/demo/internal/target\"\nfunc F() { target.X() }\n"
+			}
+			if err := os.WriteFile(filepath.Join(repo, "internal", "source", "source.go"), []byte(srcCode), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			impLine := "allowed_imports: []\n"
+			if tc.allowedImp != "" {
+				impLine = "allowed_imports: [" + tc.allowedImp + "]\n"
+			}
+			contractPath := filepath.Join(repo, "source.yaml")
+			contractYAML := "contract: demo.source\nkind: module\nversion: 1\nstatus: draft\npackage: internal/source\nlayer: tools\n" + impLine + "owner: P0-04\nsummary: Source.\ninterface:\n  go: func F()\n"
+			if err := os.WriteFile(contractPath, []byte(contractYAML), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			lintCmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--no-config=false")
+			lintCmd.Dir = repo
+			lintOut, lintErr := lintCmd.CombinedOutput()
+			lintExit := 0
+			if lintErr != nil {
+				lintExit = 1
+			}
+			if lintExit != tc.wantExit {
+				t.Fatalf("golangci-lint exit = %d, want %d\n%s", lintExit, tc.wantExit, lintOut)
+			}
+
+			rules, modPath, err := loadDepguard(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := contract.Load(contractPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			errs, warns := checkDepguard(repo, contractPath, c, rules, modPath)
+			gotExit := 0
+			if len(errs) > 0 {
+				gotExit = 1
+			}
+			if gotExit != lintExit {
+				t.Fatalf("contractcheck exit = %d, golangci-lint exit = %d (errs=%v, lint=%s)", gotExit, lintExit, errs, lintOut)
+			}
+			if (len(warns) > 0) != tc.wantWarn {
+				t.Fatalf("warns = %v, wantWarn = %v", warns, tc.wantWarn)
 			}
 		})
 	}
