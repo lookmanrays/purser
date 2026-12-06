@@ -1,0 +1,145 @@
+contract: run.launch
+kind: module
+version: 1
+status: draft
+package: internal/run/launch
+layer: run
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/store, internal/kernel/gate, internal/kernel/view, internal/kernel/ops/effect, internal/effects/git]
+owner: P1-08f
+summary: >
+  The trusted launcher: the only code that attaches Git proofs to a binding.
+  It requests, dispatches and reconciles one governed Git effect (reference
+  effects/foreground.py), runs one local step, at most one eligible action
+  (reference driver.tick with no executors, which the reference CLI's run
+  command calls), and loads a launcher binding file (reference
+  cli.local_repository). The CLI's step command (kernel.cli) calls it.
+spec_refs:
+  - reference/python/purser/effects/foreground.py
+  - reference/python/purser/driver.py
+  - reference/python/purser/cli.py
+  - reference/python/docs/contracts/effects-v1.md
+  - reference/python/docs/contracts/git-effects-v1.md
+  - reference/python/tests/test_git_foreground.py
+interface:
+  go: |
+    // Principal is the local principal on every launcher binding (reference gate.PRINCIPAL).
+    const Principal = "principal:local"
+
+    // RequestEffect receives one executor's sole effect.request proposal. The
+    // launcher, never the executor, measures Git. repo may be nil: a redelivered
+    // receipt needs no Git (reference foreground.request_effect).
+    func RequestEffect(g *gate.Gate, st *store.Store, repo *git.Binding, executor gate.Binding, raw []byte) (projection.Receipt, error)
+
+    // DispatchEffect releases one effect.authorize attempt through the broker.
+    // issued is true only when this call wrote Git (reference foreground.dispatch_effect).
+    func DispatchEffect(g *gate.Gate, st *store.Store, repo *git.Binding, raw []byte, hooks git.Hooks) (r projection.Receipt, issued bool, err error)
+
+    // ReconcileEffect admits the independent observer's report on one attempt
+    // (reference foreground.reconcile_effect).
+    func ReconcileEffect(g *gate.Gate, st *store.Store, repo *git.Binding, raw []byte) (projection.Receipt, error)
+
+    // StepResult is one local step's reply (reference driver.tick).
+    type StepResult struct {
+        State       string              // dispatched, refused or idle
+        Revision    int64
+        Action      map[string]any      // the q10 entry acted on; nil when idle
+        Receipt     *projection.Receipt // nil when idle
+        Issued      *bool               // authorize_dispatch only
+        Reconciled  bool                // reconcile: the reply carries observation
+        Observation *string             // the receipt's details.state; nil when it has none
+        Frontier    []any               // idle only: the q10 list
+    }
+
+    // Object is the reply exactly as the reference prints it.
+    func (r StepResult) Object() map[string]any
+
+    // ReceiptObject is a receipt in the form propose prints:
+    // {actor_id, proposal_id, digest, disposition, code, details, revision}.
+    func ReceiptObject(r projection.Receipt) map[string]any
+
+    // Step runs at most one eligible local action at the head, judging
+    // eligibility at at (reference driver.tick with no executors).
+    func Step(g *gate.Gate, st *store.Store, repo *git.Binding, at time.Time) (StepResult, error)
+
+    // LoadBinding reads a launcher binding file (reference cli.local_repository).
+    func LoadBinding(path string) (git.Binding, error)
+functions:
+  - name: RequestEffect
+    pre: ["executor came from trusted ingress"]
+    post:
+      - "raw must be one proposal with exactly one op object, named effect.request, with exactly the keys op, id and intent, and id a valid ID; else invalid_input before anything else (foreground._single)"
+      - "executor must have role executor and no Witness, Criterion, Premise, GitPreparation, GitObservation or Attachments; else unauthenticated"
+      - "Gate.Redelivery first: an earlier receipt returns as it is, with no Git"
+      - "Git is measured only when all hold at the head: effect.ValidIntent(op.intent); intent.effect equals op.id; intent.commitment equals the proposal's commitment and the executor's; effect.Bound(op, executor); effect.ExecutorAccess(view, executor); and op.id names no record, or an Effect record with no intent field (foreground.needs_measurement)"
+      - "the measurement is Broker.Prepare(intent) under OpenBroker(*repo), closed before admission; it becomes GitPreparation{IntentDigest, RepositoryInstance, ChangedPaths} on a copy of the executor binding"
+      - "a Git error during measurement: Redelivery again (a concurrent original may have bound the effect); its receipt if any; else, if the measurement is still needed, the Git error; else admit without a preparation"
+      - "then Gate.Admit with the binding, the preparation attached only when measured"
+      - "a *git.Error from the broker propagates unchanged, with its effects-git.yaml code; the gate's own errors propagate too"
+      - "repo nil when a measurement is needed: unavailable"
+    errors: [invalid_input, unauthenticated, id_conflict, unavailable, integrity_error]
+    examples:
+      - {given: {executor: "binding with GitPreparation set"}, then: {error: unauthenticated}}
+      - {given: {proposal: "exact retry of an admitted request", repo: nil}, then: {receipt: "the original receipt", appended: 0}}
+  - name: DispatchEffect
+    post:
+      - "raw must be one proposal with exactly one op object, named effect.authorize, with exactly the keys op, id and effect, both valid IDs; else invalid_input"
+      - "the binding is {ActorID: effect.Broker, Role: broker, PrincipalID: Principal, Commitment: the proposal's, Assignment: op.effect}"
+      - "Gate.Redelivery first: an earlier receipt returns with issued false and no Git"
+      - "the intent is the Effect record op.effect at the head: absent, of another kind or in another commitment is not_found; with no intent field, effect_unavailable"
+      - "then OpenBroker(*repo) and Broker.Dispatch(intent, op.id, authorize, hooks); authorize calls Gate.AuthorizeAttempt with GitPreparation from the Prepared facts and returns {disposition, details} of the gate's receipt with its release flag; DispatchEffect returns the gate's receipt and the broker's issued; the broker is closed before returning"
+      - "a Git error before any AuthorizeAttempt released: Redelivery; its receipt with issued false if any; else the Git error. After a release, the Git error returns and the attempt stays dispatching for reconcile"
+      - "repo nil with no earlier receipt: unavailable"
+    errors: [invalid_input, unauthenticated, id_conflict, not_found, effect_unavailable, unavailable, integrity_error]
+    examples:
+      - {given: {state: "grant revoked before the cutoff"}, then: {receipt: {disposition: rejected, code: grant_revoked}, issued: false, native_writes: 0}}
+      - {given: {state: "grant revoked in hooks.AfterAuthorization"}, then: {issued: true, native_writes: 1}}
+  - name: ReconcileEffect
+    post:
+      - "raw must be one proposal with exactly one op object, named effect.reconcile, with exactly the keys op, id, effect and attempt, all valid IDs; else invalid_input"
+      - "the binding is {ActorID: effect.Observer, Role: observer, PrincipalID: Principal, Commitment: the proposal's, Assignment: op.attempt}"
+      - "Gate.Redelivery first; then the intent as DispatchEffect reads it; then git.Observe(*repo, intent, op.attempt), whose Report becomes GitObservation field for field; then Gate.Admit"
+      - "repo nil with no earlier receipt: unavailable"
+    errors: [invalid_input, unauthenticated, id_conflict, not_found, effect_unavailable, unavailable, integrity_error]
+    examples:
+      - {given: {state: "writer killed after the native write, observed later"}, then: {receipt: {disposition: admitted}, details_state: confirmed_happened}}
+  - name: Step
+    post:
+      - "reads the head snapshot and View.Answers(at)[\"q10\"], and takes the first action it can run, in order"
+      - "authorize_dispatch or reconcile, when repo is non-nil and the effect's repository_instance equals repo.RepositoryInstance: proposal {v: 1, proposal_id: \"p-git-\"+token, base_revision: head, commitment: the effect's, ops: [op], justification: [subject]} with op {op: effect.authorize, id: \"T-\"+token, effect: subject} or {op: effect.reconcile, id: \"Obs-\"+token, effect: subject, attempt: the effect's attempt}, through DispatchEffect (no hooks) or ReconcileEffect"
+      - "their result: State dispatched when the receipt is admitted, else refused; Issued for authorize_dispatch; Reconciled with Observation = the receipt's details.state for reconcile"
+      - "evaluate_close: Gate.Admit with {ActorID: closure:local-driver, Role: closure, PrincipalID: Principal, Commitment: the work's, Assignment: nil} and proposal {v: 1, proposal_id: \"p-driver-\"+token, commitment, base_revision: head, ops: [{op: work.close, id: subject}], justification: [subject]}; State dispatched whatever the disposition, as the reference does"
+      - "execute and every other action are skipped: P1 has no executors"
+      - "no action run: State idle, the head revision and the q10 list"
+      - "token is 32 lowercase hex from crypto/rand, fresh for each call, so two processes that pick the same action never share a proposal ID"
+      - "errors from the effect calls, the gate and the broker (*git.Error) propagate"
+    errors: [invalid_input, unauthenticated, id_conflict, not_found, effect_unavailable, unavailable, integrity_error]
+    examples:
+      - {given: {state: "intent recorded, nothing dispatched", repo: "its binding"}, then: {state: dispatched, issued: true}}
+      - {given: {state: "intent recorded, nothing dispatched", repo: nil}, then: {state: idle}}
+  - name: StepResult.Object
+    post:
+      - "{v: 1, state, revision} plus: action and receipt (ReceiptObject) unless idle; issued for authorize_dispatch; observation (null when Observation is nil) when Reconciled; frontier when idle"
+    examples:
+      - {given: {state: idle, revision: 7, frontier: []}, then: {object: {v: 1, state: idle, revision: 7, frontier: []}}}
+  - name: LoadBinding
+    post:
+      - "opens path read-only and non-blocking, then fstat: not a regular file, owned by another user than the effective user, or group- or world-writable is unauthenticated"
+      - "any other OS error is unavailable"
+      - "the contents must decode (codec.DecodeObject) to exactly the eleven git.Binding keys with their JSON types, else invalid_repository_binding; then git.ValidateBinding"
+    errors: [unauthenticated, unavailable, invalid_repository_binding]
+    examples:
+      - {given: {file_mode: "0666"}, then: {error: unauthenticated}}
+      - {given: {file: "a binding with a twelfth key"}, then: {error: invalid_repository_binding}}
+invariants:
+  - "only this package attaches GitPreparation or GitObservation to a binding; an executor's binding carrying either is unauthenticated"
+  - "every Git write happens inside Broker.Dispatch after Gate.AuthorizeAttempt released it; nothing else here writes Git"
+  - "no model, network or wall-clock read beyond the at the caller passes; the gate's clock decides admission times"
+errors:
+  invalid_input: "the proposal is not the sole op the call expects"
+  unauthenticated: "an executor binding that carries a proof, or an unsafe binding file"
+  unavailable: "Git is needed and no repository was given, or the binding file cannot be read"
+  not_found: "the effect is not an Effect record in the proposal's commitment"
+  effect_unavailable: "the effect has no recorded intent"
+non_goals:
+  - "Executors and the execute action: P4 adds them to Step, behind purser run (P4-11)"
+  - "Scheduling or looping: one call does at most one action"

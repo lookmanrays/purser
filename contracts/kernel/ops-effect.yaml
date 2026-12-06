@@ -45,6 +45,14 @@ interface:
     // P1-08c
     func Register(g *gate.Gate, reg *projection.Registry) error // RegisterEvents plus the operators
 
+    // Bound is effectops.bound: the binding's role, actor and assignment fit op.
+    // The launcher (P1-08f) uses it to decide whether to measure Git. P1-08c.
+    func Bound(op map[string]any, b gate.Binding) bool
+
+    // ExecutorAccess is effectops.executor_access: b's assignment is an
+    // Assignment record in b's commitment whose executor is b's actor. P1-08c.
+    func ExecutorAccess(v *view.View, b gate.Binding) bool
+
     const (
         OpEffectRequire   = "effect.require"
         OpGrantRequest    = "grant.request"
@@ -79,6 +87,14 @@ functions:
       - "otherwise the writer is quiescent and history intact; confirmed_absent needs reason quiescent_no_application, zero matching transitions, no receipt target and the branch at expected_old; confirmed_happened needs reason protected_receipt_verified, one matching transition, the receipt at target and an observed branch"
     examples:
       - {given: {state: confirmed_absent, matching_transitions: 1}, then: false}
+  - name: Bound
+    post: ["the callers rule below, as one predicate (effectops.bound)"]
+    examples:
+      - {given: {op: effect.authorize, actor: "broker:git", role: broker, assignment: "the op's effect"}, then: true}
+      - {given: {op: effect.request, role: executor, assignment: "not the intent's assignment"}, then: false}
+  - name: ExecutorAccess
+    examples:
+      - {given: {binding: "executor whose assignment names another executor"}, then: false}
   - name: callers
     post:
       - "effect.authorize: role broker, actor broker:git, assignment the op's effect, with a GitPreparation; effect.reconcile: role observer, actor observer:git, assignment the op's attempt, with a GitObservation"

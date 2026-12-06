@@ -177,6 +177,7 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-04a | Gate proofs, prior access, artifact store | Typed witness and criterion proofs, `ValidCandidate`, prior access on redelivery; SHA-256 artifact store | Codex | Antigravity | M | P1-03 |
 | P1-04b | Work events | Reducers for every work event; golden work replay | Codex | Antigravity | M | P1-02p |
 | P1-04c | Work operators | Work, result, obligation, run, observation and evidence operators (producer is never observer); `work.spec` | Codex | Antigravity | M | P1-04a, P1-04b |
+| P1-04d | Read conflicts before lifecycle rejections | A registered operator's rejection after it recorded reads yields to read conflicts, as in the reference | Codex | Codex (second thread) | S | P1-08g, P1-04c |
 | P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-06 |
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
@@ -187,7 +188,7 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-08c | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Antigravity | M | P1-08a, P1-05q, P1-07 |
 | P1-08b | Git repository store | Private reftable repository, saved binding, fenced leases and native reads | Codex | Antigravity | M | P1-01 |
 | P1-08d | Git broker and observer | Guarded reftable transaction with protected receipt; independent observer | Codex | Antigravity | M | P1-08b |
-| P1-08f | Effect runner | Launcher calls joining the gate and Git: request, dispatch, reconcile (draft) | Codex | Antigravity | M | P1-08c, P1-08d |
+| P1-08f | Effect runner and local step | Launcher calls joining the gate and Git: request, dispatch, reconcile; `purser step`, the reference's `run` | Codex | Codex (second thread) | M | P1-08c, P1-08d, P1-09 |
 | P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Antigravity | Codex, with golden files | M | P1-05q, P0-05 |
 | P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-07, P1-08f, P1-09, P0-07 |
 
