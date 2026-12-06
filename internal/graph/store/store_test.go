@@ -2,8 +2,10 @@ package store_test
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -95,12 +97,19 @@ func requireNode(t *testing.T, s *store.Store, want store.Node) {
 	}
 }
 
+func compareNodeIDs(a, b store.Node) int {
+	return cmp.Compare(a.ID, b.ID)
+}
+
+func compareEdgeKeys(a, b store.Edge) int {
+	return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.To, b.To))
+}
+
 func requireNodes(t *testing.T, got, want []store.Node) {
 	t.Helper()
-	byID := func(a, b store.Node) int { return strings.Compare(a.ID, b.ID) }
 	got, want = slices.Clone(got), slices.Clone(want)
-	slices.SortFunc(got, byID)
-	slices.SortFunc(want, byID)
+	slices.SortFunc(got, compareNodeIDs)
+	slices.SortFunc(want, compareNodeIDs)
 	if !slices.EqualFunc(got, want, func(a, b store.Node) bool { return reflect.DeepEqual(a, b) }) {
 		t.Fatalf("nodes = %+v, want %+v", got, want)
 	}
@@ -108,12 +117,9 @@ func requireNodes(t *testing.T, got, want []store.Node) {
 
 func requireEdges(t *testing.T, got, want []store.Edge) {
 	t.Helper()
-	byKey := func(a, b store.Edge) int {
-		return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.To, b.To))
-	}
 	got, want = slices.Clone(got), slices.Clone(want)
-	slices.SortFunc(got, byKey)
-	slices.SortFunc(want, byKey)
+	slices.SortFunc(got, compareEdgeKeys)
+	slices.SortFunc(want, compareEdgeKeys)
 	if !slices.Equal(got, want) {
 		t.Fatalf("edges = %+v, want %+v", got, want)
 	}
@@ -466,10 +472,34 @@ func TestAC4_InterfaceReturnsOnlyExportedSignaturesInNameOrder(t *testing.T) {
 func TestAC5_DigestMatchesCanonicalStreamAcrossOrderAndMetadata(t *testing.T) {
 	defer guard(t)
 	f := loadFixture(t)
+	nodes, edges := slices.Clone(f.Batch.Nodes), slices.Clone(f.Batch.Edges)
+	slices.SortFunc(nodes, compareNodeIDs)
+	slices.SortFunc(edges, compareEdgeKeys)
+
+	var stream []byte
+	appendRow := func(row any) {
+		wire, err := json.Marshal(row)
+		if err != nil {
+			t.Fatalf("marshal canonical row: %v", err)
+		}
+		stream = append(stream, wire...)
+		stream = append(stream, '\n')
+	}
+	for _, node := range nodes {
+		appendRow(node)
+	}
+	for _, edge := range edges {
+		appendRow(edge)
+	}
+	want := fmt.Sprintf("%x", sha256.Sum256(stream))
+	if f.Digest != want {
+		t.Fatalf("fixture digest = %s, want canonical digest %s", f.Digest, want)
+	}
+
 	first := openStore(t, filepath.Join(t.TempDir(), "graph.db"))
 	replace(t, first, f.Batch, f.Meta)
-	if got := digest(t, first); got != f.Digest {
-		t.Fatalf("Digest() = %s, want canonical fixture digest %s", got, f.Digest)
+	if got := digest(t, first); got != want {
+		t.Fatalf("Digest() = %s, want canonical fixture digest %s", got, want)
 	}
 
 	reversed := store.Batch{Files: slices.Clone(f.Batch.Files), Nodes: slices.Clone(f.Batch.Nodes), Edges: slices.Clone(f.Batch.Edges)}
@@ -478,8 +508,8 @@ func TestAC5_DigestMatchesCanonicalStreamAcrossOrderAndMetadata(t *testing.T) {
 	slices.Reverse(reversed.Edges)
 	second := openStore(t, filepath.Join(t.TempDir(), "graph.db"))
 	replace(t, second, reversed, f.increment())
-	if got := digest(t, second); got != f.Digest {
-		t.Fatalf("reversed input with different metadata produced %s, want %s", got, f.Digest)
+	if got := digest(t, second); got != want {
+		t.Fatalf("reversed input with different metadata produced %s, want %s", got, want)
 	}
 }
 
