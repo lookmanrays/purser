@@ -1,0 +1,18 @@
+contract: billing.ApplyCredit
+kind: function
+version: 1
+status: draft
+package: internal/billing
+summary: Applies one credit to an invoice without letting the total go below zero.
+interface:
+  go: |
+    func ApplyCredit(ctx context.Context, inv Invoice, c Credit) (Invoice, error)
+functions:
+  - name: ApplyCredit
+    pre: ["c.Currency == inv.Currency", "c.ExpiresAt > now"]
+    post: ["result.Total == max(0, inv.Total - c.Amount)", "c.ID in result.AppliedCredits"]
+    errors: [credit_expired, currency_mismatch]
+    examples:
+      - {given: {inv_total: "100.00 EUR", credit: "30.00 EUR"}, then: {total: "70.00 EUR"}}
+      - {given: {inv_total: "20.00 EUR", credit: "30.00 EUR"}, then: {total: "0.00 EUR"}}
+reuse: [money.Sub]
