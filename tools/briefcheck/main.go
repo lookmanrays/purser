@@ -238,11 +238,24 @@ func Validate(repoRoot string) ([]string, error) {
 		for _, k := range strings.Fields(reqMap[kind]) {
 			chk(doc[k] != nil, "%s contract missing %s", kind, k)
 		}
-		if fns, ok := doc["functions"].([]any); ok {
+		if fns, ok := doc["functions"].([]any); ok || kind == "function" {
+			// contract-v1: a function contract lists at least one example or one
+			// vector; module contracts give every function its own examples.
+			anyExample := false
 			for _, fn := range fns {
-				if fnMap, ok := fn.(map[string]any); ok && fnMap["examples"] == nil {
+				fnMap, ok := fn.(map[string]any)
+				if !ok {
+					continue
+				}
+				if fnMap["examples"] != nil {
+					anyExample = true
+				} else if kind != "function" {
 					chk(false, "function %s has no examples or vectors", fnMap["name"])
 				}
+			}
+			if kind == "function" {
+				vectors, _ := doc["vectors"].([]any)
+				chk(anyExample || len(vectors) > 0, "function contract has no examples or vectors")
 			}
 		}
 		if errs, ok := doc["errors"].(map[string]any); ok {
@@ -289,6 +302,18 @@ func findBrief(root, id string) (*Brief, error) {
 		}
 	}
 	return nil, fmt.Errorf("brief %s not found", id)
+}
+
+// addedPaths lists files added on HEAD relative to base; renames are not additions.
+func addedPaths(root, base string) map[string]bool {
+	res := map[string]bool{}
+	out, _ := runGitInDir(root, "diff", "--name-only", "--find-renames", "--diff-filter=A", base, "HEAD")
+	for _, l := range strings.Split(out, "\n") {
+		if p := strings.TrimSpace(l); p != "" {
+			res[p] = true
+		}
+	}
+	return res
 }
 
 func diffPaths(root, base string) (res []string) {
@@ -372,6 +397,7 @@ func Frozen(repoRoot, id string) (v []string, err error) {
 		}
 	}
 	mainDiff := diffPaths(repoRoot, mainRef(repoRoot))
+	added := addedPaths(repoRoot, mainRef(repoRoot))
 	for _, d := range []string{"docs/packages", "tools/briefcheck/testdata/fixtures/repo/docs/packages"} {
 		entries, _ := os.ReadDir(filepath.Join(repoRoot, d))
 		for _, e := range entries {
@@ -379,6 +405,12 @@ func Frozen(repoRoot, id string) (v []string, err error) {
 			if strings.HasPrefix(n, "P") && strings.HasSuffix(n, ".md") && strings.TrimSuffix(n, ".md") != id {
 				if ob, _, _ := parseBrief(filepath.Join(repoRoot, d, n)); ob != nil {
 					for _, p := range mainDiff {
+						// A new file under this package's own tests_frozen was compared
+						// with frozen/<id> above; another brief's broad glob does not
+						// claim it. Files that already exist on main stay protected.
+						if added[p] && matchesAny(p, b.TestsFrozen) {
+							continue
+						}
 						if matchesAny(p, ob.TestsFrozen) {
 							v = append(v, "other package frozen test modified relative to main ("+ob.ID+"): "+p)
 						}

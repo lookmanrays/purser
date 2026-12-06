@@ -15,17 +15,22 @@ Steps and owners:
     review tests  claude        tests PR checked against contract and reference
     fix tests     test author   a REQUEST CHANGES verdict or a failing briefcheck
     freeze        orchestrator  push frozen/<ID> at the approved commit, close the PR
+    re-freeze     orchestrator  move frozen/<ID> to the tests commit Claude's resolution names
     build         builder       build PR from the frozen tag
     fix build     builder       a REQUEST CHANGES verdict or failing CI
     review build  reviewer      formal review; kernel builds also need claude
     merge         orchestrator  all approvals on the head commit and CI green
     escalation    claude        a contradiction note on the branch
+    resume        worker        Claude resolved the escalation; the note's author continues
     contract      claude        draft brief: contract still to be designed
     blocked       -             waiting for dependencies
 
 A verdict is a comment (or review) whose first line starts with APPROVE or
 REQUEST CHANGES and names its author in parentheses, for example
 "APPROVE (claude)". A verdict older than the head commit does not count.
+A comment whose first line starts with "RESOLVED (claude)", newer than the head
+commit, resolves a contradiction note. If its body says "re-freeze frozen/<ID> at
+<sha>", the tag moves there before the worker resumes.
 """
 import argparse
 import json
@@ -133,6 +138,18 @@ def workflow_state(repo, sha):
     return state
 
 
+def resolution(repo, number, pid, since):
+    """None if the note is unresolved, else the tests commit to re-freeze at ("" for none)."""
+    found = None
+    for c in gh(f"repos/{repo}/issues/{number}/comments?per_page=100"):
+        body = (c["body"] or "").strip()
+        if c["created_at"] < since or not re.match(r"RESOLVED \(claude\)", body):
+            continue
+        m = re.search(rf"re-freeze frozen/{re.escape(pid)} at ([0-9a-f]{{40}})", body)
+        found = m.group(1) if m else ""
+    return found
+
+
 def has_contradiction(repo, number, pid):
     files = gh(f"repos/{repo}/pulls/{number}/files?per_page=100")
     return any(f["filename"] == f"docs/packages/{pid}.contradiction.md" and f["status"] != "removed" for f in files)
@@ -169,7 +186,14 @@ def assess(repo, briefs, pulls, tags):
             sha, num = build_pr["head"]["sha"], build_pr["number"]
             row.update(pr=num, sha=sha)
             if has_contradiction(repo, num, pid):
-                rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the build branch"})
+                res = resolution(repo, num, pid, head_time(repo, sha))
+                if res is None:
+                    rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the build branch"})
+                elif res and tags.get(pid) != res:
+                    rows.append({**row, "step": "re-freeze", "owner": "orchestrator",
+                                 "detail": f"move frozen/{pid} to {res[:7]}, then resume the builder"})
+                else:
+                    rows.append({**row, "step": "resume", "owner": builder, "detail": "escalation resolved by claude"})
                 continue
             needed = {reviewer} | ({"claude"} if pid.startswith("P1-") else set())
             latest, since = verdicts(repo, num, reviewer), head_time(repo, sha)
@@ -196,7 +220,10 @@ def assess(repo, briefs, pulls, tags):
             sha, num = tests_pr["head"]["sha"], tests_pr["number"]
             row.update(pr=num, sha=sha)
             if has_contradiction(repo, num, pid):
-                rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the tests branch"})
+                if resolution(repo, num, pid, head_time(repo, sha)) is None:
+                    rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the tests branch"})
+                else:
+                    rows.append({**row, "step": "resume", "owner": author, "detail": "escalation resolved by claude"})
                 continue
             latest, since = verdicts(repo, num, "claude"), head_time(repo, sha)
             when, v = latest.get("claude", ("", None))
@@ -237,7 +264,7 @@ def main():
     if args.json:
         print(json.dumps({"done": sorted(done), "next": rows}, indent=2))
         return
-    order = ["merge", "freeze", "escalation", "fix build", "fix tests", "review build", "review tests",
+    order = ["merge", "freeze", "re-freeze", "resume", "escalation", "fix build", "fix tests", "review build", "review tests",
              "build", "write tests", "audit", "contract", "blocked"]
     rows.sort(key=lambda r: (order.index(r["step"]), r["id"]))
     print(f"done: {len(done)} of {len(briefs)}")

@@ -43,7 +43,7 @@ interface:
     func (c *Client) Close() error
 functions:
   - name: References
-    post: ["positions in and out are byte columns; conversion from UTF-16 is exact"]
+    post: ["positions in and out use 1-based lines and 0-based byte columns, as store.Range; the client converts to LSP's 0-based lines and UTF-16 columns exactly"]
     errors: [timeout, server_crashed, server_error]
     examples:
       - {given: {fixture: "testdata/exchanges/references.json"}, then: {result: "the recorded locations"}}
