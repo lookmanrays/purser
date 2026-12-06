@@ -45,26 +45,25 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s: %s", e.Path, e.Message)
 }
 
-var contractSchema = compileSchema()
-
-func compileSchema() *jsonschema.Schema {
+var contractSchema = func() *jsonschema.Schema {
 	var doc any
-	must := func(err error) {
-		if err != nil {
-			panic(fmt.Errorf("contract-v1.schema.json: %w", err))
-		}
+	if err := json.Unmarshal(format.ContractV1Schema, &doc); err != nil {
+		panic(err)
 	}
-	must(json.Unmarshal(format.ContractV1Schema, &doc))
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	c.AssertFormat()
 	c.RegisterFormat(&jsonschema.Format{Name: "purser-nonblank", Validate: validateNonblank})
 	const url = "purser://format/contract-v1.schema.json"
-	must(c.AddResource(url, doc))
+	if err := c.AddResource(url, doc); err != nil {
+		panic(err)
+	}
 	sch, err := c.Compile(url)
-	must(err)
+	if err != nil {
+		panic(err)
+	}
 	return sch
-}
+}()
 
 func validateNonblank(v any) error {
 	s, ok := v.(string)
@@ -85,26 +84,34 @@ func Load(path string) (*Contract, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read contract %s: %w", path, err)
 	}
-	fields, normalized, err := decodeContractYAML(path, raw)
-	if err != nil {
-		return nil, err
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	var root, extra any
+	if err := dec.Decode(&root); err != nil {
+		return nil, &Error{Path: path, Message: fmt.Sprintf("invalid YAML: %v", err)}
 	}
-	if err := contractSchema.Validate(normalized); err != nil {
-		verr, ok := errors.AsType[*jsonschema.ValidationError](err)
-		if !ok {
-			return nil, &Error{Path: path, Message: err.Error()}
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, &Error{Path: path, Message: "unexpected trailing YAML document"}
+	}
+	fields, ok := root.(map[string]any)
+	if !ok {
+		return nil, &Error{Path: path, Message: "contract root must be a YAML mapping"}
+	}
+	norm, badKey, err := normalize(root, nil)
+	if err != nil {
+		return nil, &Error{Path: path, Key: badKey, Message: err.Error()}
+	}
+	if err := contractSchema.Validate(norm); err != nil {
+		if verr, ok := errors.AsType[*jsonschema.ValidationError](err); ok {
+			tokens, msg := leafViolation(verr, nil)
+			return nil, &Error{Path: path, Key: formatKey(tokens), Message: msg}
 		}
-		tokens, msg := leafViolation(verr, nil)
-		return nil, &Error{Path: path, Key: formatKey(tokens), Message: msg}
+		return nil, &Error{Path: path, Message: err.Error()}
 	}
 	version, _ := fields["version"].(int)
 	return &Contract{
-		ID:      fields["contract"].(string),
-		Kind:    fields["kind"].(string),
-		Version: version,
-		Status:  fields["status"].(string),
-		Owner:   fields["owner"].(string),
-		Fields:  fields,
+		ID: fields["contract"].(string), Kind: fields["kind"].(string),
+		Version: version, Status: fields["status"].(string),
+		Owner: fields["owner"].(string), Fields: fields,
 	}, nil
 }
 
@@ -118,33 +125,12 @@ func Digest(path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func decodeContractYAML(path string, raw []byte) (map[string]any, any, error) {
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	var root any
-	if err := dec.Decode(&root); err != nil {
-		return nil, nil, &Error{Path: path, Message: fmt.Sprintf("invalid YAML: %v", err)}
-	}
-	var extra any
-	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return nil, nil, &Error{Path: path, Message: "unexpected trailing YAML document"}
-	}
-	fields, ok := root.(map[string]any)
-	if !ok {
-		return nil, nil, &Error{Path: path, Message: "contract root must be a YAML mapping"}
-	}
-	normalized, badKey, err := normalizeValue(root, nil)
-	if err != nil {
-		return nil, nil, &Error{Path: path, Key: badKey, Message: err.Error()}
-	}
-	return fields, normalized, nil
-}
-
-func normalizeValue(v any, loc []string) (any, string, error) {
+func normalize(v any, loc []string) (any, string, error) {
 	switch x := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, val := range x {
-			nv, badKey, err := normalizeValue(val, append(loc, k))
+			nv, badKey, err := normalize(val, append(loc, k))
 			if err != nil {
 				return nil, badKey, err
 			}
@@ -156,7 +142,7 @@ func normalizeValue(v any, loc []string) (any, string, error) {
 	case []any:
 		out := make([]any, len(x))
 		for i, val := range x {
-			nv, badKey, err := normalizeValue(val, append(loc, strconv.Itoa(i)))
+			nv, badKey, err := normalize(val, append(loc, strconv.Itoa(i)))
 			if err != nil {
 				return nil, badKey, err
 			}
@@ -209,10 +195,8 @@ func leafViolation(verr *jsonschema.ValidationError, parentLoc []string) ([]stri
 func formatKey(tokens []string) string {
 	var b strings.Builder
 	for i, tok := range tokens {
-		if i > 0 && isDigits(tok) {
-			b.WriteByte('[')
-			b.WriteString(tok)
-			b.WriteByte(']')
+		if i > 0 && tok != "" && strings.Trim(tok, "0123456789") == "" {
+			b.WriteString("[" + tok + "]")
 			continue
 		}
 		if b.Len() > 0 {
@@ -221,13 +205,4 @@ func formatKey(tokens []string) string {
 		b.WriteString(tok)
 	}
 	return b.String()
-}
-
-func isDigits(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return s != ""
 }
