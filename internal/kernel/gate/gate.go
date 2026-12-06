@@ -88,35 +88,39 @@ func inScope(b Binding, commitment string) bool {
 
 // Admit returns a receipt only after the Store has committed its batch.
 func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error) {
+	r, _, err := g.admit(b, raw, false)
+	return r, err
+}
+
+func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bool, error) {
 	if err := authenticate(b); err != nil {
-		return projection.Receipt{}, err
+		return projection.Receipt{}, false, err
 	}
 	b, err := freezeGitProofs(b)
 	if err != nil {
-		return projection.Receipt{}, err
+		return projection.Receipt{}, false, err
 	}
 	p, err := ParseProposal(raw)
 	if err != nil {
-		return projection.Receipt{}, err
+		return projection.Receipt{}, false, err
+	}
+	if cutoff {
+		op, _ := p.Ops[0].(map[string]any)
+		if len(p.Ops) != 1 || op["op"] != authorizeEffect {
+			return projection.Receipt{}, false, &codec.Error{Code: "invalid_input", Detail: "expected a sole effect.authorize operation"}
+		}
 	}
 	digest, err := RequestDigest(b, p)
 	if err != nil {
-		return projection.Receipt{}, err
+		return projection.Receipt{}, false, err
 	}
 	if g.opts.Store == nil {
-		return projection.Receipt{}, &codec.Error{Code: "unavailable", Detail: "no admission store"}
+		return projection.Receipt{}, false, &codec.Error{Code: "unavailable", Detail: "no admission store"}
 	}
 	a := admission{gate: g, proposal: p, digest: digest, details: map[string]any{}}
-	snap, _, err := g.opts.Store.Transact(b.ActorID, p.ProposalID, g.opts.Clock, func(s store.Snapshot, at time.Time) ([]codec.EventSpec, error) {
-		if old, found := s.Projection.Receipt(b.ActorID, p.ProposalID); found {
-			switch {
-			case old.Digest != digest:
-				return nil, &codec.Error{Code: "id_conflict", Revision: old.Revision, Detail: "proposal ID already bound to a different digest"}
-			case !inScope(b, p.Commitment) && old.Code != "forbidden":
-				return nil, &codec.Error{Code: "unauthenticated", Detail: "binding cannot redeliver receipt outside its scope"}
-			default:
-				return nil, g.checkPriorAccess(s, old, p, b)
-			}
+	snap, committed, err := g.opts.Store.Transact(b.ActorID, p.ProposalID, g.opts.Clock, func(s store.Snapshot, at time.Time) ([]codec.EventSpec, error) {
+		if _, found, err := g.redeliver(s, b, p, digest); found || err != nil {
+			return nil, err
 		}
 		t := Tentative{s.Projection, s.Revision, at, b, p.Commitment, g.opts.Artifacts, len(p.Ops)}
 		out, err := g.evaluate(t, &a)
@@ -138,13 +142,13 @@ func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error) {
 		if e, ok := errors.AsType[*codec.Error](err); ok {
 			switch e.Code {
 			case "unavailable", "integrity_error", "id_conflict", "unauthenticated":
-				return projection.Receipt{}, err
+				return projection.Receipt{}, false, err
 			}
 		}
-		return projection.Receipt{}, fmt.Errorf("%w: %w", &codec.Error{Code: "integrity_error", Detail: "admission transaction"}, err)
+		return projection.Receipt{}, false, fmt.Errorf("%w: %w", &codec.Error{Code: "integrity_error", Detail: "admission transaction"}, err)
 	}
 	r, _ := snap.Projection.Receipt(b.ActorID, p.ProposalID)
-	return r, nil
+	return r, cutoff && len(committed) != 0 && r.Disposition == "admitted", nil
 }
 
 func event(kind string, data map[string]any) codec.EventSpec {
@@ -186,6 +190,9 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 		op, _ := entry.(map[string]any)
 		name, ok := op["op"].(string)
 		if !ok {
+			return reject("invalid_op"), nil
+		}
+		if (name == authorizeEffect || name == "grant.request") && t.OpCount != 1 {
 			return reject("invalid_op"), nil
 		}
 		impl := g.operator(name)
