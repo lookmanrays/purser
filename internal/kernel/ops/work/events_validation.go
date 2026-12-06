@@ -71,6 +71,8 @@ func validEventField(key string, value any) bool {
 	case "candidate":
 		candidate, _ := value.(map[string]any)
 		return validWorkCandidate(candidate)
+	case "spec":
+		return validSpec(value)
 	case "coverage":
 		coverage, _ := value.(map[string]any)
 		return validWorkCoverage(coverage)
