@@ -1,0 +1,347 @@
+{
+  "_comment": "Hand-built Go and TypeScript batches based on contracts/graph/store.yaml; ApplyCredit, its defining edge, and the metadata tool/version are adapted from its examples. digest is from Python 3 hashlib.sha256 over compact UTF-8 JSON in the contract's field order (omitting absent optional keys, applying Go's JSON HTML escaping, and appending LF to every row), with the nodes sorted by ID followed by edges sorted by (from, kind, to). P2-01 has no Python reference.",
+  "batch": {
+    "Files": [
+      "file:billing/credit.go",
+      "file:billing/ledger.go",
+      "file:billing/credit_test.go",
+      "file:web/checkout/index.ts",
+      "file:web/checkout/broken.ts"
+    ],
+    "Nodes": [
+      {
+        "id": "mod:example.com/app",
+        "kind": "module",
+        "lang": "go",
+        "name": "example.com/app",
+        "exported": false,
+        "source": "scip",
+        "owner": ""
+      },
+      {
+        "id": "pkg:example.com/app/billing",
+        "kind": "package",
+        "lang": "go",
+        "name": "billing",
+        "path": "billing",
+        "exported": false,
+        "source": "scip",
+        "owner": ""
+      },
+      {
+        "id": "file:billing/credit.go",
+        "kind": "file",
+        "lang": "go",
+        "name": "credit.go",
+        "path": "billing/credit.go",
+        "exported": false,
+        "content_sha256": "5613bb1e9d8280ba3a131e425a8ca7d262d1f22e1e9e53ce1589236dc7f486bd",
+        "source": "scip",
+        "owner": "file:billing/credit.go"
+      },
+      {
+        "id": "file:billing/ledger.go",
+        "kind": "file",
+        "lang": "go",
+        "name": "ledger.go",
+        "path": "billing/ledger.go",
+        "exported": false,
+        "source": "scip",
+        "owner": "file:billing/ledger.go"
+      },
+      {
+        "id": "file:billing/credit_test.go",
+        "kind": "file",
+        "lang": "go",
+        "name": "credit_test.go",
+        "path": "billing/credit_test.go",
+        "exported": false,
+        "source": "scip",
+        "owner": "file:billing/credit_test.go"
+      },
+      {
+        "id": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/Settle().",
+        "kind": "symbol",
+        "lang": "go",
+        "name": "Settle",
+        "symbol_kind": "function",
+        "path": "billing/ledger.go",
+        "signature": "func Settle() error",
+        "exported": true,
+        "source": "scip",
+        "owner": "file:billing/ledger.go"
+      },
+      {
+        "id": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "kind": "symbol",
+        "lang": "go",
+        "name": "ApplyCredit",
+        "symbol_kind": "function",
+        "path": "billing/credit.go",
+        "range": {
+          "StartLine": 12,
+          "StartCol": 5,
+          "EndLine": 12,
+          "EndCol": 16
+        },
+        "signature": "func ApplyCredit(ctx context.Context, inv Invoice, c Credit) (Invoice, error)",
+        "doc": "ApplyCredit checks Crédit < limit & records the result.",
+        "exported": true,
+        "source": "scip",
+        "owner": "file:billing/credit.go"
+      },
+      {
+        "id": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/normalizeCredit().",
+        "kind": "symbol",
+        "lang": "go",
+        "name": "normalizeCredit",
+        "symbol_kind": "function",
+        "path": "billing/credit.go",
+        "signature": "func normalizeCredit(c Credit) Credit",
+        "exported": false,
+        "source": "scip",
+        "owner": "file:billing/credit.go"
+      },
+      {
+        "id": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/Settler#",
+        "kind": "symbol",
+        "lang": "go",
+        "name": "Settler",
+        "symbol_kind": "interface",
+        "path": "billing/ledger.go",
+        "signature": "type Settler interface { Zebra() }",
+        "exported": true,
+        "source": "scip",
+        "owner": "file:billing/ledger.go"
+      },
+      {
+        "id": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/AService#Zebra().",
+        "kind": "symbol",
+        "lang": "go",
+        "name": "Zebra",
+        "symbol_kind": "method",
+        "path": "billing/credit.go",
+        "signature": "func (AService) Zebra()",
+        "exported": true,
+        "source": "scip",
+        "owner": "file:billing/credit.go"
+      },
+      {
+        "id": "test:billing/credit_test.go:TestApplyCredit",
+        "kind": "test",
+        "lang": "go",
+        "name": "TestApplyCredit",
+        "path": "billing/credit_test.go",
+        "exported": true,
+        "source": "coverage",
+        "owner": "file:billing/credit_test.go"
+      },
+      {
+        "id": "pkg:@example/checkout",
+        "kind": "package",
+        "lang": "typescript",
+        "name": "checkout",
+        "path": "web/checkout",
+        "exported": false,
+        "source": "scip",
+        "owner": ""
+      },
+      {
+        "id": "file:web/checkout/index.ts",
+        "kind": "file",
+        "lang": "typescript",
+        "name": "index.ts",
+        "path": "web/checkout/index.ts",
+        "exported": false,
+        "source": "scip",
+        "owner": "file:web/checkout/index.ts"
+      },
+      {
+        "id": "file:web/checkout/broken.ts",
+        "kind": "file",
+        "lang": "typescript",
+        "name": "broken.ts",
+        "path": "web/checkout/broken.ts",
+        "exported": false,
+        "content_sha256": "45997ca47f1886ab6424a7357f16fc6316ce2f835036418bc362558e7d4b26fb",
+        "source": "syntax",
+        "error": "Variable declaration expected.",
+        "owner": "file:web/checkout/broken.ts"
+      },
+      {
+        "id": "sym:scip-typescript npm @example/checkout v1 `web/checkout/index.ts`/parseCoupon().",
+        "kind": "symbol",
+        "lang": "typescript",
+        "name": "parseCoupon",
+        "symbol_kind": "function",
+        "path": "web/checkout/index.ts",
+        "signature": "function parseCoupon(raw: string): Coupon",
+        "exported": true,
+        "source": "scip",
+        "owner": "file:web/checkout/index.ts"
+      }
+    ],
+    "Edges": [
+      {
+        "from": "mod:example.com/app",
+        "to": "pkg:example.com/app/billing",
+        "kind": "contains",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "pkg:example.com/app/billing",
+        "to": "file:billing/credit_test.go",
+        "kind": "contains",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "pkg:example.com/app/billing",
+        "to": "file:billing/credit.go",
+        "kind": "contains",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "pkg:example.com/app/billing",
+        "to": "file:billing/ledger.go",
+        "kind": "contains",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/credit.go",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "kind": "defines",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/credit.go",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/AService#Zebra().",
+        "kind": "defines",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/credit.go",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/normalizeCredit().",
+        "kind": "defines",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/ledger.go",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/Settle().",
+        "kind": "defines",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/ledger.go",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/Settler#",
+        "kind": "defines",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/credit_test.go",
+        "to": "test:billing/credit_test.go:TestApplyCredit",
+        "kind": "defines",
+        "source": "coverage",
+        "weight": 1
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/AService#Zebra().",
+        "kind": "references",
+        "source": "scip",
+        "weight": 2
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/normalizeCredit().",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "kind": "calls",
+        "source": "scip",
+        "weight": 3
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/Settle().",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "kind": "calls",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/normalizeCredit().",
+        "kind": "calls",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/normalizeCredit().",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/AService#Zebra().",
+        "kind": "calls",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:billing/credit_test.go",
+        "to": "pkg:example.com/app/billing",
+        "kind": "imports",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/AService#Zebra().",
+        "to": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/Settler#",
+        "kind": "implements",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "sym:scip-go gomod example.com/app v1 `example.com/app/billing`/ApplyCredit().",
+        "to": "test:billing/credit_test.go:TestApplyCredit",
+        "kind": "covered_by",
+        "source": "coverage",
+        "weight": 1
+      },
+      {
+        "from": "pkg:@example/checkout",
+        "to": "file:web/checkout/broken.ts",
+        "kind": "contains",
+        "source": "syntax",
+        "weight": 1
+      },
+      {
+        "from": "pkg:@example/checkout",
+        "to": "file:web/checkout/index.ts",
+        "kind": "contains",
+        "source": "scip",
+        "weight": 1
+      },
+      {
+        "from": "file:web/checkout/index.ts",
+        "to": "sym:scip-typescript npm @example/checkout v1 `web/checkout/index.ts`/parseCoupon().",
+        "kind": "defines",
+        "source": "scip",
+        "weight": 1
+      }
+    ]
+  },
+  "meta": {
+    "GitCommit": "4f2a9c1e0b7d",
+    "Mode": "full",
+    "Indexers": [
+      {
+        "Name": "scip-go",
+        "Version": "0.1.x"
+      }
+    ],
+    "AffectedFiles": 5,
+    "UpdatedAt": "2026-12-05T15:04:05.123456Z"
+  },
+  "digest": "6943dd7ced9eabfc5c509115610c70cf5688b2d09e5a929033af915322c8de89"
+}
