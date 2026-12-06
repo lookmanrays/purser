@@ -1,0 +1,14 @@
+contract: kernel.codec
+kind: module
+version: 1
+status: draft
+package: internal/kernel/codec
+layer: kernel
+allowed_imports: [internal/kernel/projection]
+owner: P1-01
+summary: >
+  Canonical JSON bytes, tagged SHA-256 hashes, strict decoding, ID and time
+  grammar, and event-chain verification, byte-compatible with purser-main v1.
+interface:
+  go: |
+    func Decode(data []byte) (any, error)
