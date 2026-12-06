@@ -174,13 +174,15 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-02b | Store: projection reads | Snapshot served from materialized projections plus a head-hash check | Codex | Antigravity | M | P1-02a |
 | P1-02c | Store: replay and verification | `replay`, chain verification, read benchmark to 100k events | Codex | Antigravity | S | P1-02b |
 | P1-03 | Gate | Identity binding, admission, idempotent redelivery, id conflicts, stale bases, receipts; M1 operators including approvals | Codex | Antigravity | M | P1-02a |
-| P1-04 | Work model | Work, result, obligation, run, observation and evidence operators (producer is never observer); artifact store; `work.spec` | Codex | Antigravity | M | P1-03 |
-| P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04, P1-06 |
+| P1-04a | Gate proofs, prior access, artifact store | Typed witness and criterion proofs, `ValidCandidate`, prior access on redelivery; SHA-256 artifact store | Codex | Antigravity | M | P1-03 |
+| P1-04b | Work events | Reducers for every work event; golden work replay | Codex | Antigravity | M | P1-02p |
+| P1-04c | Work operators | Work, result, obligation, run, observation and evidence operators (producer is never observer); `work.spec` | Codex | Antigravity | M | P1-04a, P1-04b |
+| P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-06 |
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
 | P1-06 | Support graph | Port of SupportGraph: affected, supports, issues, transitions; below the view | Codex | Antigravity | M | P1-02p |
 | P1-07 | Decision operators | Assumptions, decisions, dependencies, premise observations with local invalidation; collection reads | Antigravity | Codex | M | P1-05b, P1-06 |
-| P1-08g | Effect gate hooks | Typed Git proofs on bindings, holds and approvals for any operator, redelivery lookup, dispatch cutoff | Codex | Antigravity | M | P1-04 |
+| P1-08g | Effect gate hooks | Typed Git proofs on bindings, holds and approvals for any operator, redelivery lookup, dispatch cutoff | Codex | Antigravity | M | P1-04a |
 | P1-08a | Effect events and intent rules | Effect reducers, intent digest and validation, observation checks | Codex | Antigravity | M | P1-08g |
 | P1-08c | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Antigravity | M | P1-08a, P1-05q, P1-07 |
 | P1-08b | Git repository store | Private reftable repository, saved binding, fenced leases and native reads | Codex | Antigravity | M | P1-01 |

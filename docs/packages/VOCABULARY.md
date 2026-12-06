@@ -5,7 +5,7 @@ The design doc speaks in engineering terms; the kernel keeps purser-main's v1 na
 | Design term | Kernel v1 term | Notes |
 | --- | --- | --- |
 | Task (from tam) | Commitment with its root WorkItem | Activated by principal approval. |
-| WorkNode | WorkItem, plus a `spec` object set by `work.spec` | `spec` is a v2 extension added in P1-04. |
+| WorkNode | WorkItem, plus a `spec` object set by `work.spec` | `spec` is a v2 extension added in P1-04c. |
 | TestNode | Obligation (criterion) at a version | Its definition and environment digests pin the test. |
 | Evidence | Observation plus Evidence (verdict) on a VerificationRun | Only the current run on the current result counts. |
 | Result / candidate | Result with an immutable candidate identity | Git commit or SHA-256 artifact. |

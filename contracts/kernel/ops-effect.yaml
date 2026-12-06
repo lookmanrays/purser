@@ -84,7 +84,7 @@ functions:
       - "effect.authorize: role broker, actor broker:git, assignment the op's effect, with a GitPreparation; effect.reconcile: role observer, actor observer:git, assignment the op's attempt, with a GitObservation"
       - "effect.request: role executor, assignment the intent's assignment; grant.request: that executor (assignment the op's assignment, actor the grantee) or an unassigned principal or planner; effect.require: an unassigned principal or planner; grant.revoke: an unassigned principal"
       - "any other binding is forbidden, after the field checks (effectops.bound, validate)"
-      - "PriorAccess (P1-04): the same rule, plus, for an executor, holding its assignment in the binding's commitment at the receipt's revision (effectops.prior_access)"
+      - "PriorAccess (P1-04a): the same rule, plus, for an executor, holding its assignment in the binding's commitment at the receipt's revision (effectops.prior_access)"
     examples:
       - {given: {op: effect.authorize, actor: "broker:git", role: broker, git_preparation: absent}, then: {code: forbidden}}
   - name: fields
