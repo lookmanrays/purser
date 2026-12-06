@@ -114,6 +114,20 @@ linters:
             - github.com/sourcegraph/scip/bindings/go/scip
             - google.golang.org/protobuf
             - github.com/sourcegraph/jsonrpc2
+        launch:
+          list-mode: strict
+          files:
+            - "${config-path}/internal/run/launch/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/lookmanrays/purser/internal/kernel/codec$
+            - github.com/lookmanrays/purser/internal/kernel/projection$
+            - github.com/lookmanrays/purser/internal/kernel/store$
+            - github.com/lookmanrays/purser/internal/kernel/gate$
+            - github.com/lookmanrays/purser/internal/kernel/view$
+            - github.com/lookmanrays/purser/internal/kernel/ops/effect$
+            - github.com/lookmanrays/purser/internal/effects/git$
         cli:
           list-mode: strict
           files:
