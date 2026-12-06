@@ -20,7 +20,8 @@ vectors:
   - testdata/vectors/golden/test_work.*
 interface:
   go: |
-    func RegisterEvents(reg *projection.Registry) error        // P1-04b: reducers for every event in workevents.py
+    func RegisterEvents(reg *projection.Registry) error        // P1-04b: reducers for every event in workevents.py;
+                                                               // P1-05b adds WorkSupportUpdated (see invariants)
     func Register(g *gate.Gate, reg *projection.Registry) error // P1-04c: RegisterEvents plus the operators
 
     // Operator names registered by P1-04c.
@@ -123,6 +124,7 @@ functions:
     examples:
       - {vector: "golden test_work.test_frozen_leaf_outcome_and_persistent_human_root"}
 invariants:
+  - "P1-05b registers the WorkSupportUpdated reducer, a port of that branch of decisionevents.project: the data must equal impact.Graph.Transition(id) on the projection before it, else integrity_error; it sets state, generation and causes, sets structural_supports for unassigned work, and clears closed_outcome and accepted_outcome when generation or state changes. Settle emits the event before decision operators exist"
   - "every op records its reads in the ReadSet before deciding"
   - "P1-05b: after every work op in a batch, closed work in the commitment that no longer qualifies reopens with WorkReopened (state submitted with a candidate, assigned with an assignment, else open), and WorkSupportUpdated is emitted for each impact.Graph.Transition, repeated to a fixed point; then a satisfied commitment whose root is no longer closed gets CommitmentReopened (workops.reopen_changed)"
   - "P1-05b: support checks as workops.py does: an executor's work.create is forbidden when the parent has support issues; work.assign (reassign), result.submit, run.open and obligation.waive refuse with invalidated_support and details {work, reasons} when Graph.Issues is non-empty; their reads add Graph.Supports of each WorkItem read, and assignment.dispatch adds View.Reads"
