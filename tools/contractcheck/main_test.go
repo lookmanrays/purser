@@ -138,6 +138,15 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		t.Fatalf("two-function with one example failed: %v", err)
 	}
 
+	vecFnPath := filepath.Join(dir, "vecfn.yaml")
+	vecFnYAML := "contract: demo.vec\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Vec.\nvectors: [testdata/vectors/v1.json#fn]\ninterface:\n  go: func A()\nfunctions:\n  - name: A\n"
+	if err := os.WriteFile(vecFnPath, []byte(vecFnYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contract.Load(vecFnPath); err != nil {
+		t.Fatalf("vector-backed function with listed function without examples failed: %v", err)
+	}
+
 	tests := []struct {
 		name    string
 		yaml    string
