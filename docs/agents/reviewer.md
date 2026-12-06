@@ -18,7 +18,7 @@ Then read `docs/packages/<ID>.md`, every contract it names, and the frozen tests
 1. Every acceptance criterion has evidence in the pull request, and the frozen tests pass in CI.
 2. The diff stays inside `scope.write`. No file matching `tests_frozen` differs from `frozen/<ID>`:
    `git diff --stat frozen/<ID> origin/build/<ID> -- <tests_frozen paths>` prints nothing.
-3. No module outside `deps_allowed`; nothing under `contracts/` or `reference/` changed.
+3. No module outside `deps_allowed`. Nothing under `reference/` changed. Nothing under `contracts/` changed, unless the brief sets `contract_change: true` and the changed paths are inside its `scope.write` (as `briefcheck` enforces).
 4. Exported names, signatures, error codes and invariants match the contract exactly.
 5. Nothing passes the tests while breaking the contract's invariants or non-goals: hidden I/O, clock reads, global state, ignored errors, panics on bad input, quadratic loops over the log.
 6. Changed lines are within the brief's budget, counted with the command in `builder.md` (paths under `budget.excluding` don't count, but are still reviewed); no TODO without a linked issue or brief.
@@ -35,7 +35,7 @@ Post one review comment. The pull request author shares your GitHub account, so 
 gh pr review <N> --comment --body-file <your review file>
 ```
 
-The comment's first line is `APPROVE (<you>)` or `REQUEST CHANGES (<you>)`, where `<you>` is `codex`, `antigravity` or `claude`: `tools/ready.py` reads it to see who approved which commit. For changes, give a numbered list: `file:line`, the problem, and the required fix. Then stop.
+The comment's first line is `APPROVE (<you>)` or `REQUEST CHANGES (<you>)`, where `<you>` is the brief's `reviewer` value (`codex`, `codex-2` or `antigravity`) or `claude`: `tools/ready.py` reads it to see who approved which commit. For changes, give a numbered list: `file:line`, the problem, and the required fix. Then stop.
 
 ## Resolving an escalation (Claude)
 

@@ -90,7 +90,7 @@ func ValidateBrief(path string, allIDs []string) ([]string, error) {
 		chk(b.Budget.ChangedLines <= lim, "budget %d exceeds %d for size %s", b.Budget.ChangedLines, lim, b.Size)
 	}
 	chk(strings.Contains(" codex antigravity purser you claude ", " "+b.Builder+" "), "bad builder %s", b.Builder)
-	chk(strings.Contains(" codex antigravity antigravity-2 claude purser none ", " "+b.TestAuthor+" "), "bad test_author %s", b.TestAuthor)
+	chk(strings.Contains(" codex codex-2 antigravity antigravity-2 claude purser none ", " "+b.TestAuthor+" "), "bad test_author %s", b.TestAuthor)
 	chk(b.Builder != b.TestAuthor || b.Builder == "purser", "builder and test_author are the same agent")
 	chk(b.Reviewer == b.TestAuthor || b.Reviewer == "you", "reviewer %s must be the test author or you", b.Reviewer)
 	chk(b.Merge == "auto" || b.Merge == "human", "bad merge %s", b.Merge)
@@ -336,7 +336,11 @@ func inScopeDir(p string, patterns []string) bool {
 	}
 	dir := filepath.ToSlash(filepath.Dir(p))
 	for _, w := range patterns {
-		if !strings.ContainsAny(w, "*?[{") && filepath.ToSlash(filepath.Dir(w)) == dir {
+		// A stub may sit in the directory of a literal path or of a filename
+		// glob such as internal/effects/git/broker*.go, but not of a glob
+		// that spans directories.
+		wd := filepath.ToSlash(filepath.Dir(w))
+		if !strings.ContainsAny(wd, "*?[{") && wd == dir {
 			return true
 		}
 	}

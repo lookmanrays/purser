@@ -42,6 +42,11 @@ jobs:
           echo "PURSER_TYPESCRIPT=$RUNNER_TEMP/ts/node_modules/typescript" >> "$GITHUB_ENV"
       - name: Check Go
         run: make check
+      - name: Timing tests without the race detector
+        # make check runs -race, which skips tests built with //go:build !race.
+        run: |
+          pkgs=$(grep -rl --include='*_test.go' '^//go:build !race' . | xargs -r -n1 dirname | sort -u)
+          if [ -n "$pkgs" ]; then go test -count=1 $pkgs; else echo "no !race tests"; fi
       - name: Check package briefs
         run: make briefcheck
       - name: Check briefs and contracts

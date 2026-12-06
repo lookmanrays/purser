@@ -3,6 +3,7 @@ package gate
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -54,16 +55,20 @@ func authenticate(b Binding) error {
 		(b.Role == "principal") != (b.ActorID == principal) ||
 		b.Commitment != nil && !codec.ValidID(*b.Commitment) ||
 		b.Assignment != nil && !codec.ValidID(*b.Assignment) ||
-		len(b.Attachments) != 0 && b.Role != "launcher" ||
-		len(b.Witness) != 0 && b.Role != "observer" && b.Role != "verifier" {
+		len(b.Attachments) != 0 ||
+		b.Witness != nil && (b.Role != "observer" || !ValidCandidate(b.Witness.Candidate) ||
+			!validProofBytes(b.Witness.Definition, b.Witness.Environment, b.Witness.Artifact)) ||
+		b.Criterion != nil && (b.Role != "verifier" || !codec.ValidID(b.Criterion.Work) ||
+			!validProofBytes(b.Criterion.Definition, b.Criterion.Environment)) {
 		return &codec.Error{Code: "unauthenticated", Detail: "invalid trusted binding"}
 	}
-	for _, proof := range b.Witness {
-		if proof == nil || len(proof) > 8*1024*1024 {
-			return &codec.Error{Code: "unauthenticated", Detail: "invalid witness bytes"}
-		}
-	}
 	return nil
+}
+
+func validProofBytes(fields ...[]byte) bool {
+	return !slices.ContainsFunc(fields, func(field []byte) bool {
+		return len(field) > MaxProofBytes
+	})
 }
 
 func inScope(b Binding, commitment string) bool {
@@ -98,7 +103,7 @@ func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error) {
 			case !inScope(b, p.Commitment) && old.Code != "forbidden":
 				return nil, &codec.Error{Code: "unauthenticated", Detail: "binding cannot redeliver receipt outside its scope"}
 			default:
-				return nil, nil
+				return nil, g.checkPriorAccess(s, old, p, b)
 			}
 		}
 		t := Tentative{s.Projection, s.Revision, at, b, p.Commitment, g.opts.Artifacts}
