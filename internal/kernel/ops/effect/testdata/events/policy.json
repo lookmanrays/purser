@@ -1,0 +1,2509 @@
+{
+  "_comment": "python3 -I internal/kernel/ops/effect/testdata/events/generate.py. The checked-in lifecycle trace seeds cases run through wire.digest, effectpolicy.intent_valid and effectpolicy.observes with trusted report shapes.",
+  "intents": [
+    {
+      "name": "trace",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": true,
+      "digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+      "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07"
+    },
+    {
+      "name": "sha256-and-non-ascii-purpose",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 9007199254740991,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha256",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha256",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "purpose": "Publier l’amélioration.\n確認",
+        "grant": "G-publish"
+      },
+      "valid": true,
+      "digest": "772dc8cc00d6d5d663bd4c56292f3337c328c406142584e8ab6ea0ef65e65059",
+      "receipt_ref": "refs/purser/receipts/772dc8cc00d6d5d663bd4c56292f3337c328c406142584e8ab6ea0ef65e65059"
+    },
+    {
+      "name": "minimum-generation",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 1,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": true,
+      "digest": "32f550da28b4e9b836f3b0c3ba4d512de1949654872b0a23e7867f68a12ec669",
+      "receipt_ref": "refs/purser/receipts/32f550da28b4e9b836f3b0c3ba4d512de1949654872b0a23e7867f68a12ec669"
+    },
+    {
+      "name": "not-object",
+      "intent": [
+        {
+          "repository": "R-notify",
+          "commitment": "C-notify",
+          "work": "W2",
+          "generation": 2,
+          "assignment": "AS-B",
+          "slot": "publish",
+          "effect": "F-publish",
+          "capability": "git.commit",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": {
+            "kind": "git.commit",
+            "algorithm": "sha1",
+            "digest": "1111111111111111111111111111111111111111"
+          },
+          "target": {
+            "kind": "git.commit",
+            "algorithm": "sha1",
+            "digest": "3333333333333333333333333333333333333333"
+          },
+          "purpose": "Publish the verified retry change on the allowed local branch.",
+          "grant": "G-publish"
+        }
+      ],
+      "valid": false,
+      "digest": "1acc11f22f97370861448858d99d3d3a5eb82abd2b3bad07212cf721b2a03c36",
+      "receipt_ref": "refs/purser/receipts/1acc11f22f97370861448858d99d3d3a5eb82abd2b3bad07212cf721b2a03c36"
+    },
+    {
+      "name": "extra-key",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish",
+        "extra": null
+      },
+      "valid": false,
+      "digest": "65bd665088ea2d69b8455e15325152294272e7388d80f8fc69d54b33692c9a3f",
+      "receipt_ref": "refs/purser/receipts/65bd665088ea2d69b8455e15325152294272e7388d80f8fc69d54b33692c9a3f"
+    },
+    {
+      "name": "missing-repository",
+      "intent": {
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "765841ccf41395ec23cc894d692f1053f7709831b49a5203a5c268d299ae5632",
+      "receipt_ref": "refs/purser/receipts/765841ccf41395ec23cc894d692f1053f7709831b49a5203a5c268d299ae5632"
+    },
+    {
+      "name": "missing-commitment",
+      "intent": {
+        "repository": "R-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "e1be6d1ac6a2269916c0a3faf440fa2382e5b4b038efa9eb76987a83acaae38f",
+      "receipt_ref": "refs/purser/receipts/e1be6d1ac6a2269916c0a3faf440fa2382e5b4b038efa9eb76987a83acaae38f"
+    },
+    {
+      "name": "missing-work",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "18f47913f035d76f251775d97d9fdaabc0bbbb87e8cd5e007df7074760dcd67e",
+      "receipt_ref": "refs/purser/receipts/18f47913f035d76f251775d97d9fdaabc0bbbb87e8cd5e007df7074760dcd67e"
+    },
+    {
+      "name": "missing-generation",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "32fcb5db996f20f5c14e99004148cd7941157cfe74399eebaa11faf71bf61dbe",
+      "receipt_ref": "refs/purser/receipts/32fcb5db996f20f5c14e99004148cd7941157cfe74399eebaa11faf71bf61dbe"
+    },
+    {
+      "name": "missing-assignment",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "da9a39dda87423f40db2beef60b0a92fe7f073a8820cd5b164abf647e0b8283a",
+      "receipt_ref": "refs/purser/receipts/da9a39dda87423f40db2beef60b0a92fe7f073a8820cd5b164abf647e0b8283a"
+    },
+    {
+      "name": "missing-slot",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "dedf73ebd53ba461bb82b11c6c2ff27bb967c2213ac988e8f59949bfb949bf38",
+      "receipt_ref": "refs/purser/receipts/dedf73ebd53ba461bb82b11c6c2ff27bb967c2213ac988e8f59949bfb949bf38"
+    },
+    {
+      "name": "missing-effect",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "49d2d6d5271314f51d1c0e43d6ba93dc7d8fbc81379e668cceb19add96790d95",
+      "receipt_ref": "refs/purser/receipts/49d2d6d5271314f51d1c0e43d6ba93dc7d8fbc81379e668cceb19add96790d95"
+    },
+    {
+      "name": "missing-capability",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "00fa637cff9f4bcb6d1abba8256cf3dc7003e2951f95289c2240c0bf5cae5a6d",
+      "receipt_ref": "refs/purser/receipts/00fa637cff9f4bcb6d1abba8256cf3dc7003e2951f95289c2240c0bf5cae5a6d"
+    },
+    {
+      "name": "missing-resource",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "426c5c0b6cd797f0e1502e63276939325b08d4637c4613e3d609a6dee2eee699",
+      "receipt_ref": "refs/purser/receipts/426c5c0b6cd797f0e1502e63276939325b08d4637c4613e3d609a6dee2eee699"
+    },
+    {
+      "name": "missing-expected_old",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "dbd24e7c3870e6df10b2589f31e38f71e786c6741ed0a4cee4bd3175fea84a4c",
+      "receipt_ref": "refs/purser/receipts/dbd24e7c3870e6df10b2589f31e38f71e786c6741ed0a4cee4bd3175fea84a4c"
+    },
+    {
+      "name": "missing-target",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "f8661677323934ddec61a19eefbcfdaaef0d1af1864e64864fadfcd2e4ad0c76",
+      "receipt_ref": "refs/purser/receipts/f8661677323934ddec61a19eefbcfdaaef0d1af1864e64864fadfcd2e4ad0c76"
+    },
+    {
+      "name": "missing-purpose",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "e105abb3b7eba94fe0af5b697e4fffa67ed2d3ac0d898c52a4a965dced1959f3",
+      "receipt_ref": "refs/purser/receipts/e105abb3b7eba94fe0af5b697e4fffa67ed2d3ac0d898c52a4a965dced1959f3"
+    },
+    {
+      "name": "missing-grant",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch."
+      },
+      "valid": false,
+      "digest": "42ba3f7186850b4976beedda9cea2670f5f484cc720f7b91fb15a0c6953bd5f5",
+      "receipt_ref": "refs/purser/receipts/42ba3f7186850b4976beedda9cea2670f5f484cc720f7b91fb15a0c6953bd5f5"
+    },
+    {
+      "name": "repository-invalid-id",
+      "intent": {
+        "repository": "R-notify!",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "189ced7d79cd5c66a9cd089ef3957a3a7acfc205aaa1e3a5e3ed601ccb023b52",
+      "receipt_ref": "refs/purser/receipts/189ced7d79cd5c66a9cd089ef3957a3a7acfc205aaa1e3a5e3ed601ccb023b52"
+    },
+    {
+      "name": "commitment-invalid-id",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify!",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "193950db6c0ad2450f2fa42c7942a24d399a0538fdb9cbc81535eb18ead82cb4",
+      "receipt_ref": "refs/purser/receipts/193950db6c0ad2450f2fa42c7942a24d399a0538fdb9cbc81535eb18ead82cb4"
+    },
+    {
+      "name": "work-invalid-id",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2!",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "59e9ee69038a93a1cebe3caa2f64541b9c73727c5b4c9b4443ffe631e4d459fa",
+      "receipt_ref": "refs/purser/receipts/59e9ee69038a93a1cebe3caa2f64541b9c73727c5b4c9b4443ffe631e4d459fa"
+    },
+    {
+      "name": "assignment-invalid-id",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B!",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "2427b9a5947154fdc87b35b192626b6a7264a7f8597d6ecedf86e60d6b34e989",
+      "receipt_ref": "refs/purser/receipts/2427b9a5947154fdc87b35b192626b6a7264a7f8597d6ecedf86e60d6b34e989"
+    },
+    {
+      "name": "slot-invalid-id",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish!",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "a20fcd8e42a48bbff155bc8cc450d93e0659488c970a3f2da4d5b09e934498df",
+      "receipt_ref": "refs/purser/receipts/a20fcd8e42a48bbff155bc8cc450d93e0659488c970a3f2da4d5b09e934498df"
+    },
+    {
+      "name": "effect-invalid-id",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish!",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "07e82e510a2295cacd9fa0b64a82cc5e69990f5e003d051be909f027e5a3768b",
+      "receipt_ref": "refs/purser/receipts/07e82e510a2295cacd9fa0b64a82cc5e69990f5e003d051be909f027e5a3768b"
+    },
+    {
+      "name": "grant-invalid-id",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish!"
+      },
+      "valid": false,
+      "digest": "71d8bbd2f1c4f369233033c7b1244546733331f469d46ce34781da18a774f26f",
+      "receipt_ref": "refs/purser/receipts/71d8bbd2f1c4f369233033c7b1244546733331f469d46ce34781da18a774f26f"
+    },
+    {
+      "name": "id-max-length",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": true,
+      "digest": "a03482b298331f5c2f906dc84f7c81b79b10dcddde03f46b408bf09042cd12cd",
+      "receipt_ref": "refs/purser/receipts/a03482b298331f5c2f906dc84f7c81b79b10dcddde03f46b408bf09042cd12cd"
+    },
+    {
+      "name": "id-over-length",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "aaff6c9bd4b03444dde2d22ffad287e6a78db24e7d436283362bbe6a9e5e8fea",
+      "receipt_ref": "refs/purser/receipts/aaff6c9bd4b03444dde2d22ffad287e6a78db24e7d436283362bbe6a9e5e8fea"
+    },
+    {
+      "name": "generation-zero",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 0,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "9a0aa8a259f56fd7138c9114e0505b5bc87f8606e6e2e41627515d29f51a75a7",
+      "receipt_ref": "refs/purser/receipts/9a0aa8a259f56fd7138c9114e0505b5bc87f8606e6e2e41627515d29f51a75a7"
+    },
+    {
+      "name": "generation-boolean",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": true,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "adc0d71a74bc5cb77d546d57e4f479bb6980230e2a0ad9a2e55a91baebe8a47e",
+      "receipt_ref": "refs/purser/receipts/adc0d71a74bc5cb77d546d57e4f479bb6980230e2a0ad9a2e55a91baebe8a47e"
+    },
+    {
+      "name": "generation-string",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": "2",
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "9fec11ac1165a9445011495cf64f586f246ddb051fd2bedf4361adee26ce3ed7",
+      "receipt_ref": "refs/purser/receipts/9fec11ac1165a9445011495cf64f586f246ddb051fd2bedf4361adee26ce3ed7"
+    },
+    {
+      "name": "resource-not-string",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": 1,
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "bdb38d0d765b5211d7219711ecd821d4e0ff1c27e50bfb8a5d587de711cfbe72",
+      "receipt_ref": "refs/purser/receipts/bdb38d0d765b5211d7219711ecd821d4e0ff1c27e50bfb8a5d587de711cfbe72"
+    },
+    {
+      "name": "resource-wrong-prefix",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/tags/demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "ec49f6dbd190185b028529000d4c4a10a5634feb28dd78475a4339f475b0c70a",
+      "receipt_ref": "refs/purser/receipts/ec49f6dbd190185b028529000d4c4a10a5634feb28dd78475a4339f475b0c70a"
+    },
+    {
+      "name": "resource-trailing-dot",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/demo.",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "39dd2f8141b341fed3e05058450817518964a8f360d3a8013471d9fcbf67ad06",
+      "receipt_ref": "refs/purser/receipts/39dd2f8141b341fed3e05058450817518964a8f360d3a8013471d9fcbf67ad06"
+    },
+    {
+      "name": "resource-double-dot",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/a..b",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "823776783576b118282acaee496a4e9f564ede12b11b7eb27dfd83a00392d8ff",
+      "receipt_ref": "refs/purser/receipts/823776783576b118282acaee496a4e9f564ede12b11b7eb27dfd83a00392d8ff"
+    },
+    {
+      "name": "resource-reflog",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/a@{b",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "63d5ab18b2172340f00e514bba57d4cc9ed74033472ff965092c5688a588f634",
+      "receipt_ref": "refs/purser/receipts/63d5ab18b2172340f00e514bba57d4cc9ed74033472ff965092c5688a588f634"
+    },
+    {
+      "name": "resource-empty-segment",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/team//demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "65d0d4b40a1e402f5bb8b66ecda6adf9b9980f53204537da20956ed2ae26f2d9",
+      "receipt_ref": "refs/purser/receipts/65d0d4b40a1e402f5bb8b66ecda6adf9b9980f53204537da20956ed2ae26f2d9"
+    },
+    {
+      "name": "resource-dot-segment",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/.hidden/demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "ff86002b349c3665b4100bfd02798b1376ad306e74234e689ada55eb2158d7fa",
+      "receipt_ref": "refs/purser/receipts/ff86002b349c3665b4100bfd02798b1376ad306e74234e689ada55eb2158d7fa"
+    },
+    {
+      "name": "resource-lock",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/team.lock/demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "2cdefe153d29dd0e1ef1feb13d80118073da682d94ee84ab95040e73e8bcbc93",
+      "receipt_ref": "refs/purser/receipts/2cdefe153d29dd0e1ef1feb13d80118073da682d94ee84ab95040e73e8bcbc93"
+    },
+    {
+      "name": "resource-space",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/bad name",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "d780d5ac72653051e7e9baae923ac0f1fb8d1b11c644cab00c96aa5584fcf1d6",
+      "receipt_ref": "refs/purser/receipts/d780d5ac72653051e7e9baae923ac0f1fb8d1b11c644cab00c96aa5584fcf1d6"
+    },
+    {
+      "name": "resource-control",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/a",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "74ab905818fb03f29bc7be73537ecc3c0f1d6a8479c6b4ee97cbd07bd19d8468",
+      "receipt_ref": "refs/purser/receipts/74ab905818fb03f29bc7be73537ecc3c0f1d6a8479c6b4ee97cbd07bd19d8468"
+    },
+    {
+      "name": "resource-metacharacter",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/a[",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "4c54f14d6a9cc7f7afd93c73d9c1cd8362ca66c786c83061c0cb018486ddb433",
+      "receipt_ref": "refs/purser/receipts/4c54f14d6a9cc7f7afd93c73d9c1cd8362ca66c786c83061c0cb018486ddb433"
+    },
+    {
+      "name": "purpose-blank",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": " \t ",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "8f0c177e77b005fbdd4f0ce4f748cfd6dd1f3a88b9bb28c0a4274b02d056afc4",
+      "receipt_ref": "refs/purser/receipts/8f0c177e77b005fbdd4f0ce4f748cfd6dd1f3a88b9bb28c0a4274b02d056afc4"
+    },
+    {
+      "name": "purpose-non-string",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": true,
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "9048bd71e9eb156c9e132a8fc9f16549323d5442edc7150a1c89cb0b90f2f3fb",
+      "receipt_ref": "refs/purser/receipts/9048bd71e9eb156c9e132a8fc9f16549323d5442edc7150a1c89cb0b90f2f3fb"
+    },
+    {
+      "name": "capability-wrong",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "artifact.bytes",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "ecb4bdbb9151a67eae72e82632f625f6a2ad9dc1184ec35e46432f62faa53970",
+      "receipt_ref": "refs/purser/receipts/ecb4bdbb9151a67eae72e82632f625f6a2ad9dc1184ec35e46432f62faa53970"
+    },
+    {
+      "name": "expected_old-not-object",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": "1111111111111111111111111111111111111111",
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "55eb0ea21e3e38a4a333ca23b2e8528f56a870d292543cf1b8152ba15bf1d927",
+      "receipt_ref": "refs/purser/receipts/55eb0ea21e3e38a4a333ca23b2e8528f56a870d292543cf1b8152ba15bf1d927"
+    },
+    {
+      "name": "expected_old-extra-key",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111",
+          "extra": null
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "a5064f4979624066cc26aaf05acc4802edcb7e032baa79d0a7d5aeea01c89de5",
+      "receipt_ref": "refs/purser/receipts/a5064f4979624066cc26aaf05acc4802edcb7e032baa79d0a7d5aeea01c89de5"
+    },
+    {
+      "name": "expected_old-missing-key",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "35491aedbbc4334cea92f24e0d008e751c76b23341acb0581fb5eea9019ec944",
+      "receipt_ref": "refs/purser/receipts/35491aedbbc4334cea92f24e0d008e751c76b23341acb0581fb5eea9019ec944"
+    },
+    {
+      "name": "expected_old-non-string",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": true,
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "ec087dec0d0e1b3a5282cd50d19d3ee6c78e00a87ca5262714da44108cebe422",
+      "receipt_ref": "refs/purser/receipts/ec087dec0d0e1b3a5282cd50d19d3ee6c78e00a87ca5262714da44108cebe422"
+    },
+    {
+      "name": "expected_old-uppercase",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "54fa94d4ec2cd76d741484dce1a331d8fc6d3758bd672a452cc79e58beb8dea1",
+      "receipt_ref": "refs/purser/receipts/54fa94d4ec2cd76d741484dce1a331d8fc6d3758bd672a452cc79e58beb8dea1"
+    },
+    {
+      "name": "expected_old-short",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "257ffc6c3d9293e246f7cd61b972a7560ab806c18e4af924c139d454556cafad",
+      "receipt_ref": "refs/purser/receipts/257ffc6c3d9293e246f7cd61b972a7560ab806c18e4af924c139d454556cafad"
+    },
+    {
+      "name": "expected_old-zero",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "0000000000000000000000000000000000000000"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "491d2fa2075448c10486ff3afde4a3eaa7dab095122d103097da5d63092a4689",
+      "receipt_ref": "refs/purser/receipts/491d2fa2075448c10486ff3afde4a3eaa7dab095122d103097da5d63092a4689"
+    },
+    {
+      "name": "expected_old-wrong-kind",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "artifact.bytes",
+          "algorithm": "sha256",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "aee40ec87f97e167d94c31dfd57bfea51f3f5b652c7bf16d6d68ae56927bc815",
+      "receipt_ref": "refs/purser/receipts/aee40ec87f97e167d94c31dfd57bfea51f3f5b652c7bf16d6d68ae56927bc815"
+    },
+    {
+      "name": "expected_old-unknown-algorithm",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha512",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "6565cc99bd49cfc757e29813b7976a3ad94b51e66494635773b4c4ee3271260a",
+      "receipt_ref": "refs/purser/receipts/6565cc99bd49cfc757e29813b7976a3ad94b51e66494635773b4c4ee3271260a"
+    },
+    {
+      "name": "target-not-object",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": "3333333333333333333333333333333333333333",
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "bd887a5895fcf70295e866c000e2d815f564d087d09aecea1b32ebe2d0655b81",
+      "receipt_ref": "refs/purser/receipts/bd887a5895fcf70295e866c000e2d815f564d087d09aecea1b32ebe2d0655b81"
+    },
+    {
+      "name": "target-extra-key",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333",
+          "extra": null
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "544be93ba56d12c52882b58c15c594802a0277695878f66a6b05c375a693fda4",
+      "receipt_ref": "refs/purser/receipts/544be93ba56d12c52882b58c15c594802a0277695878f66a6b05c375a693fda4"
+    },
+    {
+      "name": "target-missing-key",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "0f2978f9237f517acde2f3c03cf322e275776fc0561d07bd0b30683f91be9b36",
+      "receipt_ref": "refs/purser/receipts/0f2978f9237f517acde2f3c03cf322e275776fc0561d07bd0b30683f91be9b36"
+    },
+    {
+      "name": "target-non-string",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": true,
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "5fa0c15f6ddebf59f87ac8024d9ba162024ac87156a722f86ca906bc4249eac6",
+      "receipt_ref": "refs/purser/receipts/5fa0c15f6ddebf59f87ac8024d9ba162024ac87156a722f86ca906bc4249eac6"
+    },
+    {
+      "name": "target-uppercase",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "97075b2cd668dfe1ba7dc3451cf2e29e894eefbb4aebd95f55c33dcc00609afb",
+      "receipt_ref": "refs/purser/receipts/97075b2cd668dfe1ba7dc3451cf2e29e894eefbb4aebd95f55c33dcc00609afb"
+    },
+    {
+      "name": "target-short",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "111111111111111111111111111111111111111"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "5c56ba9ccf09d5b542b3a6b598732f361e12426daf030026d1378423af17add3",
+      "receipt_ref": "refs/purser/receipts/5c56ba9ccf09d5b542b3a6b598732f361e12426daf030026d1378423af17add3"
+    },
+    {
+      "name": "target-zero",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "0000000000000000000000000000000000000000"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "d22506029ea502da3c2e3ee6be6233f59f25d6d3bd6ae751c711ee74f3ba05ca",
+      "receipt_ref": "refs/purser/receipts/d22506029ea502da3c2e3ee6be6233f59f25d6d3bd6ae751c711ee74f3ba05ca"
+    },
+    {
+      "name": "target-wrong-kind",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "artifact.bytes",
+          "algorithm": "sha256",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "a832350918a4752be7dc5be396e3c3c3450c8aafe2aa965dc2e8f11db6f09249",
+      "receipt_ref": "refs/purser/receipts/a832350918a4752be7dc5be396e3c3c3450c8aafe2aa965dc2e8f11db6f09249"
+    },
+    {
+      "name": "target-unknown-algorithm",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha512",
+          "digest": "3333333333333333333333333333333333333333"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "50bac6bb58a37239e5e94590f5607313dbce7aafef53ba6b992b8ae0d9638ea2",
+      "receipt_ref": "refs/purser/receipts/50bac6bb58a37239e5e94590f5607313dbce7aafef53ba6b992b8ae0d9638ea2"
+    },
+    {
+      "name": "mixed-algorithms",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha256",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "85c92350e662137687e1c79b2573dc2b816b7d8ad9b80a581fc830f9042f28f1",
+      "receipt_ref": "refs/purser/receipts/85c92350e662137687e1c79b2573dc2b816b7d8ad9b80a581fc830f9042f28f1"
+    },
+    {
+      "name": "same-old-and-target",
+      "intent": {
+        "repository": "R-notify",
+        "commitment": "C-notify",
+        "work": "W2",
+        "generation": 2,
+        "assignment": "AS-B",
+        "slot": "publish",
+        "effect": "F-publish",
+        "capability": "git.commit",
+        "resource": "refs/heads/purser-demo",
+        "expected_old": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "target": {
+          "kind": "git.commit",
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111"
+        },
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "grant": "G-publish"
+      },
+      "valid": false,
+      "digest": "ad00444d7f835ad529adf70e38ee0f15a0caa49357a0d3eb200ade2d09cc2080",
+      "receipt_ref": "refs/purser/receipts/ad00444d7f835ad529adf70e38ee0f15a0caa49357a0d3eb200ade2d09cc2080"
+    }
+  ],
+  "hash_violation": {
+    "generation": 9007199254740992,
+    "code": "invalid_input"
+  },
+  "observations": {
+    "effect": {
+      "work": "W2",
+      "slot": "publish",
+      "state": "dispatching",
+      "intent": {
+        "assignment": "AS-B",
+        "capability": "git.commit",
+        "commitment": "C-notify",
+        "effect": "F-publish",
+        "expected_old": {
+          "algorithm": "sha1",
+          "digest": "1111111111111111111111111111111111111111",
+          "kind": "git.commit"
+        },
+        "generation": 2,
+        "grant": "G-publish",
+        "purpose": "Publish the verified retry change on the allowed local branch.",
+        "repository": "R-notify",
+        "resource": "refs/heads/purser-demo",
+        "slot": "publish",
+        "target": {
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333",
+          "kind": "git.commit"
+        },
+        "work": "W2"
+      },
+      "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+      "changed_paths": [
+        "notify/retry.py"
+      ],
+      "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+      "attempt": "T1",
+      "observation": null
+    },
+    "attempt": "T1",
+    "cases": [
+      {
+        "name": "pending-without-final-evidence",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": true
+      },
+      {
+        "name": "absent",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": true
+      },
+      {
+        "name": "happened-at-target",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": true
+      },
+      {
+        "name": "happened-after-later-advance",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "4444444444444444444444444444444444444444",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": true
+      },
+      {
+        "name": "pending-intent_digest-mismatch",
+        "report": {
+          "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-repository_instance-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-attempt-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T-other",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-receipt_ref-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07-other",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-repository-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-other",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-resource-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/other",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-expected_old-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "3333333333333333333333333333333333333333",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "pending-target-mismatch",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "1111111111111111111111111111111111111111",
+          "state": "pending",
+          "reason": "writer_active",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": false,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_absent-writer_quiescent-false",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": false,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_absent-history_intact-false",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": false,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_absent-reason-wrong",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "writer_active",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_absent-matching_transitions-null",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_absent-matching_transitions-two",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 2
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_happened-writer_quiescent-false",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": false,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_happened-history_intact-false",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": false,
+          "matching_transitions": 1
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_happened-reason-wrong",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "writer_active",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_happened-matching_transitions-null",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": null
+        },
+        "observes": false
+      },
+      {
+        "name": "confirmed_happened-matching_transitions-two",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 2
+        },
+        "observes": false
+      },
+      {
+        "name": "absent-matching_transitions-one",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": false
+      },
+      {
+        "name": "absent-receipt_target-present",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "1111111111111111111111111111111111111111",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "absent-branch_tip-null",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": null,
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "absent-branch_tip-wrong",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_absent",
+          "reason": "quiescent_no_application",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "happened-matching_transitions-zero",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 0
+        },
+        "observes": false
+      },
+      {
+        "name": "happened-receipt_target-null",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": null,
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": false
+      },
+      {
+        "name": "happened-receipt_target-wrong",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": "3333333333333333333333333333333333333333",
+          "receipt_target": "1111111111111111111111111111111111111111",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": false
+      },
+      {
+        "name": "happened-branch_tip-null",
+        "report": {
+          "intent_digest": "2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "attempt": "T1",
+          "receipt_ref": "refs/purser/receipts/2e90f2701074be8fae4f3efedd45cfbf7b801199a84ab19a2d9c8f0cb597ab07",
+          "repository": "R-notify",
+          "resource": "refs/heads/purser-demo",
+          "expected_old": "1111111111111111111111111111111111111111",
+          "target": "3333333333333333333333333333333333333333",
+          "state": "confirmed_happened",
+          "reason": "protected_receipt_verified",
+          "branch_tip": null,
+          "receipt_target": "3333333333333333333333333333333333333333",
+          "writer_quiescent": true,
+          "history_intact": true,
+          "matching_transitions": 1
+        },
+        "observes": false
+      }
+    ]
+  }
+}
