@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "state"
+  ],
+  "properties": {
+    "state": {
+      "enum": [
+        "required",
+        "ready",
+        "superseded",
+        "dispatching",
+        "pending",
+        "confirmed_happened",
+        "confirmed_absent"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "const": "required"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "slot",
+          "state"
+        ],
+        "properties": {
+          "work": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "slot": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "state": {
+            "const": "required"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "const": "ready"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "slot",
+          "state",
+          "intent",
+          "intent_digest",
+          "repository_instance",
+          "changed_paths"
+        ],
+        "properties": {
+          "work": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "slot": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "intent": {
+            "$ref": "defs.schema.json#/$defs/intent"
+          },
+          "intent_digest": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "repository_instance": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "changed_paths": {
+            "$ref": "defs.schema.json#/$defs/git_paths"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "const": "superseded"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "slot",
+          "state",
+          "intent",
+          "intent_digest",
+          "repository_instance",
+          "changed_paths",
+          "superseded_by"
+        ],
+        "properties": {
+          "work": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "slot": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "state": {
+            "const": "superseded"
+          },
+          "intent": {
+            "$ref": "defs.schema.json#/$defs/intent"
+          },
+          "intent_digest": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "repository_instance": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "changed_paths": {
+            "$ref": "defs.schema.json#/$defs/git_paths"
+          },
+          "superseded_by": {
+            "$ref": "defs.schema.json#/$defs/id"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "const": "dispatching"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "slot",
+          "state",
+          "intent",
+          "intent_digest",
+          "repository_instance",
+          "changed_paths",
+          "attempt",
+          "observation"
+        ],
+        "properties": {
+          "work": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "slot": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "state": {
+            "const": "dispatching"
+          },
+          "intent": {
+            "$ref": "defs.schema.json#/$defs/intent"
+          },
+          "intent_digest": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "repository_instance": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "changed_paths": {
+            "$ref": "defs.schema.json#/$defs/git_paths"
+          },
+          "attempt": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "observation": {
+            "type": "null"
+          },
+          "reason": {
+            "$ref": "defs.schema.json#/$defs/nonempty"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "pending",
+              "confirmed_happened",
+              "confirmed_absent"
+            ]
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "slot",
+          "state",
+          "intent",
+          "intent_digest",
+          "repository_instance",
+          "changed_paths",
+          "attempt",
+          "observation",
+          "reason"
+        ],
+        "properties": {
+          "work": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "slot": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "confirmed_happened",
+              "confirmed_absent"
+            ]
+          },
+          "intent": {
+            "$ref": "defs.schema.json#/$defs/intent"
+          },
+          "intent_digest": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "repository_instance": {
+            "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "changed_paths": {
+            "$ref": "defs.schema.json#/$defs/git_paths"
+          },
+          "attempt": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "observation": {
+            "$ref": "defs.schema.json#/$defs/id"
+          },
+          "reason": {
+            "$ref": "defs.schema.json#/$defs/nonempty"
+          }
+        }
+      }
+    }
+  ]
+}
