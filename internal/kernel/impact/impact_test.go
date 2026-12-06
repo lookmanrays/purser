@@ -268,6 +268,66 @@ func loadGoldenProjections(t *testing.T) map[string]map[int64]projection.Project
 	return out
 }
 
+func loadGoldenSuite(t *testing.T) (map[string]map[int64]projection.Projection, []paritySnapshot) {
+	t.Helper()
+	golden := loadGoldenProjections(t)
+	snapshots := loadGoldenParity(t)
+
+	type snapKey struct {
+		scenario string
+		revision int64
+	}
+	byKey := make(map[snapKey]paritySnapshot, len(snapshots))
+	for _, snap := range snapshots {
+		k := snapKey{snap.Scenario, snap.Revision}
+		if _, dup := byKey[k]; dup {
+			t.Fatalf("duplicate parity.json entry for %s rev %d", snap.Scenario, snap.Revision)
+		}
+		byKey[k] = snap
+	}
+
+	matched := 0
+	for _, name := range testvectors.GoldenNames() {
+		for rev, p := range golden[name] {
+			var wantWorks, wantAssumps []string
+			for _, r := range p.Records {
+				switch r.Kind {
+				case "WorkItem":
+					wantWorks = append(wantWorks, r.ID)
+				case "Assumption":
+					wantAssumps = append(wantAssumps, r.ID)
+				}
+			}
+			slices.Sort(wantWorks)
+			slices.Sort(wantAssumps)
+
+			entry, hasEntry := byKey[snapKey{name, rev}]
+			if len(wantWorks) == 0 && len(wantAssumps) == 0 {
+				if hasEntry {
+					t.Fatalf("unexpected parity.json entry for %s rev %d with no WorkItem or Assumption", name, rev)
+				}
+				continue
+			}
+			if !hasEntry {
+				t.Fatalf("missing parity.json entry for %s rev %d (works=%v assumptions=%v)", name, rev, wantWorks, wantAssumps)
+			}
+			matched++
+			gotWorks := slices.Sorted(maps.Keys(entry.Works))
+			if !slices.Equal(gotWorks, wantWorks) {
+				t.Fatalf("%s rev %d parity.json works = %v, want %v", name, rev, gotWorks, wantWorks)
+			}
+			gotAssumps := slices.Sorted(maps.Keys(entry.Assumptions))
+			if !slices.Equal(gotAssumps, wantAssumps) {
+				t.Fatalf("%s rev %d parity.json assumptions = %v, want %v", name, rev, gotAssumps, wantAssumps)
+			}
+		}
+	}
+	if matched != len(snapshots) {
+		t.Fatalf("parity.json contains %d entries, but only %d matched golden snapshots", len(snapshots), matched)
+	}
+	return golden, snapshots
+}
+
 // AC-1: The continuity overlay's invalidated assumption affects exactly the
 // decision and work it names, and leaves the listed siblings untouched.
 func TestAC1_ContinuityOverlayAffectedAndUnaffected(t *testing.T) {
@@ -345,8 +405,7 @@ func TestAC4_GoldenSupportsAndDecisionsParity(t *testing.T) {
 
 	t.Run("golden", func(t *testing.T) {
 		defer guard(t)
-		golden := loadGoldenProjections(t)
-		snapshots := loadGoldenParity(t)
+		golden, snapshots := loadGoldenSuite(t)
 
 		for _, snap := range snapshots {
 			p, ok := golden[snap.Scenario][snap.Revision]
@@ -411,8 +470,7 @@ func TestAC5_GoldenIssuesParity(t *testing.T) {
 
 	t.Run("golden", func(t *testing.T) {
 		defer guard(t)
-		golden := loadGoldenProjections(t)
-		snapshots := loadGoldenParity(t)
+		golden, snapshots := loadGoldenSuite(t)
 
 		for _, snap := range snapshots {
 			p, ok := golden[snap.Scenario][snap.Revision]
@@ -440,8 +498,7 @@ func TestAC6_GoldenTransitionParity(t *testing.T) {
 
 	t.Run("golden", func(t *testing.T) {
 		defer guard(t)
-		golden := loadGoldenProjections(t)
-		snapshots := loadGoldenParity(t)
+		golden, snapshots := loadGoldenSuite(t)
 
 		for _, snap := range snapshots {
 			p, ok := golden[snap.Scenario][snap.Revision]
@@ -467,8 +524,7 @@ func TestAC6_GoldenTransitionParity(t *testing.T) {
 func TestGraphMethods_GoldenParity(t *testing.T) {
 	defer guard(t)
 
-	golden := loadGoldenProjections(t)
-	snapshots := loadGoldenParity(t)
+	golden, snapshots := loadGoldenSuite(t)
 
 	for _, snap := range snapshots {
 		p, ok := golden[snap.Scenario][snap.Revision]
