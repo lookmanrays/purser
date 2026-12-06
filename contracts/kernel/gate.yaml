@@ -178,6 +178,9 @@ interface:
         Approve(t Tentative, request map[string]any) (Outcome, error)
     }
 
+    // Apply checks the op's syntax and authorization before recording any read,
+    // and records every read before any state-dependent check: the reference's
+    // validate, read_set and apply phases, in that order.
     type Operator interface {
         Name() string
         Apply(t Tentative, op map[string]any, reads *ReadSet) (Outcome, error)
@@ -242,6 +245,7 @@ functions:
     pre: ["b was produced by trusted ingress"]
     post:
       - "order: identity and dedup, base validity, per-op syntax and authorization, read conflicts, lifecycle and time"
+      - "a registered operator's rejection is a syntax or authorization result, returned at once, only when that op recorded no read before rejecting; a rejection after it recorded a read is a lifecycle result, so the read conflicts of every op in the proposal take precedence over it, whatever its code (the reference runs validate and read_set for every op before any apply, and work.coverage raises invalid_op in apply). P1-04d"
       - "same (actor, proposal ID) and digest returns the latest receipt and appends nothing"
       - "same pair with a different digest returns the typed error id_conflict: no receipt, the earlier receipt stays, nothing is appended"
       - "redelivering a receipt whose code is not bad_revision, invalid_op, unknown_op, forbidden or not_found asks every op whose operator implements PriorAccess, with the snapshot at the receipt's revision; any false returns unauthenticated and appends nothing (reference gate._redelivery)"
