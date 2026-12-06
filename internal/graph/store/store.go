@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -33,22 +34,52 @@ func unavail(op string, err error) error {
 	return fmt.Errorf("unavailable: %s: %w", op, err)
 }
 
-func resolvePath(p string) (string, error) {
-	if r, err := filepath.EvalSymlinks(cmp.Or(p, ".")); err == nil {
-		return filepath.Abs(r)
+func resolveAbs(p string, links int, leaf, inSym bool) (string, error) {
+	if links > 255 {
+		return "", syscall.ELOOP
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	trimmed := strings.TrimRight(p, string(filepath.Separator))
-	if trimmed == "" {
-		return string(filepath.Separator), nil
-	}
-	parent, seg := filepath.Split(trimmed)
-	if seg == ".." {
+	parent, seg := filepath.Split(strings.TrimRight(p, string(filepath.Separator)))
+	if seg == ".." || (inSym && !leaf) {
 		return "", os.ErrNotExist
 	}
-	r, err := resolvePath(parent)
-	return filepath.Join(r, seg), err
+	r, err := resolveAbs(parent, links, false, inSym)
+	if err != nil || seg == "." {
+		return r, err
+	}
+	next := filepath.Join(r, seg)
+	if fi, err := os.Lstat(next); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		if !leaf {
+			return "", os.ErrNotExist
+		}
+		target, err := os.Readlink(next)
+		if err != nil {
+			return "", err
+		}
+		if _, tb := filepath.Split(target); tb == "" || tb == "." || tb == ".." {
+			return "", fmt.Errorf("invalid store path %q", p)
+		}
+		if !filepath.IsAbs(target) {
+			target = r + string(filepath.Separator) + target
+		}
+		return resolveAbs(target, links+1, true, true)
+	}
+	return next, nil
+}
+
+func resolvePath(p string) (string, error) {
+	if !filepath.IsAbs(p) {
+		wd, err := syscall.Getwd()
+		if err != nil {
+			return "", err
+		}
+		p = wd + string(filepath.Separator) + p
+	}
+	return resolveAbs(p, 0, true, false)
 }
 
 // Open opens the graph store at the given path.
@@ -56,16 +87,21 @@ func Open(path string) (*Store, error) {
 	path = cmp.Or(path, ".purser/graph.db")
 	dsn := ":memory:?_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)"
 	if path != ":memory:" {
-		abs, err := resolvePath(path)
-		if _, base := filepath.Split(path); base == "" || base == "." || base == ".." {
+		var abs string
+		var err error
+		if _, base := filepath.Split(path); strings.IndexByte(path, 0) >= 0 || base == "" || base == "." || base == ".." {
 			err = fmt.Errorf("invalid store path %q", path)
-		} else if err == nil {
-			err = os.MkdirAll(filepath.Dir(abs), 0o755)
+		} else if abs, err = resolvePath(path); err == nil {
+			if fi, serr := os.Stat(abs); serr == nil && !fi.Mode().IsRegular() {
+				err = fmt.Errorf("invalid store path %q", path)
+			} else {
+				err = os.MkdirAll(filepath.Dir(abs), 0o755)
+			}
 		}
 		if err != nil {
 			return nil, unavail("prepare store path", err)
 		}
-		dsn = (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(abs), "/"), RawQuery: "_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)"}).String()
+		dsn = (&url.URL{Scheme: "file", Path: "/" + strings.TrimLeft(filepath.ToSlash(abs), "/"), RawQuery: "_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)"}).String()
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -125,8 +161,7 @@ func (s *Store) Replace(b Batch, m Meta) error {
 		return unavail("marshal meta", err)
 	}
 	return s.withTx(func(tx *sql.Tx) error {
-		for start := 0; start < len(b.Files); start += 500 {
-			chunk := b.Files[start:min(start+500, len(b.Files))]
+		for chunk := range slices.Chunk(b.Files, 500) {
 			ph, args := strings.Repeat(",?", len(chunk))[1:], make([]any, len(chunk))
 			for i, f := range chunk {
 				args[i] = f
@@ -181,11 +216,6 @@ func writeNodes(tx *sql.Tx, nodes []Node) error {
 }
 
 func writeEdges(tx *sql.Tx, edges []Edge) error {
-	ins, err := tx.Prepare(`INSERT INTO edges (from_id, to_id, kind, source, weight) VALUES (?,?,?,?,?)`)
-	if err != nil {
-		return unavail("prepare edges", err)
-	}
-	defer func() { _ = ins.Close() }()
 	for _, e := range edges {
 		owner, src, w := "", "", 0
 		if qerr := tx.QueryRow(`SELECT COALESCE(n.owner, 'x'), e.source, e.weight FROM edges e LEFT JOIN nodes n ON n.id = e.from_id WHERE e.from_id = ? AND e.kind = ? AND e.to_id = ?`, e.From, string(e.Kind), e.To).Scan(&owner, &src, &w); qerr == nil {
@@ -196,7 +226,7 @@ func writeEdges(tx *sql.Tx, edges []Edge) error {
 		} else if !errors.Is(qerr, sql.ErrNoRows) {
 			return unavail("check surviving edge", qerr)
 		}
-		if _, err := ins.Exec(e.From, e.To, string(e.Kind), e.Source, e.Weight); err != nil {
+		if _, err := tx.Exec(`INSERT INTO edges (from_id, to_id, kind, source, weight) VALUES (?,?,?,?,?)`, e.From, e.To, string(e.Kind), e.Source, e.Weight); err != nil {
 			return unavail("insert edge", err)
 		}
 	}
@@ -219,11 +249,7 @@ func (s *Store) DropDangling() (int, error) {
 
 // Meta returns metadata for the current index.
 func (s *Store) Meta() (Meta, error) {
-	db, err := s.openDB()
-	if err != nil {
-		return Meta{}, err
-	}
-	m, ok, err := queryJSONRow[Meta](db, `SELECT raw FROM meta WHERE id = 1`)
+	m, ok, err := queryJSONRow[Meta](s, `SELECT raw FROM meta WHERE id = 1`)
 	if err == nil && ok {
 		m.UpdatedAt = m.UpdatedAt.UTC()
 	}
@@ -234,19 +260,19 @@ func (s *Store) Meta() (Meta, error) {
 func (s *Store) Stats() (Stats, error) {
 	st := Stats{Nodes: make(map[NodeKind]int), Edges: make(map[EdgeKind]int)}
 	return st, s.withTx(func(tx *sql.Tx) error {
-		if err := forEachRow(tx, `SELECT 'n', kind, COUNT(*) FROM nodes GROUP BY kind UNION ALL SELECT 'e', kind, COUNT(*) FROM edges GROUP BY kind`, nil, func(r *sql.Rows) error {
+		return forEachRow(tx, `SELECT 'n', kind, COUNT(*) FROM nodes GROUP BY kind UNION ALL SELECT 'e', kind, COUNT(*) FROM edges GROUP BY kind UNION ALL SELECT 'd', '', COUNT(*) FROM edges WHERE `+danglingPred, nil, func(r *sql.Rows) error {
 			tag, k, n := "", "", 0
 			err := r.Scan(&tag, &k, &n)
-			if tag == "n" {
+			switch tag {
+			case "n":
 				st.Nodes[NodeKind(k)] = n
-			} else {
+			case "e":
 				st.Edges[EdgeKind(k)] = n
+			default:
+				st.Dangling = n
 			}
 			return err
-		}); err != nil {
-			return err
-		}
-		return unavail("count dangling edges", tx.QueryRow(`SELECT COUNT(*) FROM edges WHERE `+danglingPred).Scan(&st.Dangling))
+		})
 	})
 }
 
@@ -264,33 +290,50 @@ func (s *Store) Digest() (string, error) {
 		}
 		return forEachRow(tx, `SELECT from_id, to_id, kind, source, weight FROM edges ORDER BY from_id COLLATE BINARY ASC, kind COLLATE BINARY ASC, to_id COLLATE BINARY ASC`, nil, func(r *sql.Rows) error {
 			e, err := scanEdge(r)
-			if err == nil {
-				var wire []byte
-				wire, err = json.Marshal(e)
-				_, _ = h.Write(append(wire, '\n'))
+			if err != nil {
+				return err
 			}
+			wire, err := json.Marshal(e)
+			_, _ = h.Write(append(wire, '\n'))
 			return err
 		})
 	})
 	return fmt.Sprintf("%x", h.Sum(nil)), err
 }
 
-func queryJSONRow[T any](q interface{ QueryRow(string, ...any) *sql.Row }, query string, args ...any) (T, bool, error) {
-	var out T
+type sqlQuerier interface {
+	Query(string, ...any) (*sql.Rows, error)
+	QueryRow(string, ...any) *sql.Row
+}
+
+func resolveQuerier(q any) (sqlQuerier, error) {
+	if st, ok := q.(*Store); ok {
+		return st.openDB()
+	}
+	return q.(sqlQuerier), nil
+}
+
+func queryJSONRow[T any](q any, query string, args ...any) (out T, ok bool, err error) {
+	qr, err := resolveQuerier(q)
+	if err != nil {
+		return out, false, err
+	}
 	var raw []byte
-	if err := q.QueryRow(query, args...).Scan(&raw); errors.Is(err, sql.ErrNoRows) {
+	if err = qr.QueryRow(query, args...).Scan(&raw); errors.Is(err, sql.ErrNoRows) {
 		return out, false, nil
 	} else if err != nil {
 		return out, false, unavail("query row", err)
 	}
-	err := json.Unmarshal(raw, &out)
+	err = json.Unmarshal(raw, &out)
 	return out, err == nil, unavail("decode row", err)
 }
 
-func forEachRow(q interface {
-	Query(string, ...any) (*sql.Rows, error)
-}, sqlStr string, args []any, fn func(*sql.Rows) error) error {
-	rows, err := q.Query(sqlStr, args...)
+func forEachRow(q any, sqlStr string, args []any, fn func(*sql.Rows) error) error {
+	qr, err := resolveQuerier(q)
+	if err != nil {
+		return err
+	}
+	rows, err := qr.Query(sqlStr, args...)
 	if err != nil {
 		return unavail("query rows", err)
 	}
@@ -315,9 +358,24 @@ func validateBatch(b Batch, m Meta) error {
 		return fmt.Errorf("invalid_node: invalid file selector")
 	}
 	seenIDs, seenEdges := make(map[string]bool, len(b.Nodes)), make(map[[3]string]bool, len(b.Edges))
+	prefixes := map[NodeKind]string{KindModule: "mod:", KindPackage: "pkg:", KindFile: "file:", KindSymbol: "sym:", KindTest: "test:"}
 	for i, n := range b.Nodes {
-		if err := validateNode(n, seenIDs); err != nil {
-			return fmt.Errorf("invalid_node: node[%d] %q: %w", i, n.ID, err)
+		p, ok := prefixes[n.Kind]
+		if seenIDs[n.ID] || !validUTF8(n.ID, n.Name, n.Path, n.Signature, n.Doc, n.Error, n.Owner) || !ok || !hasPatternPrefix(n.ID, p) || (n.Lang != "go" && n.Lang != "typescript") || n.Name == "" || !slices.Contains([]string{"scip", "syntax", "lsp", "coverage"}, n.Source) {
+			return fmt.Errorf("invalid_node: node[%d] %q (%s)", i, n.ID, n.Kind)
+		}
+		seenIDs[n.ID] = true
+		if n.Path != "" && (strings.ContainsRune(n.Path, '\\') || strings.IndexByte(n.Path, 0) >= 0 || slices.ContainsFunc(strings.Split(n.Path, "/"), func(s string) bool { return s == "" || s == "." || s == ".." })) {
+			return fmt.Errorf("invalid_node: node[%d] invalid relative path %q", i, n.Path)
+		}
+		if r := n.Range; r != nil && (r.StartLine < 1 || r.StartLine > maxJSONInt || r.EndLine < 1 || r.EndLine > maxJSONInt || r.StartCol < 0 || r.StartCol > maxJSONInt || r.EndCol < 0 || r.EndCol > maxJSONInt) {
+			return fmt.Errorf("invalid_node: node[%d] range out of bounds: %+v", i, *r)
+		}
+		if (n.SymbolKind != "" && (n.Kind != KindSymbol || !slices.Contains([]string{"function", "method", "type", "interface", "field", "const", "var", "class", "enum"}, n.SymbolKind))) || (n.ContentSHA256 != "" && (n.Kind != KindFile || len(n.ContentSHA256) != 64 || strings.IndexFunc(n.ContentSHA256, func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') }) >= 0)) || (n.Error != "" && n.Kind != KindFile) {
+			return fmt.Errorf("invalid_node: node[%d] %q invalid symbol/sha/error", i, n.ID)
+		}
+		if isC := n.Kind == KindModule || n.Kind == KindPackage; (isC && n.Owner != "") || (!isC && !hasPatternPrefix(n.Owner, "file:")) {
+			return fmt.Errorf("invalid_node: node[%d] invalid owner %q", i, n.Owner)
 		}
 	}
 	for i, e := range b.Edges {
@@ -326,30 +384,6 @@ func validateBatch(b Batch, m Meta) error {
 			return fmt.Errorf("invalid_edge: edge[%d] (%q -> %q)", i, e.From, e.To)
 		}
 		seenEdges[k] = true
-	}
-	return nil
-}
-
-func validateNode(n Node, seen map[string]bool) error {
-	if seen[n.ID] {
-		return fmt.Errorf("duplicate node id")
-	}
-	seen[n.ID] = true
-	prefixes := map[NodeKind]string{KindModule: "mod:", KindPackage: "pkg:", KindFile: "file:", KindSymbol: "sym:", KindTest: "test:"}
-	if p, ok := prefixes[n.Kind]; !validUTF8(n.ID, n.Name, n.Path, n.Signature, n.Doc, n.Error, n.Owner) || !ok || !hasPatternPrefix(n.ID, p) || (n.Lang != "go" && n.Lang != "typescript") || n.Name == "" || !slices.Contains([]string{"scip", "syntax", "lsp", "coverage"}, n.Source) {
-		return fmt.Errorf("invalid core fields or UTF-8 on %q (%s)", n.ID, n.Kind)
-	}
-	if n.Path != "" && (strings.ContainsRune(n.Path, '\\') || strings.IndexByte(n.Path, 0) >= 0 || slices.ContainsFunc(strings.Split(n.Path, "/"), func(s string) bool { return s == "" || s == "." || s == ".." })) {
-		return fmt.Errorf("invalid relative path %q", n.Path)
-	}
-	if r := n.Range; r != nil && (r.StartLine < 1 || r.StartLine > maxJSONInt || r.EndLine < 1 || r.EndLine > maxJSONInt || r.StartCol < 0 || r.StartCol > maxJSONInt || r.EndCol < 0 || r.EndCol > maxJSONInt) {
-		return fmt.Errorf("range out of bounds: %+v", *r)
-	}
-	if (n.SymbolKind != "" && (n.Kind != KindSymbol || !slices.Contains([]string{"function", "method", "type", "interface", "field", "const", "var", "class", "enum"}, n.SymbolKind))) || (n.ContentSHA256 != "" && (n.Kind != KindFile || len(n.ContentSHA256) != 64 || strings.IndexFunc(n.ContentSHA256, func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') }) >= 0)) || (n.Error != "" && n.Kind != KindFile) {
-		return fmt.Errorf("invalid symbol_kind, content_sha256, or error on %q", n.ID)
-	}
-	if isC := n.Kind == KindModule || n.Kind == KindPackage; (isC && n.Owner != "") || (!isC && !hasPatternPrefix(n.Owner, "file:")) {
-		return fmt.Errorf("invalid owner %q for %s", n.Owner, n.Kind)
 	}
 	return nil
 }
