@@ -29,8 +29,8 @@ interface:
         PrincipalID string
         Commitment  *string
         Assignment  *string
-        Witness     *Witness       // observer proof for observation.record (P1-04)
-        Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04)
+        Witness     *Witness       // observer proof for observation.record (P1-04a)
+        Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04a)
         Premise     *Premise       // observer proof for assumption.observe (P1-07)
         GitPreparation *GitPreparation // executor or broker proof for effect.request and effect.authorize (P1-08g)
         GitObservation *GitObservation // observer proof for effect.reconcile (P1-08g)
@@ -103,7 +103,7 @@ interface:
 
     // ValidCandidate reports whether v is exactly {kind, algorithm, digest} with
     // kind git.commit and algorithm sha1 (40 lowercase hex) or sha256 (64), or kind
-    // artifact.bytes and algorithm sha256 (64). Reference rules.candidate. P1-04.
+    // artifact.bytes and algorithm sha256 (64). Reference rules.candidate. P1-04a.
     func ValidCandidate(v any) bool
 
     type Proposal struct {
@@ -127,8 +127,8 @@ interface:
     func (r *ReadSet) Collection(key string, changed func(e codec.Event) bool)
 
     // ArtifactStore is the content-addressed byte store operators use to stage
-    // witness bytes. *artifacts.Store (P1-04) implements it; the gate does not
-    // import that package, so it can be built and tested before P1-04.
+    // witness bytes. *artifacts.Store (P1-04a) implements it; the gate does not
+    // import that package, so it can be built and tested before P1-04a.
     type ArtifactStore interface {
         Put(data []byte) (digest string, err error)
         Get(digest string) ([]byte, error)
@@ -185,7 +185,7 @@ interface:
 
     // PriorAccess is implemented by operators whose receipts a binding may
     // redeliver only if it could act on the op as of the receipt's revision
-    // (the reference's prior_access for work, decision and effect operators). P1-04.
+    // (the reference's prior_access for work, decision and effect operators). P1-04a.
     type PriorAccess interface {
         PriorAccess(at store.Snapshot, op map[string]any, b Binding) bool
     }

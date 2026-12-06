@@ -5,7 +5,7 @@ status: draft
 package: internal/kernel/ops/work
 layer: kernel
 allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/artifacts, internal/kernel/view]
-owner: P1-04
+owner: P1-04c
 summary: >
   Work, result, obligation, run, observation, evidence and waiver operators
   from purser-main's work contract, plus the v2 work.spec operator. P1-05 adds
@@ -20,9 +20,10 @@ vectors:
   - testdata/vectors/golden/test_work.*
 interface:
   go: |
-    func Register(g *gate.Gate, reg *projection.Registry) error
+    func RegisterEvents(reg *projection.Registry) error        // P1-04b: reducers for every event in workevents.py
+    func Register(g *gate.Gate, reg *projection.Registry) error // P1-04c: RegisterEvents plus the operators
 
-    // Operator names registered by P1-04.
+    // Operator names registered by P1-04c.
     const (
         OpWorkCreate        = "work.create"
         OpWorkCoverage      = "work.coverage"
