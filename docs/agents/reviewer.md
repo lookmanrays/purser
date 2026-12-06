@@ -35,7 +35,7 @@ Post one review comment. The pull request author shares your GitHub account, so 
 gh pr review <N> --comment --body-file <your review file>
 ```
 
-The comment's first line is `APPROVE (<you>)` or `REQUEST CHANGES (<you>)`, where `<you>` is `codex`, `antigravity` or `claude`: `tools/ready.py` reads it to see who approved which commit. For changes, give a numbered list: `file:line`, the problem, and the required fix. Then stop.
+The comment's first line is `APPROVE (<you>)` or `REQUEST CHANGES (<you>)`, where `<you>` is the brief's `reviewer` value (`codex`, `codex-2` or `antigravity`) or `claude`: `tools/ready.py` reads it to see who approved which commit. For changes, give a numbered list: `file:line`, the problem, and the required fix. Then stop.
 
 ## Resolving an escalation (Claude)
 
