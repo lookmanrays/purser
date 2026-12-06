@@ -23,7 +23,7 @@
       }
     },
     "acceptance": {"enum": ["principal", "automatic"]},
-    "limits": {"type": "object", "additionalProperties": false, "required": ["results_per_assignment", "shared_effects"], "properties": {"results_per_assignment": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}, "shared_effects": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"}}},
+    "limits": {"type": "object", "additionalProperties": false, "required": ["results_per_assignment", "shared_effects"], "properties": {"results_per_assignment": {"type": "integer", "const": 1}, "shared_effects": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"}}},
     "obligations": {
       "type": "array",
       "items": {

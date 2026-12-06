@@ -11,6 +11,16 @@
     "reasons": {"type": "array", "items": {"$ref": "../records/defs.schema.json#/$defs/reason"}},
     "support": {"$ref": "#/$defs/support"}
   },
+  "allOf": [
+    {
+      "if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind"], "properties": {"kind": {"not": {"const": "WorkItem"}}}}}},
+      "then": {"properties": {"support": false}}
+    },
+    {
+      "if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "required": ["effect_slots"], "properties": {"effect_slots": {"type": "object", "minProperties": 1}}}}}}},
+      "then": {"required": ["support"]}
+    }
+  ],
   "$defs": {
     "support_edge": {
       "type": "object", "additionalProperties": false,
