@@ -36,6 +36,7 @@ internal/kernel/view        WorkView: basis, outcome, closure, reasons, answers,
 internal/kernel/impact      support graph: dependencies, invalidation, transitions
 internal/kernel/artifacts   SHA-256 content store
 internal/effects/git        governed Git effects
+internal/run/launch         trusted launcher: effect runner and the local step
 internal/graph/...          system graph
 internal/cli                command implementations
 tools/briefcheck            brief, scope and frozen-test checks
