@@ -25,10 +25,6 @@ func (s *Store) Node(id string) (Node, bool, error) {
 
 // Find returns nodes matching the query.
 func (s *Store) Find(q Query) ([]Node, error) {
-	db, err := s.openDB()
-	if err != nil {
-		return nil, err
-	}
 	var conds []string
 	var args []any
 	for _, f := range [3][2]string{{"name", q.Name}, {"kind", string(q.Kind)}, {"lang", q.Lang}} {
@@ -37,18 +33,15 @@ func (s *Store) Find(q Query) ([]Node, error) {
 		}
 	}
 	for _, f := range [2][2]string{{"name", q.NamePrefix}, {"path", q.PathPrefix}} {
-		if f[1] == "" {
-			continue
-		}
-		b, i := []byte(f[1]), len(f[1])-1
-		for i >= 0 && b[i] == 0xff {
-			i--
-		}
-		if i >= 0 {
-			b[i]++
-			conds, args = append(conds, f[0]+" >= ? AND "+f[0]+" < ?"), append(args, f[1], string(b[:i+1]))
-		} else {
+		if f[1] != "" {
 			conds, args = append(conds, f[0]+" >= ?"), append(args, f[1])
+			b := []byte(f[1])
+			for i := len(b) - 1; i >= 0; i-- {
+				if b[i]++; b[i] != 0 {
+					conds, args = append(conds, f[0]+" < ?"), append(args, string(b[:i+1]))
+					break
+				}
+			}
 		}
 	}
 	sqlStr := "SELECT raw FROM nodes"
@@ -58,10 +51,14 @@ func (s *Store) Find(q Query) ([]Node, error) {
 	if sqlStr += " ORDER BY id COLLATE BINARY ASC"; q.Limit > 0 {
 		sqlStr, args = sqlStr+" LIMIT ?", append(args, q.Limit)
 	}
-	return queryNodes(db, sqlStr, args...)
+	return s.queryNodes(sqlStr, args...)
 }
 
-func queryNodes(db *sql.DB, query string, args ...any) ([]Node, error) {
+func (s *Store) queryNodes(query string, args ...any) ([]Node, error) {
+	db, err := s.openDB()
+	if err != nil {
+		return nil, err
+	}
 	var out []Node
 	return out, forEachRow(db, query, args, func(r *sql.Rows) error {
 		var raw []byte
@@ -112,7 +109,7 @@ func (s *Store) Edges(id string, d Direction, kinds ...EdgeKind) ([]Edge, error)
 // Neighbors returns a bounded breadth-first neighborhood.
 func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgraph, error) {
 	var sub Subgraph
-	err := s.withTx(func(tx *sql.Tx) error {
+	return sub, s.withTx(func(tx *sql.Tx) error {
 		start, ok, err := queryJSONRow[Node](tx, `SELECT raw FROM nodes WHERE id = ?`, id)
 		if err != nil {
 			return err
@@ -120,33 +117,34 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 		if !ok {
 			return fmt.Errorf("not_found: node %q", id)
 		}
+		if limit <= 0 {
+			sub.Truncated = true
+			return nil
+		}
 		sub.Nodes = []Node{start}
 		visited, queue, seen := map[string]bool{id: true}, []string{id}, make(map[Edge]struct{})
 		kc, ka := edgeKindFilter("e.", kinds)
-		dirs := [2][2]string{{"from_id", "to_id"}, {"to_id", "from_id"}}
+		dirs := [2][3]string{{"from_id", "to_id", "e.kind COLLATE BINARY ASC, e.to_id COLLATE BINARY ASC"}, {"to_id", "from_id", "e.kind COLLATE BINARY ASC, e.from_id COLLATE BINARY ASC"}}
 		for d := 0; d < depth && len(queue) > 0 && !sub.Truncated; d++ {
 			var next []string
 			for i := 0; i < len(queue) && !sub.Truncated; i++ {
 				u := queue[i]
 				for j := 0; j < 2 && !sub.Truncated; j++ {
-					q := `SELECT e.from_id, e.to_id, e.kind, e.source, e.weight, n.raw FROM edges e LEFT JOIN nodes n ON n.id = e.` + dirs[j][1] + ` WHERE e.` + dirs[j][0] + ` = ?` + kc
+					q := `SELECT e.from_id, e.to_id, e.kind, e.source, e.weight, n.raw FROM edges e LEFT JOIN nodes n ON n.id = e.` + dirs[j][1] + ` WHERE e.` + dirs[j][0] + ` = ?` + kc + ` ORDER BY ` + dirs[j][2]
 					if err := forEachRow(tx, q, append([]any{u}, ka...), func(r *sql.Rows) error {
 						var e Edge
 						var raw []byte
-						if err := r.Scan(&e.From, &e.To, &e.Kind, &e.Source, &e.Weight, &raw); err != nil {
+						if err := r.Scan(&e.From, &e.To, &e.Kind, &e.Source, &e.Weight, &raw); err != nil || len(raw) == 0 {
 							return err
 						}
 						v := e.To
 						if v == u {
 							v = e.From
 						}
-						if len(raw) == 0 {
-							return nil
-						}
 						if seen[e] = struct{}{}; visited[v] {
 							return nil
 						}
-						if limit > 0 && len(sub.Nodes) >= limit {
+						if len(sub.Nodes) >= limit {
 							sub.Truncated = true
 							return errStop
 						}
@@ -171,15 +169,10 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 		})
 		return nil
 	})
-	return sub, err
 }
 
 // Interface returns a package's exported signatures.
 func (s *Store) Interface(pkgID string) ([]Node, error) {
-	db, err := s.openDB()
-	if err != nil {
-		return nil, err
-	}
-	const q = `SELECT s.raw FROM nodes s WHERE s.kind = 'symbol' AND s.exported = 1 AND (EXISTS (SELECT 1 FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.to_id = s.id AND d.kind = 'defines') OR EXISTS (SELECT 1 FROM edges c WHERE c.from_id = ? AND c.kind = 'contains' AND (c.to_id = s.owner OR c.to_id = s.id))) ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`
-	return queryNodes(db, q, pkgID, pkgID)
+	const q = `SELECT s.raw FROM nodes s WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 AND (EXISTS (SELECT 1 FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.to_id = s.id AND d.kind = 'defines') OR EXISTS (SELECT 1 FROM edges c WHERE c.from_id = ? AND c.kind = 'contains' AND (c.to_id = s.owner OR c.to_id = s.id))) ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`
+	return s.queryNodes(q, pkgID, pkgID)
 }
