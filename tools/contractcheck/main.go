@@ -8,19 +8,21 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 
-	"github.com/bmatcuk/doublestar/v4"
 	"gopkg.in/yaml.v3"
 
 	"github.com/lookmanrays/purser/internal/contract"
 )
 
 type compiledRule struct {
-	name, mode                      string
-	posFiles, negFiles, allow, deny []string
+	name, mode     string
+	posRaw         []string
+	posGlobs, negs []*regexp.Regexp
+	allow, deny    []string
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
@@ -28,21 +30,18 @@ func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 func run(args []string, stderr io.Writer) int {
 	root, err := os.Getwd()
 	for ; err == nil; root = filepath.Dir(root) {
-		if _, stErr := os.Stat(filepath.Join(root, "go.mod")); stErr == nil || filepath.Dir(root) == root {
+		if _, e := os.Stat(filepath.Join(root, "go.mod")); e == nil || filepath.Dir(root) == root {
 			break
 		}
 	}
 	if err == nil && len(args) == 0 {
 		args = []string{filepath.Join(root, "contracts")}
 	}
-	var paths []string
-	var rules []compiledRule
-	var modPath string
+	paths, rules, modPath := []string(nil), []compiledRule(nil), ""
 	if err == nil {
-		paths, err = collectPaths(args)
-	}
-	if err == nil {
-		rules, modPath, err = loadDepguard(root)
+		if paths, err = collectPaths(args); err == nil {
+			rules, modPath, err = loadDepguard(root)
+		}
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "contractcheck: %v\n", err)
@@ -50,7 +49,7 @@ func run(args []string, stderr io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
-		if isDraft(path) {
+		if strings.HasSuffix(path, ".draft.yaml") || strings.HasSuffix(path, ".draft.md") {
 			continue
 		}
 		c, err := contract.Load(path)
@@ -64,7 +63,7 @@ func run(args []string, stderr io.Writer) int {
 		}
 		errs, warns := checkDepguard(root, path, c, rules, modPath)
 		rel := filepath.ToSlash(path)
-		if r, err := filepath.Rel(root, path); err == nil && !strings.HasPrefix(r, "..") {
+		if r, e := filepath.Rel(root, path); e == nil && !strings.HasPrefix(r, "..") {
 			rel = filepath.ToSlash(r)
 		}
 		for _, w := range warns {
@@ -78,23 +77,11 @@ func run(args []string, stderr io.Writer) int {
 	return code
 }
 
-func isDraft(p string) bool {
-	return strings.HasSuffix(p, ".draft.yaml") || strings.HasSuffix(p, ".draft.md")
-}
-
 func collectPaths(args []string) ([]string, error) {
 	var paths []string
 	for _, arg := range args {
-		info, err := os.Stat(arg)
-		if err != nil {
-			return nil, err
-		}
-		if !info.IsDir() {
-			paths = append(paths, arg)
-			continue
-		}
 		if err := filepath.WalkDir(arg, func(p string, d fs.DirEntry, wErr error) error {
-			if wErr == nil && !d.IsDir() && strings.HasSuffix(d.Name(), ".yaml") && !isDraft(p) {
+			if wErr == nil && !d.IsDir() && (p == arg || (strings.HasSuffix(d.Name(), ".yaml") && !strings.HasSuffix(p, ".draft.yaml"))) {
 				paths = append(paths, p)
 			}
 			return wErr
@@ -132,7 +119,9 @@ func loadDepguard(root string) ([]compiledRule, string, error) {
 	}
 	var cfg struct {
 		Linters struct {
-			Settings struct {
+			Default         string
+			Enable, Disable []string
+			Settings        struct {
 				Depguard struct{ Rules map[string]rawRule }
 			}
 		}
@@ -140,14 +129,21 @@ func loadDepguard(root string) ([]compiledRule, string, error) {
 	if err := yaml.Unmarshal(cfgData, &cfg); err != nil {
 		return nil, "", err
 	}
+	if (!slices.Contains(cfg.Linters.Enable, "depguard") && cfg.Linters.Default != "all") || slices.Contains(cfg.Linters.Disable, "depguard") {
+		return nil, modPath, nil
+	}
+	rawRules := cfg.Linters.Settings.Depguard.Rules
+	if len(rawRules) == 0 {
+		rawRules = map[string]rawRule{"Main": {Files: []string{"$all"}, Allow: []string{"$gostd"}}}
+	}
 	var stdPkgs []string
 	var out []compiledRule
 	slashRoot := filepath.ToSlash(root)
-	for name, r := range cfg.Linters.Settings.Depguard.Rules {
+	for name, r := range rawRules {
 		cr := compiledRule{name: name, mode: strings.ToLower(r.ListMode)}
 		for _, f := range r.Files {
 			neg := strings.HasPrefix(f, "!")
-			f = strings.ReplaceAll(strings.ReplaceAll(strings.TrimPrefix(f, "!"), "${config-path}", slashRoot), "${base-path}", slashRoot)
+			f = strings.NewReplacer("${config-path}", slashRoot, "${base-path}", slashRoot).Replace(strings.TrimPrefix(f, "!"))
 			switch f {
 			case "$all":
 				f = "**/*.go"
@@ -155,9 +151,9 @@ func loadDepguard(root string) ([]compiledRule, string, error) {
 				f = "**/*_test.go"
 			}
 			if neg {
-				cr.negFiles = append(cr.negFiles, f)
+				cr.negs = append(cr.negs, compileGlob(f))
 			} else {
-				cr.posFiles = append(cr.posFiles, f)
+				cr.posRaw, cr.posGlobs = append(cr.posRaw, f), append(cr.posGlobs, compileGlob(f))
 			}
 		}
 		denyPkgs := make([]string, len(r.Deny))
@@ -171,6 +167,24 @@ func loadDepguard(root string) ([]compiledRule, string, error) {
 	return out, modPath, nil
 }
 
+func compileGlob(pat string) *regexp.Regexp {
+	var b strings.Builder
+	b.WriteByte('^')
+	for i := 0; i < len(pat); i++ {
+		if i+1 < len(pat) && pat[i] == '*' && pat[i+1] == '*' {
+			b.WriteString(".*")
+			i++
+		} else if pat[i] == '*' {
+			b.WriteString("[^/]*")
+		} else if pat[i] == '?' {
+			b.WriteString("[^/]")
+		} else {
+			b.WriteString(regexp.QuoteMeta(pat[i : i+1]))
+		}
+	}
+	return regexp.MustCompile(b.String() + "$")
+}
+
 func expandPkgs(pkgs []string, stdCache *[]string) []string {
 	var out []string
 	for _, p := range pkgs {
@@ -179,12 +193,8 @@ func expandPkgs(pkgs []string, stdCache *[]string) []string {
 			continue
 		}
 		if *stdCache == nil {
-			gr := os.Getenv("GOROOT")
-			if gr == "" {
-				b, _ := exec.Command("go", "env", "GOROOT").Output()
-				gr = strings.TrimSpace(string(b))
-			}
-			entries, _ := os.ReadDir(filepath.Join(gr, "src"))
+			b, _ := exec.Command("go", "env", "GOROOT").Output()
+			entries, _ := os.ReadDir(filepath.Join(strings.TrimSpace(string(b)), "src"))
 			for _, e := range entries {
 				if e.IsDir() {
 					*stdCache = append(*stdCache, e.Name())
@@ -211,7 +221,7 @@ func packageFiles(root, pkg string, rules []compiledRule) []string {
 	}
 	files = []string{slashDir + "/x.go"}
 	for _, cr := range rules {
-		for _, p := range cr.posFiles {
+		for _, p := range cr.posRaw {
 			if filepath.ToSlash(filepath.Dir(p)) == slashDir && strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
 				files = append(files, p)
 			}
@@ -220,13 +230,8 @@ func packageFiles(root, pkg string, rules []compiledRule) []string {
 	return files
 }
 
-func matchAny(globs []string, file string) bool {
-	return slices.ContainsFunc(globs, func(g string) bool { ok, _ := doublestar.Match(g, file); return ok })
-}
-
 func checkDepguard(root, path string, c *contract.Contract, rules []compiledRule, modPath string) (errs, warns []string) {
 	pkg, _ := c.Fields["package"].(string)
-	files := packageFiles(root, pkg, rules)
 	contractImports, importList := map[string]bool{}, []string{}
 	if raw, ok := c.Fields["allowed_imports"].([]any); ok {
 		for _, item := range raw {
@@ -239,39 +244,54 @@ func checkDepguard(root, path string, c *contract.Contract, rules []compiledRule
 		}
 	}
 	selfPkg, internalPrefix := modPath+"/"+pkg, modPath+"/internal"
-	for _, cr := range rules {
-		if !slices.ContainsFunc(files, func(f string) bool {
-			return (len(cr.posFiles) == 0 || matchAny(cr.posFiles, f)) && !matchAny(cr.negFiles, f)
-		}) {
+	var extras []string
+	matchRe := func(res []*regexp.Regexp, s string) bool {
+		return slices.ContainsFunc(res, func(re *regexp.Regexp) bool { return re.MatchString(s) })
+	}
+	for _, f := range packageFiles(root, pkg, rules) {
+		var active []compiledRule
+		for _, cr := range rules {
+			if (len(cr.posGlobs) == 0 || matchRe(cr.posGlobs, f)) && !matchRe(cr.negs, f) {
+				active = append(active, cr)
+			}
+		}
+		if len(active) == 0 {
 			continue
 		}
 		for _, imp := range importList {
-			if !importAllowed(cr, imp) {
-				errs = append(errs, fmt.Sprintf("depguard rule %q forbids contract allowed_import %q (in %s)", cr.name, imp, path))
+			for _, cr := range active {
+				if !importAllowed(cr, imp) {
+					errs = append(errs, fmt.Sprintf("depguard rule %q forbids contract allowed_import %q (in %s)", cr.name, imp, path))
+				}
 			}
 		}
-		var extras []string
-		if importAllowed(cr, internalPrefix+"/__contractcheck_probe__") {
+		allAllow := func(imp string) bool {
+			return !slices.ContainsFunc(active, func(cr compiledRule) bool { return !importAllowed(cr, imp) })
+		}
+		if allAllow(internalPrefix + "/__contractcheck_probe__") {
 			extras = append(extras, "*")
 		}
-		for _, pat := range cr.allow {
-			if !strings.HasPrefix(pat, internalPrefix) {
-				continue
-			}
-			if exact, ok := strings.CutSuffix(pat, "$"); ok {
-				if exact != selfPkg && !contractImports[exact] && importAllowed(cr, exact) {
-					extras = append(extras, strings.TrimPrefix(exact, modPath+"/"))
+		for _, cr := range active {
+			for _, pat := range cr.allow {
+				if !strings.HasPrefix(pat, internalPrefix) {
+					continue
 				}
-			} else if importAllowed(cr, strings.TrimSuffix(pat, "/")+"/__contractcheck_probe__") || (pat != selfPkg && !contractImports[pat] && importAllowed(cr, pat)) {
-				extras = append(extras, strings.TrimPrefix(pat, modPath+"/"))
+				if exact, ok := strings.CutSuffix(pat, "$"); ok {
+					if exact != selfPkg && !contractImports[exact] && allAllow(exact) {
+						extras = append(extras, strings.TrimPrefix(exact, modPath+"/"))
+					}
+				} else if allAllow(strings.TrimSuffix(pat, "/")+"/__contractcheck_probe__") || (pat != selfPkg && !contractImports[pat] && allAllow(pat)) {
+					extras = append(extras, strings.TrimPrefix(pat, modPath+"/"))
+				}
 			}
-		}
-		if len(extras) > 0 {
-			slices.Sort(extras)
-			warns = append(warns, fmt.Sprintf("depguard rule %q allows more internal imports than contract (%s)", cr.name, strings.Join(slices.Compact(extras), ", ")))
 		}
 	}
-	return errs, warns
+	slices.Sort(errs)
+	if len(extras) > 0 {
+		slices.Sort(extras)
+		warns = append(warns, fmt.Sprintf("depguard allows more internal imports than contract (%s)", strings.Join(slices.Compact(extras), ", ")))
+	}
+	return slices.Compact(errs), warns
 }
 
 func importAllowed(cr compiledRule, imp string) bool {

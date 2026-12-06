@@ -2,13 +2,18 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/lookmanrays/purser/contracts/format"
 	"github.com/lookmanrays/purser/internal/contract"
 )
 
@@ -74,18 +79,54 @@ func TestContractCheckDepguard(t *testing.T) {
 	}
 }
 
+func TestPublishedSchemaStandardDraft2020(t *testing.T) {
+	var doc any
+	if err := json.Unmarshal(format.ContractV1Schema, &doc); err != nil {
+		t.Fatal(err)
+	}
+	c := jsonschema.NewCompiler()
+	c.DefaultDraft(jsonschema.Draft2020)
+	const url = "purser://format/contract-v1.schema.json"
+	if err := c.AddResource(url, doc); err != nil {
+		t.Fatal(err)
+	}
+	sch, err := c.Compile(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := map[string]any{
+		"contract": "demo.fn", "kind": "function", "version": 1, "status": "draft",
+		"package": "internal/demo", "owner": "P0-04", "summary": "Demo.",
+		"interface": map[string]any{"go": "func F()"},
+		"vectors":   []any{" "},
+	}
+	if err := sch.Validate(bad); err == nil {
+		t.Fatal("standard Draft 2020-12 schema accepted blank vector reference")
+	}
+}
+
 func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 	base := "contract: demo.test\nkind: data\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\ndata:\n  - {name: id, type: string, required: true}\n"
 	dir := t.TempDir()
 
-	// Valid edge cases: version: 1.0 and two-function contract with one example.
-	vFloatPath := filepath.Join(dir, "vfloat.yaml")
-	if err := os.WriteFile(vFloatPath, []byte(strings.Replace(base, "version: 1", "version: 1.0", 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c, err := contract.Load(vFloatPath)
-	if err != nil || c.Version != 1 {
-		t.Fatalf("version 1.0 Load = (%+v, %v), want Version=1", c, err)
+	// Exact scalar version cases (integral decimal, precision beyond float64, MaxInt boundary).
+	for _, vc := range []struct {
+		name string
+		raw  string
+		want int
+	}{
+		{"integral_decimal", "1.0", 1},
+		{"beyond_float64", "9007199254740993.0", 9007199254740993},
+		{"max_int", "9223372036854775807", math.MaxInt},
+	} {
+		p := filepath.Join(dir, "v_"+vc.name+".yaml")
+		if err := os.WriteFile(p, []byte(strings.Replace(base, "version: 1", "version: "+vc.raw, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := contract.Load(p)
+		if err != nil || c.Version != vc.want {
+			t.Fatalf("version %s Load = (%+v, %v), want Version=%d", vc.raw, c, err, vc.want)
+		}
 	}
 
 	twoFnPath := filepath.Join(dir, "twofn.yaml")
@@ -110,6 +151,7 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		{"blank_owner", strings.Replace(base, "owner: P0-04", "owner: \"   \"", 1), "owner"},
 		{"date_owner", strings.Replace(base, "owner: P0-04", "owner: 2026-12-06", 1), "owner"},
 		{"date_allowed_import", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: internal/demo\nlayer: tools\nallowed_imports: [2026-12-06]\nowner: P0-04\nsummary: Demo.\ninterface:\n  go: func F()\n", "allowed_imports[0]"},
+		{"rounding_fractional_version", strings.Replace(base, "version: 1", "version: 1.00000000000000001", 1), "version"},
 		{"overflow_version", strings.Replace(base, "version: 1", "version: 9223372036854775808", 1), "version"},
 		{"zero_version", strings.Replace(base, "version: 1", "version: 0", 1), "version"},
 		{"float_version", strings.Replace(base, "version: 1", "version: 1.5", 1), "version"},
@@ -119,6 +161,9 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		{"camel_error_map", base + "errors:\n  badCode: nope\n", "errors.badCode"},
 		{"empty_data", strings.Replace(base, "  - {name: id, type: string, required: true}\n", "  []\n", 1), "data"},
 		{"named_data_bad_required", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: internal/demo\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Demo.\ninterface:\n  go: func F()\ndata:\n  Item:\n    - {name: id, type: string, required: \"yes\"}\n", "data.Item[0].required"},
+		{"vector_example_bad_type", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {vector: 3}\n", "functions[0].examples[0].vector"},
+		{"given_example_missing_then", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: {}}\n", "functions[0].examples[0].then"},
+		{"blank_request_string", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest: \"  \"\nresponses: {}\n", "request"},
 		{"two_fn_no_examples", strings.Replace(twoFnYAML, "    examples:\n      - {given: {}, then: {}}\n", "", 1), ""},
 		{"endpoint_missing_responses", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest: {}\n", "responses"},
 		{"ui_missing_states", "contract: ui.x\nkind: ui\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\n", "states"},
@@ -156,6 +201,81 @@ func TestDepguardParityWithGolangciLint(t *testing.T) {
 		wantExit    int
 		wantWarn    bool
 	}{
+		{
+			name: "default_rules_when_depguard_enabled_empty",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   1,
+		},
+		{
+			name: "recursive_glob_does_not_match_direct_file",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        subonly:
+          list-mode: strict
+          files: ["${config-path}/internal/source/**/*.go"]
+          allow: [$gostd]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   0,
+			wantWarn:   false,
+		},
+		{
+			name: "overlapping_rules_intersection_allowed_no_false_warn",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        r1:
+          list-mode: strict
+          files: ["${config-path}/internal/source/*.go"]
+          allow: [$gostd, example.com/demo/internal/target$, example.com/demo/internal/other$]
+        r2:
+          list-mode: strict
+          files: ["${config-path}/internal/source/source.go"]
+          allow: [$gostd, example.com/demo/internal/target$]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   0,
+			wantWarn:   false,
+		},
+		{
+			name: "overlapping_rules_second_forbids",
+			golangciYML: `version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        r1:
+          list-mode: strict
+          files: ["${config-path}/internal/source/*.go"]
+          allow: [$gostd, example.com/demo/internal/target$]
+        r2:
+          list-mode: strict
+          files: ["${config-path}/internal/source/source.go"]
+          allow: [$gostd]
+`,
+			allowedImp: "internal/target",
+			goImport:   "example.com/demo/internal/target",
+			wantExit:   1,
+		},
 		{
 			name: "specific_file_and_deny_struct_forbidden",
 			golangciYML: `version: "2"

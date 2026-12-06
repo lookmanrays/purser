@@ -9,12 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
+	"math/big"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
@@ -47,35 +46,20 @@ func (e *Error) Error() string {
 
 var contractSchema = func() *jsonschema.Schema {
 	var doc any
-	if err := json.Unmarshal(format.ContractV1Schema, &doc); err != nil {
-		panic(err)
+	must := func(err error) {
+		if err != nil {
+			panic(err)
+		}
 	}
+	must(json.Unmarshal(format.ContractV1Schema, &doc))
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
-	c.AssertFormat()
-	c.RegisterFormat(&jsonschema.Format{Name: "purser-nonblank", Validate: validateNonblank})
 	const url = "purser://format/contract-v1.schema.json"
-	if err := c.AddResource(url, doc); err != nil {
-		panic(err)
-	}
+	must(c.AddResource(url, doc))
 	sch, err := c.Compile(url)
-	if err != nil {
-		panic(err)
-	}
+	must(err)
 	return sch
 }()
-
-func validateNonblank(v any) error {
-	if s, ok := v.(string); ok {
-		for _, r := range s {
-			if !unicode.IsSpace(r) && (r < 0x1c || r > 0x1f) {
-				return nil
-			}
-		}
-		return errors.New("blank string")
-	}
-	return nil
-}
 
 // Load decodes and validates the contract at the given path.
 func Load(path string) (*Contract, error) {
@@ -84,13 +68,15 @@ func Load(path string) (*Contract, error) {
 		return nil, fmt.Errorf("read contract %s: %w", path, err)
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	var root, extra any
-	if err := dec.Decode(&root); err != nil {
+	var doc, extra yaml.Node
+	if err := dec.Decode(&doc); err != nil {
 		return nil, &Error{Path: path, Message: fmt.Sprintf("invalid YAML: %v", err)}
 	}
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return nil, &Error{Path: path, Message: "unexpected trailing YAML document"}
 	}
+	var root any
+	_ = doc.Decode(&root)
 	fields, ok := root.(map[string]any)
 	if !ok {
 		return nil, &Error{Path: path, Message: "contract root must be a YAML mapping"}
@@ -105,13 +91,9 @@ func Load(path string) (*Contract, error) {
 		}
 		return nil, &Error{Path: path, Message: err.Error()}
 	}
-	var version int
-	if i, ok := fields["version"].(int); ok {
-		version = i
-	} else if f, ok := fields["version"].(float64); ok && math.Trunc(f) == f && f >= 1 && f < (1<<63) {
-		version = int(f)
-	} else {
-		return nil, &Error{Path: path, Key: "version", Message: "version cannot be represented as positive Go int"}
+	version, err := exactVersion(&doc)
+	if err != nil {
+		return nil, &Error{Path: path, Key: "version", Message: err.Error()}
 	}
 	return &Contract{
 		ID: fields["contract"].(string), Kind: fields["kind"].(string),
@@ -128,6 +110,22 @@ func Digest(path string) (string, error) {
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+func exactVersion(doc *yaml.Node) (int, error) {
+	m := doc.Content[0]
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == "version" {
+			s := strings.ReplaceAll(m.Content[i+1].Value, "_", "")
+			if r, ok := new(big.Rat).SetString(s); ok && r.IsInt() {
+				if v, err := strconv.ParseInt(r.Num().String(), 10, 0); err == nil && v >= 1 {
+					return int(v), nil
+				}
+			}
+			return 0, errors.New("version must be an exact positive Go int")
+		}
+	}
+	return 0, errors.New("missing version")
 }
 
 func checkStringKeys(v any, loc []string) (string, error) {
