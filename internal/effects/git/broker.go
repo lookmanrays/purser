@@ -16,7 +16,8 @@ type Prepared struct {
 }
 
 // AuthorizeFunc is the launcher's cutoff (gate.AuthorizeAttempt): the receipt as
-// its JSON object, and whether this call committed a fresh release.
+// its JSON object, and whether this call committed a fresh release. It runs
+// with the lease held and must not call back into the broker.
 type AuthorizeFunc func(p Prepared) (receipt map[string]any, release bool, err error)
 
 // Hooks interrupt Dispatch at its named boundaries; tests only.
@@ -86,18 +87,9 @@ func (br *Broker) Dispatch(value map[string]any, attempt string, authorize Autho
 	br.dispatchMu.Lock()
 	defer br.dispatchMu.Unlock()
 
-	br.mu.Lock()
-	facts, err := br.prepareLocked(intent)
-	br.mu.Unlock()
+	receipt, release, err := br.cutoff(intent, attempt, authorize)
 	if err != nil {
 		return nil, false, err
-	}
-	if authorize == nil {
-		return nil, false, gitError("authorization_mismatch", "missing cutoff callback", nil)
-	}
-	receipt, release, err := authorize(facts)
-	if err != nil {
-		return nil, false, fmt.Errorf("authorize Git attempt %s: %w", attempt, err)
 	}
 	if !release {
 		return receipt, false, nil
@@ -118,6 +110,23 @@ func (br *Broker) Dispatch(value map[string]any, attempt string, authorize Autho
 		hooks.AfterWrite()
 	}
 	return receipt, true, nil
+}
+
+func (br *Broker) cutoff(intent gitIntent, attempt string, authorize AuthorizeFunc) (map[string]any, bool, error) {
+	br.mu.Lock()
+	defer br.mu.Unlock()
+	facts, err := br.prepareLocked(intent)
+	if err != nil {
+		return nil, false, err
+	}
+	if authorize == nil {
+		return nil, false, gitError("authorization_mismatch", "missing cutoff callback", nil)
+	}
+	receipt, release, err := authorize(facts)
+	if err != nil {
+		return nil, false, fmt.Errorf("authorize Git attempt %s: %w", attempt, err)
+	}
+	return receipt, release, nil
 }
 
 func (br *Broker) publish(intent gitIntent, attempt string) error {
