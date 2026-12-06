@@ -7,6 +7,8 @@ import (
 	"github.com/lookmanrays/purser/internal/kernel/codec"
 )
 
+// Prepared holds the intent digest, bound repository instance, and changed paths
+// produced before authorization.
 type Prepared struct {
 	IntentDigest       string
 	RepositoryInstance string
