@@ -183,9 +183,11 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-08g | Effect gate hooks | Typed Git proofs on bindings, holds and approvals for any operator, redelivery lookup, dispatch cutoff | Codex | Antigravity | M | P1-04 |
 | P1-08a | Effect events and intent rules | Effect reducers, intent digest and validation, observation checks | Codex | Antigravity | M | P1-08g |
 | P1-08c | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Antigravity | M | P1-08a, P1-05q, P1-07 |
-| P1-08b | Git effect adapter | Guarded reftable transactions, protected receipts, independent observer | Codex | Antigravity | M | P1-01 |
+| P1-08b | Git repository store | Private reftable repository, saved binding, fenced leases and native reads | Codex | Antigravity | M | P1-01 |
+| P1-08d | Git broker and observer | Guarded reftable transaction with protected receipt; independent observer | Codex | Antigravity | M | P1-08b |
+| P1-08f | Effect runner | Launcher calls joining the gate and Git: request, dispatch, reconcile (draft) | Codex | Antigravity | M | P1-08c, P1-08d |
 | P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Antigravity | Codex, with golden files | M | P1-05q, P0-05 |
-| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-07, P1-08b, P1-08c, P1-09, P0-07 |
+| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-07, P1-08f, P1-09, P0-07 |
 
 **Gate:** all conformance vectors pass, the suite is race-clean, one hour of fuzzing finds nothing, reads stay flat to 100,000 events, and `status` and `why` answer with every model off. From here, every package is also recorded as a work item in Purser's own kernel.
 
@@ -231,7 +233,7 @@ P4 is where Purser starts doing the work: tools generate the skeleton, workers f
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
 | P4-01 | Generator tools | oapi-codegen, openapi-typescript or orval, sqlc, buf, gqlgen, mockery and JSON Schema types, each behind a tool contract | Antigravity | Codex | M | P0-05 |
-| P4-02 | Worktrees and isolation | One worktree per node; tests in containers (Docker on WSL2); kernel and credentials out of reach | Codex | Antigravity | M | P1-08b, P1-08c, P3-07 |
+| P4-02 | Worktrees and isolation | One worktree per node; tests in containers (Docker on WSL2); kernel and credentials out of reach | Codex | Antigravity | M | P1-08f, P3-07 |
 | P4-03a | Observers: scope, build, tests | Scope check, build and type checks, node tests plus regression tests from covered-by edges | Antigravity | Codex | M | P2-06, P4-02 |
 | P4-03b | Observers: conformance, reuse | Signatures and types against the contract; examples; no duplicate symbols | Codex | Antigravity | M | P2-07, P4-02, P3-06 |
 | P4-03c | Observers: lint and architecture | golangci-lint with depguard; eslint and dependency-cruiser; layer rules from module contracts | Antigravity | Codex | S | P4-02 |

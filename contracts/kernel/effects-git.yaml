@@ -7,24 +7,69 @@ layer: effects
 allowed_imports: [internal/kernel/codec]
 owner: P1-08b
 summary: >
-  A controlled local reftable repository where an authorized intent moves a
-  branch and writes a protected receipt ref in one transaction, with an
-  independent observer.
+  One controlled local reftable repository per launcher binding: the native
+  store and fenced leases (P1-08b, reference _git_store.py), then the
+  foreground broker that publishes an authorized intent and its protected
+  receipt in one transaction, and the independent observer (P1-08d,
+  reference git.py). Repositories, reflog messages, bindings and machine
+  reasons interoperate with the reference.
 spec_refs:
   - reference/python/docs/contracts/git-effects-v1.md
-  - reference/python/purser/effects/git.py
   - reference/python/purser/effects/_git_store.py
-  - reference/python/purser/effects/foreground.py
+  - reference/python/purser/effects/git.py
 interface:
   go: |
     const MinGitVersion = "2.45.0"
 
-    type Binding struct {
-        Repository         string
-        RepositoryInstance string
-        Branch             string
-        Digest             string
+    // Error carries the reference's machine code; observations record it as their reason.
+    type Error struct {
+        Code   string
+        Detail string
     }
+
+    // P1-08b ---------------------------------------------------------------
+
+    // Binding is the launcher's saved record of one private repository; its JSON
+    // keys are exactly the reference binding's.
+    type Binding struct {
+        V                  int64  `json:"v"` // 1
+        Repository         string `json:"repository"`
+        GitDir             string `json:"git_dir"` // absolute and canonical
+        Device             int64  `json:"device"`
+        Inode              int64  `json:"inode"`
+        Resource           string `json:"resource"` // refs/heads/...
+        Algorithm          string `json:"algorithm"` // sha1 or sha256
+        InitialOID         string `json:"initial_oid"`
+        Nonce              string `json:"nonce"` // 64 lowercase hex, fresh
+        ConfigSHA256       string `json:"config_sha256"`
+        RepositoryInstance string `json:"repository_instance"` // Instance(b)
+    }
+
+    // Instance is codec.Hash(codec.Tag("git-repository"), the other ten keys).
+    func Instance(b Binding) (string, error)
+    func ValidateBinding(b Binding) error // invalid_repository_binding
+    func CheckGit() (version string, err error)
+
+    // Initialize creates a new private bare reftable repository (reference initialize).
+    func Initialize(gitDir, repository, branch, sourceGitDir, initialOID string, candidates []string) (Binding, error)
+
+    // Lease is the opened, fenced repository directory (reference lease and Native).
+    type Lease struct{ /* unexported */ }
+    func Open(b Binding, write bool) (*Lease, error)
+    func (l *Lease) Close() error // closes the descriptor; never LOCK_UN
+    func (l *Lease) Run(stdin []byte, statuses []int, args ...string) (stdout []byte, status int, err error)
+    func (l *Lease) IsCommit(oid string) error
+    func (l *Lease) Ancestor(old, target string) (bool, error)
+    func (l *Lease) ChangedPaths(old, target string) ([]string, error)
+    func (l *Lease) Log(ref string) ([]LogEntry, error) // oldest first
+    func (l *Lease) Ref(ref string) (oid string, ok bool, err error)
+
+    type LogEntry struct {
+        OID     string
+        Message string
+    }
+
+    // P1-08d ---------------------------------------------------------------
 
     type Prepared struct {
         IntentDigest       string
@@ -32,51 +77,143 @@ interface:
         ChangedPaths       []string
     }
 
-    type Observation struct {
-        State  string         // confirmed_happened, confirmed_absent, pending
-        Reason string         // protected_receipt_verified, quiescent_no_application, or a pending reason
-        Fields map[string]any // the fifteen observation fields
+    // Report is the fifteen-field observation; JSON keys and nulls exactly as the reference report.
+    type Report struct {
+        IntentDigest        string  `json:"intent_digest"`
+        RepositoryInstance  string  `json:"repository_instance"`
+        Attempt             string  `json:"attempt"`
+        State               string  `json:"state"`
+        Reason              string  `json:"reason"`
+        Repository          string  `json:"repository"`
+        Resource            string  `json:"resource"`
+        ExpectedOld         string  `json:"expected_old"`
+        Target              string  `json:"target"`
+        BranchTip           *string `json:"branch_tip"`
+        ReceiptRef          string  `json:"receipt_ref"`
+        ReceiptTarget       *string `json:"receipt_target"`
+        WriterQuiescent     bool    `json:"writer_quiescent"`
+        HistoryIntact       bool    `json:"history_intact"`
+        MatchingTransitions *int64  `json:"matching_transitions"`
     }
 
-    type AuthorizeFunc func(p Prepared) error
+    // AuthorizeFunc is the launcher's cutoff (gate.AuthorizeAttempt): the receipt as
+    // its JSON object, and whether this call committed a fresh release.
+    type AuthorizeFunc func(p Prepared) (receipt map[string]any, release bool, err error)
 
-    type FaultHook func(point string) error // test-only: "after_authorize", "after_write"
-
-    func CheckGit() (version string, err error)
-    func Initialize(staging, dir, branch string, commits []string) (Binding, error)
+    // Hooks interrupt Dispatch at its named boundaries; tests only.
+    type Hooks struct {
+        AfterAuthorization func()
+        AfterWrite         func()
+    }
 
     type Broker struct{ /* unexported */ }
-    func OpenBroker(b Binding, faults FaultHook) (*Broker, error)
+    func OpenBroker(b Binding) (*Broker, error) // an exclusive Open
     func (br *Broker) Prepare(intent map[string]any) (Prepared, error)
-    func (br *Broker) Dispatch(intent map[string]any, attempt string, authorize AuthorizeFunc) error
+    func (br *Broker) Dispatch(intent map[string]any, attempt string, authorize AuthorizeFunc, hooks Hooks) (receipt map[string]any, issued bool, err error)
     func (br *Broker) Close() error
 
-    func Observe(b Binding, intent map[string]any, attempt string) (Observation, error)
+    func Observe(b Binding, intent map[string]any, attempt string) (Report, error)
 functions:
+  - name: Initialize
+    post:
+      - "port of _git_store.initialize: valid repository ID and refs/heads/ branch; the source's object format; initial and candidate OIDs valid commits; check-ref-format; pack-objects from the source"
+      - "exclusive mkdir 0700 (repository_already_exists if present); init --bare --template= --ref-format=reftable --object-format; core.logAllRefUpdates always, gc.reflogExpire never, gc.reflogExpireUnreachable never; index-pack --strict"
+      - "the branch is created by update-ref --create-reflog --no-deref with message 'purser.init <repository_instance>' from the all-zero OID; a failure removes the new directory"
+    errors: [invalid_repository_binding, invalid_git_object, not_a_commit, repository_already_exists, repository_unavailable, git_command_failed, git_unavailable]
+    examples:
+      - {given: {git_dir: "an existing directory"}, then: {error: repository_already_exists}}
+  - name: Instance
+    examples:
+      - {given: {binding: "a fixed binding produced by the reference"}, then: {repository_instance: "the reference's value"}}
+  - name: Open
+    post:
+      - "port of _git_store.lease: O_DIRECTORY|O_NOFOLLOW; device and inode, owner and mode 0700 and canonical path match, else repository_instance_mismatch"
+      - "non-blocking flock, exclusive for write (repository_busy) or shared (writer_may_still_apply)"
+      - "config SHA-256 matches and none of commondir, shallow, info/grafts, objects/info/alternates, objects/info/http-alternates exists, and rev-parse gives bare, the binding's algorithm and reftable, else repository_configuration_changed; reftable/tables.list.lock present gives native_transaction_unfinished; other OS errors give repository_unavailable"
+    errors: [invalid_repository_binding, repository_instance_mismatch, repository_busy, writer_may_still_apply, repository_configuration_changed, native_transaction_unfinished, repository_unavailable]
+    examples:
+      - {given: {state: "another exclusive lease is held", write: false}, then: {error: writer_may_still_apply}}
+  - name: Run
+    post:
+      - "Git runs with the opened directory as its working directory (a replaced path cannot redirect it), inherits the locked descriptor, and gets exactly the reference environment (PATH os.defpath, LC_ALL=C, GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null, GIT_OPTIONAL_LOCKS=0, GIT_ALLOW_PROTOCOL empty, GIT_NO_LAZY_FETCH=1, GIT_NO_REPLACE_OBJECTS=1, the broker committer) and arguments (--git-dir=. -c core.hooksPath=/dev/null -c maintenance.auto=false -c gc.auto=0), with a 15-second timeout"
+      - "a status outside statuses, or status 0 with any stderr, gives git_command_failed; a start failure or timeout gives git_unavailable"
+    errors: [git_command_failed, git_unavailable]
+    examples:
+      - {given: {command: "a show-ref that warns on stderr with status 0"}, then: {error: git_command_failed}}
+  - name: ChangedPaths
+    post: ["rev-list target ^old into diff-tree --stdin --root -m -r --no-commit-id --name-only -z --no-renames --no-ext-diff --no-textconv --ignore-submodules=none; sorted unique UTF-8 paths, else unrepresentable_git_path"]
+    examples:
+      - {given: {commits: "a file modified then reverted, and a rename"}, then: {paths: "the reverted file and both ends of the rename"}}
+  - name: Ref
+    post: ["missing gives ok=false; a symbolic ref gives symbolic_git_ref"]
+    examples:
+      - {given: {ref: "a symbolic ref"}, then: {error: symbolic_git_ref}}
+  - name: Prepare
+    post:
+      - "port of git.py _Broker.prepare and _inspect: the intent checks (invalid_git_intent), scope (repository_resource_mismatch, object_format_mismatch), both commits exist, strict ancestry (invalid_candidate_ancestry), the history checks, and absence of a prior release; then ChangedPaths"
+      - "returns exactly intent_digest (codec.Hash(TagEffect, intent)), repository_instance and changed_paths"
+    errors: [broker_lease_ended, invalid_git_intent, repository_resource_mismatch, object_format_mismatch, not_a_commit, invalid_candidate_ancestry, branch_precondition_changed, receipt_already_exists, history_unreadable]
+    examples:
+      - {vector: "lifecycle-v1.json#immutable_effect"}
   - name: Dispatch
     post:
-      - "holds an exclusive flock on the repository directory for the whole call"
-      - "prepares again under the lock and calls authorize before any write"
-      - "git update-ref --stdin with start, prepare, commit moves the branch and creates refs/purser/receipts/<digest> together"
-      - "hooks, remote transports and background maintenance are disabled"
-    errors: [git_too_old, busy, unauthorized, git_failed]
+      - "prepares again under the held exclusive lease and calls authorize with the facts; release false returns the receipt with issued false and no write"
+      - "otherwise the receipt must be admitted with details exactly {effect, attempt, intent_digest, state: dispatching}, else authorization_mismatch"
+      - "update-ref --no-deref --stdin --create-reflog -m 'purser.effect <intent_digest> <attempt>' with 'start, update <branch> <target> <old>, create refs/purser/receipts/<intent_digest> <target>, prepare, commit'; returns the receipt with issued true"
+    errors: [invalid_attempt, authorization_mismatch, broker_lease_ended, git_command_failed]
     examples:
-      - {given: {fault: after_authorize}, then: {observe: {state: confirmed_absent, reason: quiescent_no_application}}}
-      - {given: {fault: after_write}, then: {observe: {state: confirmed_happened, reason: protected_receipt_verified}}}
+      - {given: {hooks: "AfterAuthorization interrupts"}, then: {observe: {state: confirmed_absent, reason: quiescent_no_application}}}
+      - {given: {hooks: "AfterWrite interrupts"}, then: {observe: {state: confirmed_happened, reason: protected_receipt_verified}}}
   - name: Observe
-    post: ["takes a shared non-blocking lock; never writes"]
-    errors: [git_too_old]
+    post:
+      - "an invalid attempt or intent is an error; anything else returns a Report: it starts pending with reason observation_incomplete, and any Error during the shared lease becomes the reason (a UnicodeError history_unreadable)"
+      - "history (git.py _history): the branch reflog starts at (initial_oid, 'purser.init <instance>') and ends at the tip; every later entry is a strict fast-forward; entries whose message starts with 'purser.' are exactly 'purser.effect <digest> <attempt>' and unique per digest; the receipts under refs/purser/receipts/ are exactly those digests, each at its transition's target with a single matching reflog entry"
+      - "confirmed_absent: no release, no receipt, branch at expected_old; confirmed_happened: the release's attempt and transition match"
+      - "never writes"
+    errors: [invalid_attempt, invalid_git_intent]
     examples:
-      - {given: {state: "concurrent writer holds the lock"}, then: {state: pending}}
-      - {given: {state: "reflog rewritten"}, then: {state: pending}}
+      - {given: {state: "a concurrent writer holds the lease"}, then: {state: pending, reason: writer_may_still_apply}}
+      - {given: {state: "a later legitimate fast-forward past the target"}, then: {state: confirmed_happened}}
 invariants:
-  - "commands run with the opened directory as working directory; a replaced path cannot redirect a write"
-  - "the binding digest is anchored in the first reflog entry"
+  - "machine reasons are the reference's exact strings: observations record them in the ledger"
+  - "a repository written by this package is readable by the reference's observer, and the reverse"
 errors:
-  git_too_old: "Git older than MinGitVersion"
-  busy: "the repository lock is held"
-  unauthorized: "authorize returned an error; nothing was written"
-  git_failed: "a Git command failed; details carry stderr"
+  git_too_old: "Git older than MinGitVersion (CheckGit)"
+  git_unavailable: "Git could not run"
+  git_command_failed: "a Git command failed or warned"
+  invalid_repository_binding: "binding malformed"
+  repository_instance_mismatch: "the directory is not the bound instance"
+  repository_busy: "another writer holds the lease"
+  writer_may_still_apply: "a writer holds the lease while observing"
+  repository_configuration_changed: "configuration or format changed"
+  native_transaction_unfinished: "a reftable lock remains"
+  repository_unavailable: "the directory cannot be opened"
+  repository_already_exists: "Initialize found an existing directory"
+  invalid_git_object: "an OID is malformed for the object format"
+  not_a_commit: "an OID is not a commit"
+  unrepresentable_git_path: "a changed path is not UTF-8"
+  history_unreadable: "a reflog cannot be decoded"
+  symbolic_git_ref: "a ref is symbolic"
+  invalid_git_intent: "intent malformed"
+  invalid_attempt: "attempt ID malformed"
+  repository_resource_mismatch: "intent names another repository or branch"
+  object_format_mismatch: "intent uses another object format"
+  canonical_branch_missing: "the branch is missing"
+  branch_history_incomplete: "the branch reflog does not start at the anchor or end at the tip"
+  unexpected_branch_transition: "a branch move is not a fast-forward"
+  unknown_branch_writer: "a purser. message is malformed"
+  duplicate_intent_transition: "one digest moved the branch twice"
+  receipt_history_inconsistent: "receipts and releases disagree"
+  receipt_target_mismatch: "a receipt points elsewhere"
+  invalid_candidate_ancestry: "target is not a strict descendant of expected_old"
+  branch_precondition_changed: "the branch moved from expected_old without this release"
+  receipt_already_exists: "a release exists where none may"
+  receipt_attempt_mismatch: "the release belongs to another attempt"
+  receipt_transition_mismatch: "the release moved other commits"
+  broker_lease_ended: "the broker's lease is closed"
+  authorization_mismatch: "the cutoff receipt does not authorize this attempt"
+  observation_incomplete: "the observation could not finish"
 non_goals:
   - "No Windows-native locking; WSL2 only"
   - "No network remotes"
+  - "No kernel calls: the runner joins the gate and this package (P1-08f)"
