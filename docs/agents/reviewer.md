@@ -36,3 +36,7 @@ gh pr review <N> --comment --body-file <your review file>
 ```
 
 The comment's first line is `APPROVE (<you>)` or `REQUEST CHANGES (<you>)`, where `<you>` is `codex`, `antigravity` or `claude`: `tools/ready.py` reads it to see who approved which commit. For changes, give a numbered list: `file:line`, the problem, and the required fix. Then stop.
+
+## Resolving an escalation (Claude)
+
+When the fix is on main (or on the tests branch), comment on the escalated PR with a first line starting `RESOLVED (claude)`. If the frozen tests changed, include `re-freeze frozen/<ID> at <full sha>`. `ready.py` then gives the orchestrator a re-freeze step (if needed) and the worker a resume step.

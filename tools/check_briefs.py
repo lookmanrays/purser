@@ -200,9 +200,15 @@ def check_contracts(ids, rep):
             for k in ("layer", "allowed_imports"):
                 if k not in doc:
                     rep.err(str(rel), f"module contract missing {k}")
-        for fn in doc.get("functions") or []:
-            if not fn.get("examples"):
-                rep.err(str(rel), f"function {fn.get('name')} has no examples or vectors")
+        fns = doc.get("functions") or []
+        if doc.get("kind") == "function":
+            # contract-v1: a function contract lists at least one example or one vector.
+            if not doc.get("vectors") and not any(fn.get("examples") for fn in fns):
+                rep.err(str(rel), "function contract has no examples or vectors")
+        else:
+            for fn in fns:
+                if not fn.get("examples"):
+                    rep.err(str(rel), f"function {fn.get('name')} has no examples or vectors")
         for code in (doc.get("errors") or {}):
             if not ERROR_CODE.match(str(code)):
                 rep.err(str(rel), f"error code {code} is not snake case")
