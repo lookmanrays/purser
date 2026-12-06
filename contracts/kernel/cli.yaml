@@ -24,7 +24,7 @@ request:
     - {name: why, args: [ID], flags: ["--revision N", "--as-of TIME"]}
     - {name: replay, flags: ["--as-of TIME"]}
     - {name: frontier, flags: ["--revision N", "--as-of TIME"]}
-    - {name: context, args: [WORK_ID], flags: ["--revision N"]}
+    - {name: context, args: [ASSIGNMENT], flags: ["--revision N", "--as-of TIME"]}
     - {name: graph, flags: ["--work", "--format text|dot|json"]}
 responses:
   schemas: contracts/cli/
@@ -33,9 +33,13 @@ responses:
     - "one UTF-8 JSON object plus a newline on stdout"
     - "receipts use {v, receipt}; other failures use {v, error: {code, details}}"
     - "without --as-of, the single sampled clock instant is reported as as_of"
+    - "--json is the machine output and the default; --text and graph --work are human output added in v2, and never change a JSON reply"
+    - "argument errors exit 2 with usage on stderr and nothing on stdout, as the reference argparse does"
+    - "the store path resolves through symlinks; a missing file is unavailable except for init, a non-regular file is unavailable, a file another user owns is unauthenticated, and any other OS error is unavailable (reference cli.local_store)"
 invariants:
   - "the human CLI is bound to principal:local; no flag or JSON selects identity"
   - "no command calls a model or the network"
+  - "propose admits with the principal:local binding and the gate's wall clock; operators are registered in one place (internal/cli/register.go)"
 errors:
   invalid_input: "exit 2"
   unauthenticated: "exit 5"
@@ -45,5 +49,6 @@ errors:
   not_found: "exit 4"
   bad_revision: "exit 4"
   id_conflict: "exit 4"
+  inactive_assignment: "exit 4 (context)"
 non_goals:
-  - "No index, plan, run, cost or serve commands"
+  - "No index, plan, run, cost or serve commands. The reference's run --git-binding belongs to the effect runner (P1-08f)"
