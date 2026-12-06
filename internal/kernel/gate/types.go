@@ -10,14 +10,16 @@ import (
 
 // Binding comes only from trusted ingress, never from proposal JSON.
 type Binding struct {
-	ActorID     string
-	Role        string // principal, intake, planner, executor, observer, verifier, broker
-	PrincipalID string
-	Commitment  *string
-	Assignment  *string
-	Witness     *Witness       // observer proof for observation.record (P1-04a)
-	Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04a)
-	Attachments map[string]any // unrecognized ingress keys; any entry is unauthenticated
+	ActorID        string
+	Role           string // principal, intake, planner, executor, observer, verifier, broker
+	PrincipalID    string
+	Commitment     *string
+	Assignment     *string
+	Witness        *Witness        // observer proof for observation.record (P1-04a)
+	Criterion      *Criterion      // verifier proof for trusted enrollment in obligation.set (P1-04a)
+	GitPreparation *GitPreparation // executor or broker proof for effect.request and effect.authorize (P1-08g)
+	GitObservation *GitObservation // observer proof for effect.reconcile (P1-08g)
+	Attachments    map[string]any  // binding keys ingress did not recognize: any entry is unauthenticated
 }
 
 // Witness is what the observer measured (reference binding["witness"]).

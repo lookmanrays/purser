@@ -59,7 +59,8 @@ func authenticate(b Binding) error {
 		b.Witness != nil && (b.Role != "observer" || !ValidCandidate(b.Witness.Candidate) ||
 			!validProofBytes(b.Witness.Definition, b.Witness.Environment, b.Witness.Artifact)) ||
 		b.Criterion != nil && (b.Role != "verifier" || !codec.ValidID(b.Criterion.Work) ||
-			!validProofBytes(b.Criterion.Definition, b.Criterion.Environment)) {
+			!validProofBytes(b.Criterion.Definition, b.Criterion.Environment)) ||
+		!validGitProofs(b) {
 		return &codec.Error{Code: "unauthenticated", Detail: "invalid trusted binding"}
 	}
 	return nil
@@ -81,6 +82,10 @@ func inScope(b Binding, commitment string) bool {
 // Admit returns a receipt only after the Store has committed its batch.
 func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error) {
 	if err := authenticate(b); err != nil {
+		return projection.Receipt{}, err
+	}
+	b, err := freezeGitProofs(b)
+	if err != nil {
 		return projection.Receipt{}, err
 	}
 	p, err := ParseProposal(raw)
