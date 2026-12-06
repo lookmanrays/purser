@@ -15,8 +15,8 @@ type Binding struct {
 	PrincipalID string
 	Commitment  *string
 	Assignment  *string
-	Witness     *Witness       // observer proof for observation.record (P1-04)
-	Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04)
+	Witness     *Witness       // observer proof for observation.record (P1-04a)
+	Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04a)
 	Attachments map[string]any // unrecognized ingress keys; any entry is unauthenticated
 }
 

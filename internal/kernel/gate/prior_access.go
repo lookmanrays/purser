@@ -13,9 +13,6 @@ type PriorAccess interface {
 	PriorAccess(at store.Snapshot, op map[string]any, b Binding) bool
 }
 
-// PriorSnapshot is the Store snapshot exposed to operators for prior-access checks.
-type PriorSnapshot = store.Snapshot
-
 func (g *Gate) checkPriorAccess(at store.Snapshot, receipt projection.Receipt, p Proposal, b Binding) error {
 	switch receipt.Code {
 	case "bad_revision", "invalid_op", "unknown_op", "forbidden", "not_found":
