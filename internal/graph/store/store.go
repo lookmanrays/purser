@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
@@ -32,9 +33,9 @@ func unavail(op string, err error) error {
 	return fmt.Errorf("unavailable: %s: %w", op, err)
 }
 
-func isConstraintErr(err error) bool {
+func isPKConstraint(err error) bool {
 	var se *sqlite.Error
-	return errors.As(err, &se) && se.Code()&0xff == 19
+	return errors.As(err, &se) && se.Code() == 1555 // SQLITE_CONSTRAINT_PRIMARYKEY
 }
 
 // Open opens the graph store at the given path.
@@ -42,8 +43,8 @@ func Open(path string) (*Store, error) {
 	if path == "" {
 		path = ".purser/graph.db"
 	}
-	dsn := path
-	if path != ":memory:" && !strings.HasPrefix(path, "file:") {
+	dsn := ":memory:?_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)"
+	if path != ":memory:" {
 		abs, err := filepath.Abs(path)
 		if err == nil {
 			err = os.MkdirAll(filepath.Dir(abs), 0o755)
@@ -51,18 +52,21 @@ func Open(path string) (*Store, error) {
 		if err != nil {
 			return nil, unavail("prepare store path", err)
 		}
-		dsn = (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(abs), "/")}).String()
+		dsn = (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(abs), "/"), RawQuery: "_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)"}).String()
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, unavail("open sqlite", err)
 	}
 	db.SetMaxOpenConns(1)
-	pragmas := "PRAGMA busy_timeout=5000; PRAGMA foreign_keys=OFF;"
-	if path != ":memory:" && !strings.Contains(path, "mode=memory") && !strings.Contains(path, "mode=ro") {
-		pragmas = "PRAGMA journal_mode=WAL; " + pragmas
+	if path != ":memory:" {
+		var mode string
+		if err := db.QueryRow(`PRAGMA journal_mode=WAL`).Scan(&mode); err != nil || mode != "wal" {
+			_ = db.Close()
+			return nil, unavail("enable WAL", cmp.Or(err, fmt.Errorf("journal_mode=%q", mode)))
+		}
 	}
-	if _, err := db.Exec(pragmas + `CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, kind TEXT NOT NULL, lang TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL DEFAULT '', exported INTEGER NOT NULL DEFAULT 0, has_sig INTEGER NOT NULL DEFAULT 0, owner TEXT NOT NULL DEFAULT '', raw BLOB NOT NULL); CREATE INDEX IF NOT EXISTS idx_nodes_name ON nodes(name); CREATE INDEX IF NOT EXISTS idx_nodes_path ON nodes(path); CREATE INDEX IF NOT EXISTS idx_nodes_owner ON nodes(owner); CREATE TABLE IF NOT EXISTS edges (from_id TEXT NOT NULL, to_id TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, weight INTEGER NOT NULL, PRIMARY KEY (from_id, kind, to_id)); CREATE INDEX IF NOT EXISTS idx_edges_from_kind ON edges(from_id, kind); CREATE INDEX IF NOT EXISTS idx_edges_to_kind ON edges(to_id, kind, from_id); CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), raw BLOB NOT NULL);`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, kind TEXT NOT NULL, lang TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL DEFAULT '', exported INTEGER NOT NULL DEFAULT 0, has_sig INTEGER NOT NULL DEFAULT 0, owner TEXT NOT NULL DEFAULT '', raw BLOB NOT NULL); CREATE INDEX IF NOT EXISTS idx_nodes_name ON nodes(name); CREATE INDEX IF NOT EXISTS idx_nodes_path ON nodes(path); CREATE INDEX IF NOT EXISTS idx_nodes_owner ON nodes(owner); CREATE TABLE IF NOT EXISTS edges (from_id TEXT NOT NULL, to_id TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, weight INTEGER NOT NULL, PRIMARY KEY (from_id, kind, to_id)); CREATE INDEX IF NOT EXISTS idx_edges_from_kind ON edges(from_id, kind); CREATE INDEX IF NOT EXISTS idx_edges_to_kind ON edges(to_id, kind, from_id); CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), raw BLOB NOT NULL);`); err != nil {
 		_ = db.Close()
 		return nil, unavail("init store", err)
 	}
@@ -94,9 +98,7 @@ func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil
 	}
-	db := s.db
-	s.db = nil
-	return unavail("close sqlite", db.Close())
+	return unavail("close sqlite", s.db.Close())
 }
 
 // Replace atomically replaces the batch's file-owned content and writes metadata.
@@ -155,7 +157,7 @@ func writeNodes(tx *sql.Tx, nodes []Node) error {
 			if _, err := tx.Exec(insSQL+` ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lang=excluded.lang, name=excluded.name, path=excluded.path, exported=excluded.exported, has_sig=excluded.has_sig, owner=excluded.owner, raw=excluded.raw`, args...); err != nil {
 				return unavail("upsert node", err)
 			}
-		} else if _, err := ins.Exec(args...); isConstraintErr(err) {
+		} else if _, err := ins.Exec(args...); isPKConstraint(err) {
 			return fmt.Errorf("invalid_node: node %q collides with surviving node: %w", n.ID, err)
 		} else if err != nil {
 			return unavail("insert node", err)
@@ -174,10 +176,11 @@ func writeEdges(tx *sql.Tx, edges []Edge) error {
 	}
 	defer func() { _ = stmt.Close() }()
 	for _, e := range edges {
-		if _, err := stmt.Exec(e.From, e.To, string(e.Kind), e.Source, e.Weight); isConstraintErr(err) {
-			var owner, src string
-			var w int
-			if tx.QueryRow(`SELECT COALESCE(n.owner, 'x'), e.source, e.weight FROM edges e LEFT JOIN nodes n ON n.id = e.from_id WHERE e.from_id = ? AND e.kind = ? AND e.to_id = ?`, e.From, string(e.Kind), e.To).Scan(&owner, &src, &w) != nil || owner != "" || src != e.Source || w != e.Weight {
+		if _, err := stmt.Exec(e.From, e.To, string(e.Kind), e.Source, e.Weight); isPKConstraint(err) {
+			owner, src, w := "", "", 0
+			if qerr := tx.QueryRow(`SELECT COALESCE(n.owner, 'x'), e.source, e.weight FROM edges e LEFT JOIN nodes n ON n.id = e.from_id WHERE e.from_id = ? AND e.kind = ? AND e.to_id = ?`, e.From, string(e.Kind), e.To).Scan(&owner, &src, &w); qerr != nil && !errors.Is(qerr, sql.ErrNoRows) {
+				return unavail("check surviving edge", qerr)
+			} else if qerr != nil || owner != "" || src != e.Source || w != e.Weight {
 				return fmt.Errorf("invalid_edge: edge (%q, %q, %q) conflicts with surviving edge: %w", e.From, e.Kind, e.To, err)
 			}
 		} else if err != nil {
@@ -219,8 +222,7 @@ func (s *Store) Stats() (Stats, error) {
 	st := Stats{Nodes: make(map[NodeKind]int), Edges: make(map[EdgeKind]int)}
 	return st, s.withTx(func(tx *sql.Tx) error {
 		if err := forEachRow(tx, `SELECT 'n', kind, COUNT(*) FROM nodes GROUP BY kind UNION ALL SELECT 'e', kind, COUNT(*) FROM edges GROUP BY kind`, nil, func(r *sql.Rows) error {
-			var tag, k string
-			var n int
+			tag, k, n := "", "", 0
 			err := r.Scan(&tag, &k, &n)
 			if tag == "n" {
 				st.Nodes[NodeKind(k)] = n
@@ -275,11 +277,9 @@ func queryJSONRow[T any](q interface{ QueryRow(string, ...any) *sql.Row }, query
 	return out, err == nil, unavail("decode row", err)
 }
 
-type rowQuerier interface {
+func forEachRow(q interface {
 	Query(string, ...any) (*sql.Rows, error)
-}
-
-func forEachRow(q rowQuerier, sqlStr string, args []any, fn func(*sql.Rows) error) error {
+}, sqlStr string, args []any, fn func(*sql.Rows) error) error {
 	rows, err := q.Query(sqlStr, args...)
 	if err != nil {
 		return unavail("query rows", err)
@@ -348,8 +348,7 @@ func validateNode(n Node, seen map[string]bool) error {
 }
 
 func hasPatternPrefix(s, p string) bool {
-	r, n := utf8.DecodeRuneInString(strings.TrimPrefix(s, p))
-	return strings.HasPrefix(s, p) && n > 0 && r != '\n' && r != '\r' && r != '\u2028' && r != '\u2029'
+	return strings.HasPrefix(s, p) && len(s) > len(p) && s[len(p)] != '\n'
 }
 
 func validUTF8(ss ...string) bool {
