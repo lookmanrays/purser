@@ -10,14 +10,16 @@ import (
 
 // Binding comes only from trusted ingress, never from proposal JSON.
 type Binding struct {
-	ActorID     string
-	Role        string // principal, intake, planner, executor, observer, verifier, broker
-	PrincipalID string
-	Commitment  *string
-	Assignment  *string
-	Witness     *Witness       // observer proof for observation.record (P1-04a)
-	Criterion   *Criterion     // verifier proof for trusted enrollment in obligation.set (P1-04a)
-	Attachments map[string]any // unrecognized ingress keys; any entry is unauthenticated
+	ActorID        string
+	Role           string // principal, intake, planner, executor, observer, verifier, broker
+	PrincipalID    string
+	Commitment     *string
+	Assignment     *string
+	Witness        *Witness        // observer proof for observation.record (P1-04a)
+	Criterion      *Criterion      // verifier proof for trusted enrollment in obligation.set (P1-04a)
+	GitPreparation *GitPreparation // executor or broker proof for effect.request and effect.authorize (P1-08g)
+	GitObservation *GitObservation // observer proof for effect.reconcile (P1-08g)
+	Attachments    map[string]any  // binding keys ingress did not recognize: any entry is unauthenticated
 }
 
 // Witness is what the observer measured (reference binding["witness"]).
@@ -65,6 +67,7 @@ type Tentative struct {
 	Binding    Binding
 	Commitment string
 	Artifacts  ArtifactStore
+	OpCount    int // ops in the proposal (P1-08g)
 }
 
 // Rejection describes a semantic refusal with code and details.
@@ -84,6 +87,20 @@ type Outcome struct {
 	Events    []codec.EventSpec
 	Rejection *Rejection
 	Pending   *Pending
+	Hold      *Hold // P1-08g
+}
+
+// Hold asks the gate to hold a sole-op proposal for the principal, as it
+// holds commitment.request_acceptance (reference Admission.hold). P1-08g.
+type Hold struct {
+	ExpiresAt string
+	Reads     []string
+}
+
+// Approver is implemented by an operator whose held op takes effect when the
+// principal approves it (reference Admission.resolve, grant.request). P1-08g.
+type Approver interface {
+	Approve(t Tentative, request map[string]any) (Outcome, error)
 }
 
 // Operator is implemented by kernel admission operators.
