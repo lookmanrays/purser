@@ -63,7 +63,7 @@ When `ready.py` says `merge`, every required approval is on the head commit and 
 gh pr merge <N> --merge --admin
 ```
 
-Merge nothing else: process, contract and brief PRs belong to Claude, and anything that needs a human decision goes to the queue as a row owned by `you`.
+Don't wait for the human: a brief's `merge: human` only means the reviews above are required. Merge nothing else: process, contract and brief PRs belong to Claude, and anything that needs a human decision goes to the queue as a row owned by `you`.
 
 ## Stalls
 
