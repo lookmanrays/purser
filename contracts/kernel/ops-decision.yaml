@@ -4,7 +4,7 @@ version: 1
 status: draft
 package: internal/kernel/ops/decision
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/view, internal/kernel/impact, internal/kernel/artifacts, internal/kernel/ops/work]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/view, internal/kernel/impact, internal/kernel/artifacts, internal/kernel/ops/work, internal/kernel/store]
 owner: P1-07
 summary: Assumption, decision, opinion, dependency and premise-observation operators. (assignment.dispatch is a work operator, P1-05b.)
 spec_refs:
