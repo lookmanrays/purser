@@ -27,7 +27,7 @@ One package and one role per worker. Every worker starts from the main checkout 
 | build | `You are the builder for Purser package <ID>. Follow docs/agents/builder.md exactly.` |
 | review build | `You are the reviewer of pull request #<N> for Purser package <ID>. Follow docs/agents/reviewer.md exactly.` |
 | fix tests, fix build | In the same worker that opened the PR: `PR #<N> has a review comment or failing check. Address it following your playbook, push, and stop.` |
-| resume after an escalation | In the same worker: `The escalation in PR #<N> is resolved on main. Merge origin/main, delete the contradiction note, continue following your playbook, push, and stop.` |
+| resume (after an escalation) | In the same worker: `The escalation in PR #<N> is resolved on main. Merge origin/main, delete the contradiction note, continue following your playbook, push, and stop.` |
 
 **Codex workers.** Create a separate background thread for the task, at High effort. Name it `<ID> <role>`, for example `P1-05 build`, so you can find it again. For Codex builds, add the delegation sentence below when `docs/agents/delegation.md` lists the package.
 
@@ -53,7 +53,7 @@ git push origin frozen/<ID>
 gh pr close <N> --comment "Frozen at frozen/<ID> (<short sha>)."
 ```
 
-Re-freezing (after added tests) moves the tag: `git tag -f` and `git push -f origin refs/tags/frozen/<ID>`. Do it only when Claude's approval names the new commit.
+Re-freezing moves the tag: `git tag -f frozen/<ID> <sha>` and `git push -f origin refs/tags/frozen/<ID>`. Do it only when `ready.py` says re-freeze, which means Claude's `RESOLVED (claude)` comment names the commit; then send the builder the resume prompt.
 
 ## Merge
 
