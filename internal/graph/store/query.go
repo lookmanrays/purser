@@ -168,5 +168,5 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 
 // Interface returns a package's exported signatures.
 func (s *Store) Interface(pkgID string) ([]Node, error) {
-	return s.queryNodes(`SELECT s.raw FROM nodes s WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 AND (EXISTS (SELECT 1 FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.to_id = s.id AND d.kind = 'defines') OR EXISTS (SELECT 1 FROM edges c WHERE c.from_id = ? AND c.kind = 'contains' AND (c.to_id = s.owner OR c.to_id = s.id))) ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`, pkgID, pkgID)
+	return s.queryNodes(`WITH ids(id) AS MATERIALIZED (SELECT d.to_id FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.kind = 'defines' UNION SELECT s.id FROM edges c JOIN nodes s ON s.owner = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 UNION SELECT c.to_id FROM edges c WHERE c.from_id = ? AND c.kind = 'contains') SELECT s.raw FROM ids CROSS JOIN nodes s ON s.id = ids.id WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`, pkgID, pkgID, pkgID)
 }
