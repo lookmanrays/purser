@@ -42,7 +42,14 @@ func (g *Gate) Register(op Operator) error {
 	return nil
 }
 
+func (g *Gate) operator(name string) Operator {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.ops[name]
+}
+
 type admission struct {
+	gate     *Gate
 	proposal Proposal
 	digest   string
 	details  map[string]any
@@ -99,7 +106,7 @@ func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error) {
 	if g.opts.Store == nil {
 		return projection.Receipt{}, &codec.Error{Code: "unavailable", Detail: "no admission store"}
 	}
-	a := admission{proposal: p, digest: digest, details: map[string]any{}}
+	a := admission{gate: g, proposal: p, digest: digest, details: map[string]any{}}
 	snap, _, err := g.opts.Store.Transact(b.ActorID, p.ProposalID, g.opts.Clock, func(s store.Snapshot, at time.Time) ([]codec.EventSpec, error) {
 		if old, found := s.Projection.Receipt(b.ActorID, p.ProposalID); found {
 			switch {
@@ -111,7 +118,7 @@ func (g *Gate) Admit(b Binding, raw []byte) (projection.Receipt, error) {
 				return nil, g.checkPriorAccess(s, old, p, b)
 			}
 		}
-		t := Tentative{s.Projection, s.Revision, at, b, p.Commitment, g.opts.Artifacts}
+		t := Tentative{s.Projection, s.Revision, at, b, p.Commitment, g.opts.Artifacts, len(p.Ops)}
 		out, err := g.evaluate(t, &a)
 		if err != nil {
 			return nil, err
@@ -181,9 +188,7 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 		if !ok {
 			return reject("invalid_op"), nil
 		}
-		g.mu.RLock()
-		impl := g.ops[name]
-		g.mu.RUnlock()
+		impl := g.operator(name)
 		if impl == nil {
 			return reject("unknown_op"), nil
 		}
@@ -225,12 +230,17 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 			result, failure = out, err
 			continue
 		}
-		if out.Pending != nil {
-			if len(ops) != 1 {
-				return reject("invalid_op"), nil
-			}
-			result.Pending = out.Pending
+		if (out.Pending != nil || out.Hold != nil) && t.OpCount != 1 {
+			return reject("invalid_op"), nil
 		}
+		if out.Hold != nil {
+			for _, id := range out.Hold.Reads {
+				reads.Record(id)
+			}
+			result = a.hold(t, *out.Hold)
+			break
+		}
+		result.Pending = out.Pending
 		result.Events = append(result.Events, out.Events...)
 		if i+1 < len(ops) {
 			next := t

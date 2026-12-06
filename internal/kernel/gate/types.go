@@ -67,6 +67,7 @@ type Tentative struct {
 	Binding    Binding
 	Commitment string
 	Artifacts  ArtifactStore
+	OpCount    int // ops in the proposal (P1-08g)
 }
 
 // Rejection describes a semantic refusal with code and details.
@@ -86,6 +87,20 @@ type Outcome struct {
 	Events    []codec.EventSpec
 	Rejection *Rejection
 	Pending   *Pending
+	Hold      *Hold // P1-08g
+}
+
+// Hold asks the gate to hold a sole-op proposal for the principal, as it
+// holds commitment.request_acceptance (reference Admission.hold). P1-08g.
+type Hold struct {
+	ExpiresAt string
+	Reads     []string
+}
+
+// Approver is implemented by an operator whose held op takes effect when the
+// principal approves it (reference Admission.resolve, grant.request). P1-08g.
+type Approver interface {
+	Approve(t Tentative, request map[string]any) (Outcome, error)
 }
 
 // Operator is implemented by kernel admission operators.

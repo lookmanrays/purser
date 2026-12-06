@@ -110,7 +110,7 @@ func (m m1Operator) Apply(t Tentative, op map[string]any, _ *ReadSet) (Outcome, 
 		return reject("invalid_transition"), nil
 	}
 	if m.name == requestAcceptance {
-		return m.request.hold(t, row, op["expires_at"].(string)), nil
+		return Outcome{Hold: &Hold{ExpiresAt: op["expires_at"].(string), Reads: []string{id}}}, nil
 	}
 	return Outcome{Events: []codec.EventSpec{event("CommitmentEdited", map[string]any{
 		"id": id, "statement": op["statement"],
