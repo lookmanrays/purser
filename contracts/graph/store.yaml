@@ -155,7 +155,8 @@ functions:
     post:
       - "in one transaction: delete nodes whose owner is in b.Files and edges whose from is one of those nodes; insert b.Nodes and b.Edges; write m"
       - "nodes with no owner (modules, packages) are upserted"
-    errors: [invalid_node, invalid_edge, unavailable]
+      - "m must satisfy the meta rules, as graph.meta.schema.json does: git_commit non-empty, mode full or incremental, every indexer with a non-empty name and version, affected_files at least 0; otherwise invalid_meta and nothing is written"
+    errors: [invalid_node, invalid_edge, invalid_meta, unavailable]
     examples:
       - {given: {state: "file:a.go defines sym A", batch: {files: ["file:a.go"], nodes: ["sym B owned by file:a.go"]}}, then: {nodes: "B present, A absent"}}
   - name: Neighbors
@@ -170,9 +171,11 @@ functions:
 invariants:
   - "the store is derived: deleting the file loses nothing that cannot be rebuilt"
   - "no import of internal/kernel"
+  - "Meta has no JSON tags: the store persists its fields itself; graph.meta.schema.json describes the snake_case record form other readers use"
 errors:
   invalid_node: "a node violates the data rules"
   invalid_edge: "an edge has an unknown kind or empty endpoint"
+  invalid_meta: "the snapshot metadata violates the meta rules"
   not_found: "unknown node ID"
   unavailable: "database I/O failure"
 non_goals:
