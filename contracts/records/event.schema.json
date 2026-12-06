@@ -68,6 +68,7 @@
         "WorkReopened",
         "CommitmentSatisfied",
         "CommitmentReopened",
+        "WorkSpecSet",
         "AssumptionCreated",
         "DecisionRecorded",
         "DecisionOpinionRecorded",
@@ -1568,6 +1569,38 @@
               },
               "artifact_sha256": {
                 "$ref": "defs.schema.json#/$defs/sha256"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "const": "WorkSpecSet"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "spec"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "defs.schema.json#/$defs/id"
+              },
+              "spec": {
+                "$ref": "WorkSpec.schema.json"
               }
             }
           }
