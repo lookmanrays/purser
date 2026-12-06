@@ -40,9 +40,24 @@ interface:
     func (v *View) Closable(workID string, at time.Time) (bool, []Reason)
     func (v *View) Closed(workID string) bool
     func (v *View) Reasons(id string, at time.Time) []Reason
+    // Answers, Frontier and Capabilities are P1-05q.
     func (v *View) Answers(at time.Time) map[string]any // q01..q10
     func (v *View) Frontier(at time.Time) []FrontierItem
     func (v *View) Capabilities(workID string, at time.Time) []string
+
+    // Effect authority predicates, a port of effectpolicy.py that the answers, the
+    // frontier and the effect operators share. Times compare as
+    // codec.FormatTime(at) >= expires_at. P1-05q.
+    func Unresolved(state string) bool                         // dispatching or pending
+    func GrantState(grant map[string]any, at time.Time) string // revoked, expired or active
+    // LiveAuthority returns "" or scope_mismatch, inactive_assignment,
+    // invalidated_support, grant_expired or grant_revoked.
+    func (v *View) LiveAuthority(intent map[string]any, repositoryInstance string, changedPaths []string, at time.Time) string
+    // RefAttempts lists the EffectAttempt records on an effect's ref: the same
+    // resource and the same repository instance or logical repository, in any commitment.
+    func (v *View) RefAttempts(effect map[string]any) []projection.Record
+    // Dispatchable returns "" or effect_unavailable, a LiveAuthority code, or ref_unresolved.
+    func (v *View) Dispatchable(effect map[string]any, at time.Time) string
     // Reads lists, sorted, every record read to evaluate workID's outcome: the work, its
     // descendants, their assignments and results, and each record a qualifying or
     // rejecting verdict or waiver depends on (workview.reads). work.close and
@@ -76,6 +91,20 @@ functions:
     examples:
       - {vector: "wire-v1.json#expected.status_by_revision[*].answers"}
       - {vector: "m2-legacy-status-v1.json"}
+  - name: GrantState
+    examples:
+      - {given: {grant: "active, expires_at T", at: "T"}, then: expired}
+      - {given: {grant: "revoked, expires_at T", at: "before T"}, then: revoked}
+  - name: LiveAuthority
+    post:
+      - "effectpolicy.live_authority in its order: scope_mismatch (slot, grant, assignment, grant fields against the intent, grantee, measured instance and paths), inactive_assignment (commitment, assignment state, the work's assignment, generation, candidate), invalidated_support (Graph.Issues of the work), then the grant's state"
+    examples:
+      - {given: {measured_paths: "a path outside the grant's paths"}, then: scope_mismatch}
+  - name: Dispatchable
+    post:
+      - "effectpolicy.dispatchable: effect_unavailable unless the effect is ready or confirmed_absent and still its slot's effect; then LiveAuthority with the effect's own instance and paths; then ref_unresolved while any RefAttempts entry is unresolved"
+    examples:
+      - {given: {state: "another commitment's attempt on the same resource and instance is dispatching"}, then: ref_unresolved}
 invariants:
   - "no I/O, no clock reads; evaluation time is a parameter"
   - "an evaluation time changes derived expiry only"
