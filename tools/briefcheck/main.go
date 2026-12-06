@@ -336,7 +336,11 @@ func inScopeDir(p string, patterns []string) bool {
 	}
 	dir := filepath.ToSlash(filepath.Dir(p))
 	for _, w := range patterns {
-		if !strings.ContainsAny(w, "*?[{") && filepath.ToSlash(filepath.Dir(w)) == dir {
+		// A stub may sit in the directory of a literal path or of a filename
+		// glob such as internal/effects/git/broker*.go, but not of a glob
+		// that spans directories.
+		wd := filepath.ToSlash(filepath.Dir(w))
+		if !strings.ContainsAny(wd, "*?[{") && wd == dir {
 			return true
 		}
 	}

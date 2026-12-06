@@ -4,7 +4,7 @@ version: 1
 status: draft
 package: internal/kernel/ops/effect
 layer: kernel
-allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/artifacts, internal/kernel/view, internal/kernel/impact, internal/kernel/ops/work]
+allowed_imports: [internal/kernel/codec, internal/kernel/projection, internal/kernel/gate, internal/kernel/artifacts, internal/kernel/view, internal/kernel/impact, internal/kernel/ops/work, internal/kernel/store]
 owner: P1-08a
 summary: >
   Effect events and intent rules (P1-08a), then the effect.require,
