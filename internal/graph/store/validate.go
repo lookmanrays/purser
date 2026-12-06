@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const maxJSONInt = 9007199254740991
@@ -15,13 +17,17 @@ var (
 	validEdgeKinds   = []EdgeKind{EdgeContains, EdgeDefines, EdgeReferences, EdgeCalls, EdgeImports, EdgeImplements, EdgeCoveredBy}
 )
 
-func validateBatch(b Batch) error {
-	for i, f := range b.Files {
-		if !strings.HasPrefix(f, "file:") || len(f) <= len("file:") {
-			return fmt.Errorf("invalid_node: files[%d] %q must have file: prefix", i, f)
-		}
+func validateBatch(b Batch, m Meta) error {
+	if !utf8.ValidString(m.GitCommit) || m.GitCommit == "" || (m.Mode != "full" && m.Mode != "incremental") || m.Indexers == nil || m.AffectedFiles < 0 || m.AffectedFiles > maxJSONInt ||
+		slices.ContainsFunc(m.Indexers, func(x Indexer) bool {
+			return !validUTF8(x.Name, x.Version) || strings.IndexFunc(x.Name, nonblank) < 0 || strings.IndexFunc(x.Version, nonblank) < 0
+		}) {
+		return fmt.Errorf("invalid_meta: invalid metadata %+v", m)
 	}
-	seenIDs := make(map[string]struct{}, len(b.Nodes))
+	if slices.ContainsFunc(b.Files, func(f string) bool { return !utf8.ValidString(f) || !strings.HasPrefix(f, "file:") || len(f) <= 5 }) {
+		return fmt.Errorf("invalid_node: invalid file selector in batch")
+	}
+	seenIDs, seenEdges := make(map[string]struct{}, len(b.Nodes)), make(map[[3]string]struct{}, len(b.Edges))
 	for i, n := range b.Nodes {
 		if err := validateNode(n); err != nil {
 			return fmt.Errorf("invalid_node: node[%d] %q: %w", i, n.ID, err)
@@ -32,19 +38,21 @@ func validateBatch(b Batch) error {
 		seenIDs[n.ID] = struct{}{}
 	}
 	for i, e := range b.Edges {
-		if e.From == "" || e.To == "" || e.Source == "" || !slices.Contains(validEdgeKinds, e.Kind) || e.Weight < 0 || e.Weight > maxJSONInt {
-			return fmt.Errorf("invalid_edge: edge[%d] (%q -> %q, kind=%q, weight=%d)", i, e.From, e.To, e.Kind, e.Weight)
+		k := [3]string{e.From, string(e.Kind), e.To}
+		if !validUTF8(e.From, e.To, e.Source) || e.From == "" || e.To == "" || e.Source == "" || !slices.Contains(validEdgeKinds, e.Kind) || e.Weight < 0 || e.Weight > maxJSONInt {
+			return fmt.Errorf("invalid_edge: edge[%d] (%q -> %q)", i, e.From, e.To)
 		}
+		if _, dup := seenEdges[k]; dup {
+			return fmt.Errorf("invalid_edge: duplicate edge (%q, %q, %q)", e.From, e.Kind, e.To)
+		}
+		seenEdges[k] = struct{}{}
 	}
 	return nil
 }
 
 func validateNode(n Node) error {
-	if p, ok := nodePrefixes[n.Kind]; !ok || !strings.HasPrefix(n.ID, p) || len(n.ID) <= len(p) {
-		return fmt.Errorf("invalid kind %q or id %q", n.Kind, n.ID)
-	}
-	if (n.Lang != "go" && n.Lang != "typescript") || n.Name == "" || !slices.Contains(validSources, n.Source) {
-		return fmt.Errorf("invalid lang %q, name %q, or source %q", n.Lang, n.Name, n.Source)
+	if p, ok := nodePrefixes[n.Kind]; !validUTF8(n.ID, n.Name, n.Path, n.Signature, n.Doc, n.Error, n.Owner) || !ok || !strings.HasPrefix(n.ID, p) || len(n.ID) <= len(p) || (n.Lang != "go" && n.Lang != "typescript") || n.Name == "" || !slices.Contains(validSources, n.Source) {
+		return fmt.Errorf("invalid core fields or UTF-8 on %q (%s)", n.ID, n.Kind)
 	}
 	if n.Path != "" && (strings.ContainsRune(n.Path, '\\') || strings.IndexByte(n.Path, 0) >= 0 || slices.ContainsFunc(strings.Split(n.Path, "/"), func(s string) bool { return s == "" || s == "." || s == ".." })) {
 		return fmt.Errorf("invalid relative path %q", n.Path)
@@ -58,11 +66,14 @@ func validateNode(n Node) error {
 	if n.ContentSHA256 != "" && (n.Kind != KindFile || len(n.ContentSHA256) != 64 || strings.IndexFunc(n.ContentSHA256, func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') }) >= 0) {
 		return fmt.Errorf("invalid content_sha256 %q for %s", n.ContentSHA256, n.Kind)
 	}
-	if n.Error != "" && n.Kind != KindFile {
-		return fmt.Errorf("error only allowed on file nodes")
-	}
-	if isC := n.Kind == KindModule || n.Kind == KindPackage; (isC && n.Owner != "") || (!isC && (!strings.HasPrefix(n.Owner, "file:") || len(n.Owner) <= len("file:"))) {
-		return fmt.Errorf("invalid owner %q for %s", n.Owner, n.Kind)
+	if isC := n.Kind == KindModule || n.Kind == KindPackage; (n.Error != "" && n.Kind != KindFile) || (isC && n.Owner != "") || (!isC && (!strings.HasPrefix(n.Owner, "file:") || len(n.Owner) <= 5)) {
+		return fmt.Errorf("invalid owner %q or error for %s", n.Owner, n.Kind)
 	}
 	return nil
 }
+
+func validUTF8(ss ...string) bool {
+	return !slices.ContainsFunc(ss, func(s string) bool { return !utf8.ValidString(s) })
+}
+
+func nonblank(r rune) bool { return !unicode.IsSpace(r) && (r < 0x1c || r > 0x1f) }
