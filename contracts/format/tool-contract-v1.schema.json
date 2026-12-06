@@ -24,8 +24,8 @@
       "propertyNames": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
       "additionalProperties": {
         "oneOf": [
-          {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
-          {"type": "array", "minItems": 1, "items": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}}
+          {"type": "array", "minItems": 1, "items": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}},
+          {"$ref": "../records/defs.schema.json#/$defs/nonempty"}
         ]
       }
     }

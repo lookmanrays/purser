@@ -8,6 +8,9 @@
     "revision": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"},
     "head_hash": {"$ref": "../records/defs.schema.json#/$defs/sha256"},
     "as_of": {"$ref": "../records/defs.schema.json#/$defs/timestamp"},
-    "actions": {"$ref": "../records/answers.schema.json#/properties/q10"}
-  }
+    "actions": {"allOf": [{"$ref": "../records/answers.schema.json#/properties/q10"}], "uniqueItems": true}
+  },
+  "if": {"required": ["revision"], "properties": {"revision": {"const": 0}}},
+  "then": {"properties": {"head_hash": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}, "actions": {"maxItems": 0}}},
+  "else": {"properties": {"head_hash": {"not": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}
 }

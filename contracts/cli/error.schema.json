@@ -22,7 +22,7 @@
         },
         {
           "if": {"required": ["code"], "properties": {"code": {"const": "unsupported_version"}}},
-          "then": {"properties": {"details": {"anyOf": [{"$ref": "#/$defs/rev_detail"}, {"$ref": "../records/defs.schema.json#/$defs/empty_object"}]}}}
+          "then": {"properties": {"details": {"anyOf": [{"$ref": "#/$defs/pos_rev_detail"}, {"$ref": "../records/defs.schema.json#/$defs/empty_object"}]}}}
         },
         {
           "if": {"required": ["code"], "properties": {"code": {"const": "unavailable"}}},
@@ -37,6 +37,7 @@
   },
   "$defs": {
     "rev_detail": {"type": "object", "additionalProperties": false, "required": ["revision"], "properties": {"revision": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"}}},
+    "pos_rev_detail": {"type": "object", "additionalProperties": false, "required": ["revision"], "properties": {"revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}}},
     "artifact_detail": {"type": "object", "additionalProperties": false, "required": ["artifact"], "properties": {"artifact": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}},
     "reason_detail": {"type": "object", "additionalProperties": false, "required": ["reason"], "properties": {"reason": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}}}
   }
