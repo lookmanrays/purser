@@ -46,14 +46,15 @@ func (e *Error) Error() string {
 
 var contractSchema = func() *jsonschema.Schema {
 	var doc any
-	if err := json.Unmarshal(format.ContractV1Schema, &doc); err != nil {
-		panic(err)
-	}
+	err := json.Unmarshal(format.ContractV1Schema, &doc)
 	c := jsonschema.NewCompiler()
-	if err := c.AddResource("purser://format/contract-v1.schema.json", doc); err != nil {
-		panic(err)
+	if err == nil {
+		err = c.AddResource("purser://format/contract-v1.schema.json", doc)
 	}
-	sch, err := c.Compile("purser://format/contract-v1.schema.json")
+	var sch *jsonschema.Schema
+	if err == nil {
+		sch, err = c.Compile("purser://format/contract-v1.schema.json")
+	}
 	if err != nil {
 		panic(err)
 	}
@@ -100,11 +101,7 @@ func Load(path string) (*Contract, error) {
 		}
 		return nil, &Error{Path: path, Message: err.Error()}
 	}
-	return &Contract{
-		ID: fields["contract"].(string), Kind: fields["kind"].(string),
-		Version: version, Status: fields["status"].(string),
-		Owner: fields["owner"].(string), Fields: fields,
-	}, nil
+	return &Contract{ID: fields["contract"].(string), Kind: fields["kind"].(string), Version: version, Status: fields["status"].(string), Owner: fields["owner"].(string), Fields: fields}, nil
 }
 
 // Digest returns the lowercase hex SHA-256 of the file's exact bytes.
@@ -126,7 +123,10 @@ func deref(n *yaml.Node) *yaml.Node {
 
 func inspectYAML(n *yaml.Node, loc []string, seen, memo map[*yaml.Node]bool, atRoot bool) (string, string, *yaml.Node) {
 	n = deref(n)
-	if n == nil || seen[n] || (!atRoot && memo[n]) {
+	if seen[n] {
+		return formatKey(loc), "cyclic YAML alias", nil
+	}
+	if n == nil || (!atRoot && memo[n]) {
 		return "", "", nil
 	}
 	seen[n] = true
@@ -139,6 +139,10 @@ func inspectYAML(n *yaml.Node, loc []string, seen, memo map[*yaml.Node]bool, atR
 		if n.ShortTag() == "!!float" && (strings.HasSuffix(strings.ToLower(n.Value), "nan") || strings.HasSuffix(strings.ToLower(n.Value), "inf")) {
 			return formatKey(loc), "non-finite float is not valid JSON", nil
 		}
+		var v any
+		if err := n.Decode(&v); err != nil {
+			return formatKey(loc), err.Error(), nil
+		}
 	case yaml.SequenceNode:
 		var fv *yaml.Node
 		for i, c := range n.Content {
@@ -146,11 +150,9 @@ func inspectYAML(n *yaml.Node, loc []string, seen, memo map[*yaml.Node]bool, atR
 			if !atRoot {
 				cl = append(slices.Clip(loc), strconv.Itoa(i))
 			}
-			k, m, v := inspectYAML(c, cl, seen, memo, atRoot)
-			if m != "" {
+			if k, m, v := inspectYAML(c, cl, seen, memo, atRoot); m != "" {
 				return k, m, nil
-			}
-			if fv == nil {
+			} else if fv == nil {
 				fv = v
 			}
 		}
@@ -169,11 +171,17 @@ func inspectYAML(n *yaml.Node, loc []string, seen, memo map[*yaml.Node]bool, atR
 			}
 			keys[id] = true
 			if kn.ShortTag() == "!!merge" {
-				k, m, v := inspectYAML(n.Content[i+1], loc, seen, memo, atRoot)
-				if m != "" {
-					return k, m, nil
+				val := n.Content[i+1]
+				if d := deref(val); (val.Kind != yaml.MappingNode && (val.Kind != yaml.AliasNode || d == nil || d.Kind != yaml.MappingNode)) &&
+					(val.Kind != yaml.SequenceNode || slices.ContainsFunc(val.Content, func(c *yaml.Node) bool {
+						dc := deref(c)
+						return c.Kind != yaml.MappingNode && (c.Kind != yaml.AliasNode || dc == nil || dc.Kind != yaml.MappingNode)
+					})) {
+					return formatKey(loc), "map merge requires map or sequence of maps", nil
 				}
-				if mv == nil {
+				if k, m, v := inspectYAML(val, loc, seen, memo, atRoot); m != "" {
+					return k, m, nil
+				} else if mv == nil {
 					mv = v
 				}
 				continue

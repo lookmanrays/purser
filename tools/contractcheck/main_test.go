@@ -115,6 +115,17 @@ func TestPublishedSchemaStandardDraft2020(t *testing.T) {
 	if err := sch.Validate(badMod); err == nil {
 		t.Fatal("standard Draft 2020-12 schema accepted module function without examples")
 	}
+	for _, badPkg := range []string{"internal/source ", " internal/source", "internal /source", "../source", "./source", ".", "..", "internal/../source", "/internal/source", "internal/source/", "internal//source", "github.com/example/pkg"} {
+		badPkgDoc := map[string]any{
+			"contract": "demo.mod", "kind": "module", "version": 1, "status": "draft",
+			"package": badPkg, "layer": "tools", "allowed_imports": []any{},
+			"owner": "P0-04", "summary": "Mod.",
+			"interface": map[string]any{"go": "func F()"},
+		}
+		if err := sch.Validate(badPkgDoc); err == nil {
+			t.Fatalf("standard Draft 2020-12 schema accepted invalid package %q", badPkg)
+		}
+	}
 }
 
 func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
@@ -213,7 +224,21 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		{"nbsp_vector", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\nvectors: [\"\u00a0\"]\ninterface:\n  go: func F()\n", "vectors[0]"},
 		{"em_space_vector", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\nvectors: [\"\u2003\"]\ninterface:\n  go: func F()\n", "vectors[0]"},
 		{"nan_in_example", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: {x: .nan}, then: {}}\n", "functions[0].examples[0].given.x"},
-		{"cyclic_alias", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: &cyc [*cyc], then: {}}\n", ""},
+		{"cyclic_alias", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: &cyc [*cyc], then: {}}\n", "functions[0].examples[0].given[0]"},
+		{"cyclic_mapping_alias", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: &cyc {a: *cyc}, then: {}}\n", "functions[0].examples[0].given.a"},
+		{"explicit_int_tag_version", strings.Replace(base, "version: 1", "version: !!int foo", 1), "version"},
+		{"explicit_int_tag_float_version", strings.Replace(base, "version: 1", "version: !!int 1.0", 1), "version"},
+		{"explicit_bool_tag_nested", "contract: demo.fn\nkind: function\nversion: 1\nstatus: draft\npackage: internal/demo\nowner: P0-04\nsummary: Fn.\ninterface:\n  go: func F()\nfunctions:\n  - name: F\n    examples:\n      - {given: {x: !!bool maybe}, then: {}}\n", "functions[0].examples[0].given.x"},
+		{"invalid_binary_tag", strings.Replace(base, "summary: Demo.", "summary: !!binary notbase64!", 1), "summary"},
+		{"invalid_merge_scalar", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest:\n  <<: 123\nresponses: {}\n", "request"},
+		{"invalid_merge_alias_to_seq", "contract: api.x\nkind: endpoint\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Demo.\nrequest:\n  items: &s [{a: 1}]\n  <<: *s\nresponses: {}\n", "request"},
+		{"pkg_trailing_space", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/source \"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_leading_space", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \" internal/source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_embedded_space", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal /source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_dot_dot", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"../source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_dot_slash", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"./source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_inner_dot_dot", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/../source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_domain_prefix", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"github.com/example/pkg\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -638,8 +663,12 @@ func TestContractCheckScanBoundary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "contracts", "records", "records.draft.yaml"), []byte("not: a contract\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(repo, "contracts", "records", "sample.draft.yml"), []byte("not: a contract\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	valid := "contract: demo.data\nkind: data\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Data.\ndata:\n  - {name: id, type: string, required: true}\n"
-	if err := os.WriteFile(filepath.Join(repo, "contracts", "other", "valid.yaml"), []byte(valid), 0o600); err != nil {
+	validPath := filepath.Join(repo, "contracts", "other", "valid.yaml")
+	if err := os.WriteFile(validPath, []byte(valid), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -656,6 +685,11 @@ func TestContractCheckScanBoundary(t *testing.T) {
 	if code := run([]string{exitPath}, &stderr); code != 0 {
 		t.Fatalf("explicit abs exit-codes.yaml = %d, want 0\n%s", code, stderr.String())
 	}
+	// Passing the same file twice must deduplicate rather than report duplicate ID.
+	stderr.Reset()
+	if code := run([]string{validPath, filepath.Join("contracts", "other", "valid.yaml")}, &stderr); code != 0 {
+		t.Fatalf("repeated same file = %d, want 0\n%s", code, stderr.String())
+	}
 
 	sub := filepath.Join(repo, "tools", "sub")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -669,6 +703,88 @@ func TestContractCheckScanBoundary(t *testing.T) {
 		}
 	})
 
+	// Unlisted .yml flat map must fail both default scan and direct file arg.
+	t.Run("unlisted_yml_rejected", func(t *testing.T) {
+		ymlPath := filepath.Join(repo, "contracts", "other", "unknown.yml")
+		if err := os.WriteFile(ymlPath, []byte("success: 0\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Remove(ymlPath) })
+		var e bytes.Buffer
+		if code := run(nil, &e); code != 1 {
+			t.Fatalf("run(nil) with unknown.yml = %d, want 1\n%s", code, e.String())
+		}
+		e.Reset()
+		if code := run([]string{ymlPath}, &e); code != 1 {
+			t.Fatalf("direct unknown.yml = %d, want 1\n%s", code, e.String())
+		}
+	})
+
+	// Symlink pointing to exit-codes.yaml must NOT inherit the data-file skip.
+	t.Run("symlink_to_exit_codes_rejected", func(t *testing.T) {
+		link := filepath.Join(repo, "contracts", "other", "unlisted.yaml")
+		if err := os.Symlink(filepath.Join("..", "cli", "exit-codes.yaml"), link); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Remove(link) })
+		var e bytes.Buffer
+		if code := run(nil, &e); code != 1 {
+			t.Fatalf("run(nil) with symlinked exit-codes = %d, want 1\n%s", code, e.String())
+		}
+		e.Reset()
+		if code := run([]string{link}, &e); code != 1 {
+			t.Fatalf("direct symlinked exit-codes = %d, want 1\n%s", code, e.String())
+		}
+	})
+
+	// Symlinked directory arg pointing to contracts/cli must NOT skip exit-codes.yaml.
+	t.Run("symlink_dir_arg_rejected", func(t *testing.T) {
+		dirLink := filepath.Join(repo, "contracts", "otherdir")
+		if err := os.Symlink(filepath.Join("..", "contracts", "cli"), dirLink); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Remove(dirLink) })
+		var e bytes.Buffer
+		if code := run([]string{dirLink}, &e); code != 1 {
+			t.Fatalf("run(symlink dir) = %d, want 1\n%s", code, e.String())
+		}
+	})
+
+	// Nested symlink-to-root inside contracts/ must not spoof repoRel into dataFiles.
+	t.Run("symlink_loop_to_root_does_not_spoof", func(t *testing.T) {
+		loopLink := filepath.Join(repo, "contracts", "loop")
+		if err := os.Symlink(filepath.Join(".."), loopLink); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Remove(loopLink) })
+		var e bytes.Buffer
+		if code := run([]string{filepath.Join(loopLink, "contracts", "cli", "exit-codes.yaml")}, &e); code != 1 {
+			t.Fatalf("spoofed root symlink path = %d, want 1\n%s", code, e.String())
+		}
+	})
+
+	// Duplicate contract ID across two files must fail and name both files.
+	t.Run("duplicate_contract_id_rejected", func(t *testing.T) {
+		dup := strings.Replace(valid, "demo.data", "demo.shared", 1)
+		aPath := filepath.Join(repo, "contracts", "a.yaml")
+		bPath := filepath.Join(repo, "contracts", "b.yaml")
+		if err := os.WriteFile(aPath, []byte(dup), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(bPath, []byte(dup), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Remove(aPath); _ = os.Remove(bPath) })
+		var e bytes.Buffer
+		if code := run(nil, &e); code != 1 {
+			t.Fatalf("duplicate contract ID = %d, want 1\n%s", code, e.String())
+		}
+		out := e.String()
+		if !strings.Contains(out, "contracts/a.yaml") || !strings.Contains(out, "contracts/b.yaml") || !strings.Contains(out, "demo.shared") {
+			t.Fatalf("duplicate ID error must identify both files and ID, got:\n%s", out)
+		}
+	})
+
 	// Unlisted YAML without contract key must fail, even with the same basename elsewhere.
 	if err := os.WriteFile(filepath.Join(repo, "contracts", "other", "exit-codes.yaml"), []byte("success: 0\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -676,5 +792,13 @@ func TestContractCheckScanBoundary(t *testing.T) {
 	stderr.Reset()
 	if code := run(nil, &stderr); code != 1 {
 		t.Fatalf("unlisted YAML without contract key = %d, want 1\n%s", code, stderr.String())
+	}
+
+	// checkDepguard must also reject invalid package paths directly before probing.
+	for _, badPkg := range []string{"internal/source ", "../source", ""} {
+		errs, _ := checkDepguard(repo, "bad.yaml", &contract.Contract{Fields: map[string]any{"package": badPkg}}, nil, "example.com/demo")
+		if len(errs) == 0 {
+			t.Fatalf("checkDepguard accepted invalid package %q", badPkg)
+		}
 	}
 }

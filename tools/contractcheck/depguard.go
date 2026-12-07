@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/lookmanrays/purser/internal/contract"
 )
+
+var pkgPathRE = regexp.MustCompile(`^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*)*$`)
 
 type compiledRule struct {
 	name, mode     string
@@ -68,19 +71,15 @@ func loadDepguard(root string) ([]compiledRule, string, error) {
 	for name, r := range rawRules {
 		cr := compiledRule{name: name, mode: strings.ToLower(r.ListMode)}
 		for _, f := range r.Files {
-			neg := strings.HasPrefix(f, "!")
 			p := pathRepl.Replace(strings.TrimPrefix(f, "!"))
-			switch p {
-			case "$all":
-				p = "**/*.go"
-			case "$test":
-				p = "**/*_test.go"
+			if v, ok := map[string]string{"$all": "**/*.go", "$test": "**/*_test.go"}[p]; ok {
+				p = v
 			}
 			g, err := glob.Compile(p, '/')
 			if err != nil {
 				return nil, "", fmt.Errorf("depguard rule %s glob %q: %w", name, p, err)
 			}
-			if neg {
+			if strings.HasPrefix(f, "!") {
 				cr.negs = append(cr.negs, g)
 			} else {
 				cr.posGlobs = append(cr.posGlobs, g)
@@ -105,12 +104,11 @@ func expandPkgs(pkgs []string, stdCache *[]string) []string {
 			continue
 		}
 		if *stdCache == nil {
-			if b, err := exec.Command("go", "env", "GOROOT").Output(); err == nil {
-				entries, _ := os.ReadDir(filepath.Join(strings.TrimSpace(string(b)), "src"))
-				for _, e := range entries {
-					if e.IsDir() && !slices.Contains([]string{"cmd", "internal", "vendor", "testdata"}, e.Name()) {
-						*stdCache = append(*stdCache, e.Name())
-					}
+			b, _ := exec.Command("go", "env", "GOROOT").Output()
+			entries, _ := os.ReadDir(filepath.Join(strings.TrimSpace(string(b)), "src"))
+			for _, e := range entries {
+				if e.IsDir() && !slices.Contains([]string{"cmd", "internal", "vendor", "testdata"}, e.Name()) {
+					*stdCache = append(*stdCache, e.Name())
 				}
 			}
 		}
@@ -122,6 +120,9 @@ func expandPkgs(pkgs []string, stdCache *[]string) []string {
 
 func checkDepguard(root, path string, c *contract.Contract, rules []compiledRule, modPath string) (errs, warns []string) {
 	pkg, _ := c.Fields["package"].(string)
+	if !pkgPathRE.MatchString(pkg) {
+		return []string{fmt.Sprintf("invalid module-relative package path %q (in %s)", pkg, path)}, nil
+	}
 	contractImports := map[string]bool{}
 	raw, _ := c.Fields["allowed_imports"].([]any)
 	for _, item := range raw {
@@ -153,8 +154,8 @@ func checkDepguard(root, path string, c *contract.Contract, rules []compiledRule
 		}
 	}
 	slices.Sort(errs)
-	extras := extraInternalImports(active, modPath+"/internal", modPath, contractImports)
-	if slices.Sort(extras); len(extras) > 0 {
+	if extras := extraInternalImports(active, modPath+"/internal", modPath, contractImports); len(extras) > 0 {
+		slices.Sort(extras)
 		warns = append(warns, fmt.Sprintf("depguard allows more internal imports than contract (%s)", strings.Join(slices.Compact(extras), ", ")))
 	}
 	return slices.Compact(errs), warns
@@ -171,7 +172,7 @@ func extraInternalImports(active []compiledRule, internalPrefix, modPath string,
 	loBound, hiBound := internalPrefix+"/", prefixUpper(internalPrefix+"/")
 	pts := []string{loBound, hiBound}
 	for _, cr := range active {
-		for _, p := range append(slices.Clone(cr.allow), cr.deny...) {
+		for _, p := range slices.Concat(cr.allow, cr.deny) {
 			if exact, ok := strings.CutSuffix(p, "$"); ok {
 				pts = append(pts, exact, exact+"\x00")
 			} else {
