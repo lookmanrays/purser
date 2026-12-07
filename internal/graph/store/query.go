@@ -73,6 +73,10 @@ func edgeKindFilter(prefix string, kinds []EdgeKind) (string, []any) {
 	return " AND " + prefix + "kind IN (" + strings.Repeat(",?", len(kinds))[1:] + ")", args
 }
 
+func compareEdge(a, b Edge) int {
+	return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.To, b.To))
+}
+
 // Edges returns the selected incoming or outgoing edges of a node.
 func (s *Store) Edges(id string, d Direction, kinds ...EdgeKind) ([]Edge, error) {
 	pred, ok := map[Direction]string{Out: `from_id = ?`, In: `to_id = ?`, Both: `(from_id = ? OR to_id = ?)`}[d]
@@ -84,12 +88,22 @@ func (s *Store) Edges(id string, d Direction, kinds ...EdgeKind) ([]Edge, error)
 	if d == Both {
 		args = append([]any{id}, args...)
 	}
+	order := ""
+	if d == Out {
+		order = ` ORDER BY from_id COLLATE BINARY ASC, kind COLLATE BINARY ASC, to_id COLLATE BINARY ASC`
+	}
 	var out []Edge
-	return out, forEachRow(s, `SELECT from_id, to_id, kind, source, weight FROM edges WHERE `+pred+kc+` ORDER BY from_id COLLATE BINARY ASC, kind COLLATE BINARY ASC, to_id COLLATE BINARY ASC`, args, func(r *sql.Rows) error {
+	if err := forEachRow(s, `SELECT from_id, to_id, kind, source, weight FROM edges WHERE `+pred+kc+order, args, func(r *sql.Rows) error {
 		e, err := scanEdge(r)
 		out = append(out, e)
 		return err
-	})
+	}); err != nil {
+		return nil, err
+	}
+	if d != Out {
+		slices.SortFunc(out, compareEdge)
+	}
+	return out, nil
 }
 
 // Neighbors returns a bounded breadth-first neighborhood.
@@ -145,14 +159,12 @@ func (s *Store) Neighbors(id string, kinds []EdgeKind, depth, limit int) (Subgra
 				sub.Edges = append(sub.Edges, e)
 			}
 		}
-		slices.SortFunc(sub.Edges, func(a, b Edge) int {
-			return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.To, b.To))
-		})
+		slices.SortFunc(sub.Edges, compareEdge)
 		return nil
 	})
 }
 
 // Interface returns a package's exported signatures.
 func (s *Store) Interface(pkgID string) ([]Node, error) {
-	return s.queryNodes(`WITH ids(id) AS MATERIALIZED (SELECT d.to_id FROM edges c JOIN edges d ON d.from_id = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND d.kind = 'defines' UNION SELECT s.id FROM edges c JOIN nodes s ON s.owner = c.to_id WHERE c.from_id = ? AND c.kind = 'contains' AND s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 UNION SELECT c.to_id FROM edges c WHERE c.from_id = ? AND c.kind = 'contains') SELECT s.raw FROM ids CROSS JOIN nodes s ON s.id = ids.id WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`, pkgID, pkgID, pkgID)
+	return s.queryNodes(`WITH c(id) AS MATERIALIZED (SELECT to_id FROM edges WHERE from_id = ? AND kind = 'contains'), ids(id) AS MATERIALIZED (SELECT d.to_id FROM c CROSS JOIN edges d ON d.from_id = c.id WHERE d.kind = 'defines' UNION SELECT s.id FROM c CROSS JOIN nodes s ON s.owner = c.id WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 UNION SELECT id FROM c) SELECT s.raw FROM ids CROSS JOIN nodes s ON s.id = ids.id WHERE s.kind = 'symbol' AND s.exported = 1 AND s.has_sig = 1 ORDER BY s.name COLLATE BINARY ASC, s.id COLLATE BINARY ASC`, pkgID)
 }
