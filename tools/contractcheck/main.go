@@ -13,22 +13,58 @@ import (
 	"github.com/lookmanrays/purser/internal/contract"
 )
 
+var dataFiles = map[string]bool{"contracts/cli/exit-codes.yaml": true}
+
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
+
+func evalRel(root, path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	if r, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = r
+	}
+	if rel, err := filepath.Rel(root, abs); err == nil {
+		return filepath.ToSlash(rel)
+	}
+	return ""
+}
+
+func isSkipped(root, path string) bool {
+	return strings.HasSuffix(path, ".draft.yaml") || strings.HasSuffix(path, ".draft.md") || dataFiles[evalRel(root, path)]
+}
 
 func run(args []string, stderr io.Writer) int {
 	root, err := os.Getwd()
-	for ; err == nil; root = filepath.Dir(root) {
-		if _, e := os.Stat(filepath.Join(root, "go.mod")); e == nil || filepath.Dir(root) == root {
+	for err == nil {
+		if _, e := os.Stat(filepath.Join(root, "go.mod")); e == nil {
 			break
 		}
+		if p := filepath.Dir(root); p == root {
+			err = fmt.Errorf("go.mod not found")
+		} else {
+			root = p
+		}
 	}
-	if err == nil && len(args) == 0 {
-		args = []string{filepath.Join(root, "contracts")}
+	if err == nil {
+		if r, e := filepath.EvalSymlinks(root); e == nil {
+			root = r
+		}
+		if len(args) == 0 {
+			args = []string{filepath.Join(root, "contracts")}
+		}
 	}
 	var paths []string
 	for i := 0; err == nil && i < len(args); i++ {
-		err = filepath.WalkDir(args[i], func(p string, d fs.DirEntry, wErr error) error {
-			if wErr == nil && !d.IsDir() && (p == args[i] || (strings.HasSuffix(d.Name(), ".yaml") && !strings.HasSuffix(p, ".draft.yaml"))) {
+		arg := args[i]
+		if info, sErr := os.Stat(arg); sErr == nil && info.IsDir() {
+			if r, rErr := filepath.EvalSymlinks(arg); rErr == nil {
+				arg = r
+			}
+		}
+		err = filepath.WalkDir(arg, func(p string, d fs.DirEntry, wErr error) error {
+			if wErr == nil && !d.IsDir() && (p == arg || strings.HasSuffix(d.Name(), ".yaml")) && !isSkipped(root, p) {
 				paths = append(paths, p)
 			}
 			return wErr
@@ -46,18 +82,15 @@ func run(args []string, stderr io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
-		if strings.HasSuffix(path, ".draft.yaml") || strings.HasSuffix(path, ".draft.md") {
-			continue
-		}
 		if c, err := contract.Load(path); err != nil {
 			_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
 			code = 1
 		} else if c.Kind == "module" && len(rules) > 0 {
 			errs, warns := checkDepguard(root, path, c, rules, modPath)
-			if r, e := filepath.Rel(root, path); e == nil && !strings.HasPrefix(r, "..") {
-				path = r
+			rel := evalRel(root, path)
+			if rel == "" || strings.HasPrefix(rel, "..") {
+				rel = filepath.ToSlash(path)
 			}
-			rel := filepath.ToSlash(path)
 			for _, w := range warns {
 				_, _ = fmt.Fprintf(stderr, "warning: %s: %s\n", rel, w)
 			}

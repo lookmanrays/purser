@@ -293,7 +293,7 @@ linters:
           allow: [$gostd, example.com/demo/internal/target$, example.com/demo/internal/other$]
         r2:
           list-mode: strict
-          files: ["${config-path}/internal/source/source.go"]
+          files: ["${config-path}/internal/source/doc.go"]
           allow: [$gostd, example.com/demo/internal/target$]
 `,
 			allowedImp: "internal/target",
@@ -316,7 +316,7 @@ linters:
           allow: [$gostd, example.com/demo/internal/target$]
         r2:
           list-mode: strict
-          files: ["${config-path}/internal/source/source.go"]
+          files: ["${config-path}/internal/source/doc.go"]
           allow: [$gostd]
 `,
 			allowedImp: "internal/target",
@@ -334,7 +334,7 @@ linters:
       rules:
         src:
           list-mode: strict
-          files: ["${config-path}/internal/source/source.go"]
+          files: ["${config-path}/internal/source/doc.go"]
           allow: [$gostd]
           deny:
             - pkg: example.com/demo/internal/target
@@ -355,7 +355,7 @@ linters:
       rules:
         src:
           list-mode: strict
-          files: ["${config-path}/internal/source/source.go"]
+          files: ["${config-path}/internal/source/doc.go"]
           allow: [$gostd, example.com/demo/internal/target$]
           deny:
             - pkg: example.com/demo/internal
@@ -377,7 +377,7 @@ linters:
       rules:
         src:
           list-mode: strict
-          files: ["${config-path}/internal/source/source.go"]
+          files: ["${config-path}/internal/source/doc.go"]
           allow: [$gostd, example.com/demo/internal/target$]
           deny:
             - pkg: example.com/demo/internal/target$
@@ -411,7 +411,7 @@ linters:
 			wantWarn:   false,
 		},
 		{
-			name: "glob_char_class_matches_source",
+			name: "glob_char_class_matches_doc",
 			golangciYML: `version: "2"
 linters:
   default: none
@@ -421,7 +421,7 @@ linters:
       rules:
         src:
           list-mode: strict
-          files: ["${config-path}/internal/source/[s]ource.go"]
+          files: ["${config-path}/internal/source/[d]oc.go"]
           allow: [$gostd]
 `,
 			allowedImp: "internal/target",
@@ -439,7 +439,7 @@ linters:
       rules:
         src:
           list-mode: strict
-          files: ["${config-path}/internal/source/[^s]ource.go"]
+          files: ["${config-path}/internal/source/[^d]oc.go"]
           allow: [$gostd]
 `,
 			allowedImp: "internal/target",
@@ -447,7 +447,7 @@ linters:
 			wantExit:   1,
 		},
 		{
-			name: "glob_brace_alternation_matches_source",
+			name: "glob_brace_alternation_matches_doc",
 			golangciYML: `version: "2"
 linters:
   default: none
@@ -457,7 +457,7 @@ linters:
       rules:
         src:
           list-mode: strict
-          files: ["${config-path}/internal/source/{other,{sourc*,nope}}.go"]
+          files: ["${config-path}/internal/source/{other,{do*,nope}}.go"]
           allow: [$gostd]
 `,
 			allowedImp: "internal/target",
@@ -512,7 +512,7 @@ linters:
 			if tc.goImport == "example.com/demo/internal/target" {
 				srcCode = "package source\nimport \"example.com/demo/internal/target\"\nfunc F() { target.X() }\n"
 			}
-			if err := os.WriteFile(filepath.Join(repo, "internal", "source", "source.go"), []byte(srcCode), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(repo, "internal", "source", "doc.go"), []byte(srcCode), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			impLine := "allowed_imports: []\n"
@@ -559,7 +559,7 @@ linters:
 	}
 }
 
-func TestDepguardUnimplementedPackageGlobs(t *testing.T) {
+func TestDepguardProbeRuleMatching(t *testing.T) {
 	repo := t.TempDir()
 	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/demo\n\ngo 1.27\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -573,11 +573,19 @@ linters:
       rules:
         nested_brace:
           list-mode: strict
-          files: ["${config-path}/internal/unimpl/{other,{sourc*,nope}}.go"]
+          files: ["${config-path}/internal/unimpl/{other,{do*,nope}}.go", "!$test"]
           allow: [$gostd]
         neg_list:
           list-mode: strict
-          files: ["${config-path}/internal/neglist/[!x]*.go"]
+          files: ["${config-path}/internal/neglist/[!x]*.go", "!$test"]
+          allow: [$gostd]
+        excluded_doc:
+          list-mode: strict
+          files: ["${config-path}/internal/excluded/*.go", "!${config-path}/internal/excluded/doc.go"]
+          allow: [$gostd]
+        sub_tree:
+          list-mode: strict
+          files: ["${config-path}/internal/ops/**/*.go", "!$test"]
           allow: [$gostd]
 `
 	if err := os.WriteFile(filepath.Join(repo, ".golangci.yml"), []byte(yml), 0o600); err != nil {
@@ -587,9 +595,17 @@ linters:
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, pkg := range []string{"internal/unimpl", "internal/neglist"} {
-		cp := filepath.Join(repo, filepath.Base(pkg)+".yaml")
-		cy := "contract: demo." + filepath.Base(pkg) + "\nkind: module\nversion: 1\nstatus: draft\npackage: " + pkg + "\nlayer: tools\nallowed_imports: [internal/target]\nowner: P0-04\nsummary: Unimpl.\ninterface:\n  go: func F()\n"
+	for _, tc := range []struct {
+		pkg     string
+		wantErr bool
+	}{
+		{"internal/unimpl", true},
+		{"internal/neglist", true},
+		{"internal/ops/work", true},
+		{"internal/excluded", false},
+	} {
+		cp := filepath.Join(repo, filepath.Base(tc.pkg)+".yaml")
+		cy := "contract: demo." + filepath.Base(tc.pkg) + "\nkind: module\nversion: 1\nstatus: draft\npackage: " + tc.pkg + "\nlayer: tools\nallowed_imports: [internal/target]\nowner: P0-04\nsummary: Probe.\ninterface:\n  go: func F()\n"
 		if err := os.WriteFile(cp, []byte(cy), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -598,8 +614,67 @@ linters:
 			t.Fatal(err)
 		}
 		errs, _ := checkDepguard(repo, cp, c, rules, modPath)
-		if len(errs) == 0 {
-			t.Fatalf("expected depguard error for unimplemented package %s, got none", pkg)
+		if (len(errs) > 0) != tc.wantErr {
+			t.Fatalf("%s errs = %v, wantErr = %v", tc.pkg, errs, tc.wantErr)
 		}
+	}
+}
+
+func TestContractCheckScanBoundary(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/demo\n\ngo 1.27\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"contracts/cli", "contracts/records", "contracts/other"} {
+		if err := os.MkdirAll(filepath.Join(repo, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exitCodes := "success: 0\npending: 3\nrejected: 4\ninvalid_input: 2\nnot_found: 4\nbad_revision: 4\nid_conflict: 4\ninactive_assignment: 4\nunauthenticated: 5\nunavailable: 6\nintegrity_error: 7\nunsupported_version: 7\n"
+	exitPath := filepath.Join(repo, "contracts", "cli", "exit-codes.yaml")
+	if err := os.WriteFile(exitPath, []byte(exitCodes), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "contracts", "records", "records.draft.yaml"), []byte("not: a contract\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	valid := "contract: demo.data\nkind: data\nversion: 1\nstatus: draft\nowner: P0-04\nsummary: Data.\ndata:\n  - {name: id, type: string, required: true}\n"
+	if err := os.WriteFile(filepath.Join(repo, "contracts", "other", "valid.yaml"), []byte(valid), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(repo)
+	var stderr bytes.Buffer
+	if code := run(nil, &stderr); code != 0 {
+		t.Fatalf("run(nil) with exit-codes.yaml = %d, want 0\n%s", code, stderr.String())
+	}
+	stderr.Reset()
+	if code := run([]string{filepath.Join("contracts", "cli", "exit-codes.yaml")}, &stderr); code != 0 {
+		t.Fatalf("explicit relative exit-codes.yaml = %d, want 0\n%s", code, stderr.String())
+	}
+	stderr.Reset()
+	if code := run([]string{exitPath}, &stderr); code != 0 {
+		t.Fatalf("explicit abs exit-codes.yaml = %d, want 0\n%s", code, stderr.String())
+	}
+
+	sub := filepath.Join(repo, "tools", "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("subdir_cwd", func(t *testing.T) {
+		t.Chdir(sub)
+		var subErr bytes.Buffer
+		if code := run([]string{filepath.Join("..", "..", "contracts")}, &subErr); code != 0 {
+			t.Fatalf("subdir scan = %d, want 0\n%s", code, subErr.String())
+		}
+	})
+
+	// Unlisted YAML without contract key must fail, even with the same basename elsewhere.
+	if err := os.WriteFile(filepath.Join(repo, "contracts", "other", "exit-codes.yaml"), []byte("success: 0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	if code := run(nil, &stderr); code != 1 {
+		t.Fatalf("unlisted YAML without contract key = %d, want 1\n%s", code, stderr.String())
 	}
 }
