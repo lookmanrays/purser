@@ -21,9 +21,7 @@ func (g *Gate) checkPriorAccess(at store.Snapshot, receipt projection.Receipt, p
 	for _, entry := range p.Ops {
 		op, _ := entry.(map[string]any)
 		name, _ := op["op"].(string)
-		g.mu.RLock()
-		check, ok := g.ops[name].(PriorAccess)
-		g.mu.RUnlock()
+		check, ok := g.operator(name).(PriorAccess)
 		if !ok {
 			continue
 		}

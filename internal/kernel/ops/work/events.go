@@ -44,7 +44,7 @@ func (e *workEventEdit) apply(name string, data map[string]any) error {
 		}
 		e.addChild(id, data["parent"].(string))
 		return nil
-	case "CoverageSet":
+	case "CoverageSet", "WorkSpecSet":
 		return e.update(id, "WorkItem", fields)
 	case "WorkAssigned":
 		return e.assign(id, commitment, fields)
