@@ -63,8 +63,12 @@ interface:
     // rejecting verdict or waiver depends on (workview.reads). work.close and
     // work.accept record them in the ReadSet.
     func (v *View) Reads(workID string) []string
-    // Artifacts lists, sorted, the SHA-256 digests of artifact.bytes candidates in
-    // workID's outcome and its selected child outcomes (workview.artifacts).
+    // Artifacts lists, sorted and without duplicates, every SHA-256 digest workID's
+    // outcome rests on, recursively over its selected child outcomes
+    // (workview.artifacts): an artifact.bytes candidate's digest; for each
+    // obligation witness with evidence, the run's definition and environment
+    // digests and its observation's artifact digest; and each effect witness's
+    // observation artifact digest.
     func (v *View) Artifacts(workID string) []string
 
     type FrontierItem struct {
