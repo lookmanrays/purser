@@ -1,0 +1,71 @@
+{
+  "_comment": "array was recorded from gopls v0.24.0 over stdio in a temporary Go module example.com/lspfixture, with its source name and workspace URI normalized to main.go and file:///workspace. Other cases are hand-authored from LSP 3.18 and contracts/graph/lsp.yaml. No Python LSP reference exists.",
+  "cases": [
+    {
+      "name": "single",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/definition",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {
+              "uri": "file:///workspace/main.go",
+              "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}}
+            }
+          }
+        ]
+      ],
+      "want": [{"Path": "main.go", "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16}}],
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    },
+    {
+      "name": "array",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/definition",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": [
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}}
+              }
+            ]
+          }
+        ]
+      ],
+      "want": [{"Path": "main.go", "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16}}],
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    }
+  ]
+}

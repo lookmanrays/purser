@@ -1,0 +1,233 @@
+{
+  "_comment": "Hand-authored LSP wire exchanges and Go expectations from LSP 3.18 and contracts/graph/lsp.yaml. file:///workspace is replaced with the temporary workspace URI. No Python LSP reference exists.",
+  "cases": [
+    {
+      "name": "restart_success",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "action": "crash"
+          }
+        ],
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "result": [
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}}
+              },
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}}
+              }
+            ]
+          }
+        ]
+      ],
+      "want": [
+        {"Path": "main.go", "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16}},
+        {"Path": "main.go", "Range": {"StartLine": 4, "StartCol": 13, "EndLine": 4, "EndCol": 24}}
+      ],
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "includeDecl": true
+    },
+    {
+      "name": "restart_limit",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "action": "crash"
+          }
+        ],
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "action": "crash"
+          }
+        ]
+      ],
+      "error": {"Code": "server_crashed"},
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "includeDecl": true
+    },
+    {
+      "name": "timeout",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "action": "silence"
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "result": [
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}}
+              },
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}}
+              }
+            ]
+          }
+        ]
+      ],
+      "want": [
+        {"Path": "main.go", "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16}},
+        {"Path": "main.go", "Range": {"StartLine": 4, "StartCol": 13, "EndLine": 4, "EndCol": 24}}
+      ],
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "includeDecl": true,
+      "error": {"Code": "timeout"}
+    },
+    {
+      "name": "rpc_error",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "error": {"code": -32603, "message": "fixture RPC failure"}
+          },
+          {
+            "method": "textDocument/references",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "context": {"includeDeclaration": true}
+            },
+            "result": [
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}}
+              },
+              {
+                "uri": "file:///workspace/main.go",
+                "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}}
+              }
+            ]
+          }
+        ]
+      ],
+      "want": [
+        {"Path": "main.go", "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16}},
+        {"Path": "main.go", "Range": {"StartLine": 4, "StartCol": 13, "EndLine": 4, "EndCol": 24}}
+      ],
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "includeDecl": true,
+      "error": {"Code": "server_error", "RPCCode": -32603, "Message": "fixture RPC failure"}
+    },
+    {
+      "name": "close",
+      "sessions": [[{"method": "workspace/symbol", "params": {"query": "Credit"}, "result": []}]],
+      "want": [],
+      "query": "Credit"
+    }
+  ]
+}
