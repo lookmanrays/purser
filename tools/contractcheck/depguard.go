@@ -16,7 +16,7 @@ import (
 	"github.com/lookmanrays/purser/internal/contract"
 )
 
-var pkgPathRE = regexp.MustCompile(`^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*)*$`)
+var pkgPathRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]*(/[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*)*$`)
 
 type compiledRule struct {
 	name, mode     string

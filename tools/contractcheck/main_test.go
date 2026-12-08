@@ -115,7 +115,15 @@ func TestPublishedSchemaStandardDraft2020(t *testing.T) {
 	if err := sch.Validate(badMod); err == nil {
 		t.Fatal("standard Draft 2020-12 schema accepted module function without examples")
 	}
-	for _, badPkg := range []string{"internal/source ", " internal/source", "internal /source", "../source", "./source", ".", "..", "internal/../source", "/internal/source", "internal/source/", "internal//source", "github.com/example/pkg"} {
+	if docMap, ok := doc.(map[string]any); ok {
+		props, _ := docMap["properties"].(map[string]any)
+		pkgProp, _ := props["package"].(map[string]any)
+		if pat, _ := pkgProp["pattern"].(string); pat != pkgPathRE.String() {
+			t.Fatalf("schema package pattern %q != depguard pkgPathRE %q", pat, pkgPathRE.String())
+		}
+	}
+	badPkgs := []string{"internal/source ", " internal/source", "internal /source", "../source", "./source", ".", "..", "internal/../source", "/internal/source", "internal/source/", "internal//source", "github.com/example/pkg", "api.v1/sub", "-pkg", "-", "internal/-sub", "internal/-", "internal/math++", "internal/a~b"}
+	for _, badPkg := range badPkgs {
 		badPkgDoc := map[string]any{
 			"contract": "demo.mod", "kind": "module", "version": 1, "status": "draft",
 			"package": badPkg, "layer": "tools", "allowed_imports": []any{},
@@ -124,6 +132,26 @@ func TestPublishedSchemaStandardDraft2020(t *testing.T) {
 		}
 		if err := sch.Validate(badPkgDoc); err == nil {
 			t.Fatalf("standard Draft 2020-12 schema accepted invalid package %q", badPkg)
+		}
+	}
+	goodPkgs := []string{"a", "internal/a", "_internal/pkg_1", "internal/v1.0", "internal/sub-pkg"}
+	for _, goodPkg := range goodPkgs {
+		goodPkgDoc := map[string]any{
+			"contract": "demo.mod", "kind": "module", "version": 1, "status": "draft",
+			"package": goodPkg, "layer": "tools", "allowed_imports": []any{},
+			"owner": "P0-04", "summary": "Mod.",
+			"interface": map[string]any{"go": "func F()"},
+		}
+		if err := sch.Validate(goodPkgDoc); err != nil {
+			t.Fatalf("standard Draft 2020-12 schema rejected valid package %q: %v", goodPkg, err)
+		}
+	}
+	if _, err := exec.LookPath("node"); err == nil {
+		js := `const re = new RegExp(process.argv[1], "u");
+for (const p of ["a","internal/a","_internal/pkg_1","internal/v1.0","internal/sub-pkg"]) if (!re.test(p)) process.exit(2);
+for (const p of ["-pkg","-","internal/-sub","internal/-","api.v1/sub","internal/math++","internal/a~b","internal/.hidden","internal/a..b"]) if (re.test(p)) process.exit(3);`
+		if out, err := exec.CommandContext(t.Context(), "node", "-e", js, pkgPathRE.String()).CombinedOutput(); err != nil {
+			t.Fatalf("ECMA-262 node parity check failed: %v\n%s", err, out)
 		}
 	}
 }
@@ -239,6 +267,12 @@ func TestContractNegativeSpaceAndReviewCases(t *testing.T) {
 		{"pkg_dot_slash", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"./source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
 		{"pkg_inner_dot_dot", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/../source\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
 		{"pkg_domain_prefix", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"github.com/example/pkg\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_first_seg_dot", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"api.v1/sub\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_leading_dash_root", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"-pkg\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_leading_dash_segment", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/-sub\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_dash_only_segment", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/-\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_plus", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/math++\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
+		{"pkg_tilde", "contract: demo.mod\nkind: module\nversion: 1\nstatus: draft\npackage: \"internal/a~b\"\nlayer: tools\nallowed_imports: []\nowner: P0-04\nsummary: Mod.\ninterface:\n  go: func F()\n", "package"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -795,7 +829,7 @@ func TestContractCheckScanBoundary(t *testing.T) {
 	}
 
 	// checkDepguard must also reject invalid package paths directly before probing.
-	for _, badPkg := range []string{"internal/source ", "../source", ""} {
+	for _, badPkg := range []string{"internal/source ", "../source", "", "-pkg", "internal/-sub", "internal/-", "internal/math++"} {
 		errs, _ := checkDepguard(repo, "bad.yaml", &contract.Contract{Fields: map[string]any{"package": badPkg}}, nil, "example.com/demo")
 		if len(errs) == 0 {
 			t.Fatalf("checkDepguard accepted invalid package %q", badPkg)
