@@ -286,6 +286,17 @@ func mainRef(dir string) string {
 	return "main"
 }
 
+// branchBase is the merge base of main and HEAD: the main a branch last took.
+// Changes main made after that are not the branch's, so comparisons that ask
+// "did this branch change p" use this base rather than main's tip; otherwise a
+// docs-only advance of main shows up as an out-of-scope change on every branch.
+func branchBase(dir string) string {
+	if base, _ := runGitInDir(dir, "merge-base", mainRef(dir), "HEAD"); base != "" {
+		return base
+	}
+	return mainRef(dir)
+}
+
 func matchesAny(path string, patterns []string) bool {
 	for _, p := range patterns {
 		if m, _ := doublestar.Match(p, path); m {
@@ -354,15 +365,13 @@ func Scope(repoRoot, id, branch string) (violations []string, err error) {
 	}
 	base := "frozen/" + id
 	if !strings.HasPrefix(branch, "build/") {
-		if base, _ = runGitInDir(repoRoot, "merge-base", mainRef(repoRoot), "HEAD"); base == "" {
-			base = mainRef(repoRoot)
-		}
+		base = branchBase(repoRoot)
 	}
 	out, err := runGitInDir(repoRoot, "diff", "--name-status", "-M", base, "HEAD")
 	if err != nil {
 		return nil, err
 	}
-	mainChanged := diffPaths(repoRoot, mainRef(repoRoot))
+	mainChanged := diffPaths(repoRoot, branchBase(repoRoot))
 	isBuild := strings.HasPrefix(branch, "build/")
 	for _, line := range strings.Split(out, "\n") {
 		parts := strings.Split(strings.TrimSpace(line), "\t")
@@ -400,8 +409,8 @@ func Frozen(repoRoot, id string) (v []string, err error) {
 			v = append(v, "frozen test modified relative to frozen/"+id+": "+p)
 		}
 	}
-	mainDiff := diffPaths(repoRoot, mainRef(repoRoot))
-	added := addedPaths(repoRoot, mainRef(repoRoot))
+	mainDiff := diffPaths(repoRoot, branchBase(repoRoot))
+	added := addedPaths(repoRoot, branchBase(repoRoot))
 	for _, d := range []string{"docs/packages", "tools/briefcheck/testdata/fixtures/repo/docs/packages"} {
 		entries, _ := os.ReadDir(filepath.Join(repoRoot, d))
 		for _, e := range entries {
@@ -432,19 +441,20 @@ func Contracts(repoRoot, id, branch string) (violations []string, err error) {
 	if err != nil || b.ContractChange {
 		return nil, err
 	}
-	base := mainRef(repoRoot)
+	base := branchBase(repoRoot)
 	if strings.HasPrefix(branch, "build/") {
 		base = "frozen/" + id
 	}
 	out, err := runGitInDir(repoRoot, "diff", "--name-only", base, "HEAD", "--", "contracts/")
 	if err != nil {
-		out, err = runGitInDir(repoRoot, "diff", "--name-only", mainRef(repoRoot), "HEAD", "--", "contracts/")
+		out, err = runGitInDir(repoRoot, "diff", "--name-only", branchBase(repoRoot), "HEAD", "--", "contracts/")
 	}
 	// A build branch merges main, so it inherits contract changes approved on
-	// main after the freeze. Report only files that also differ from main.
+	// main after the freeze. Report only files the branch itself changed since
+	// the main it last took.
 	var differsFromMain map[string]bool
-	if base != mainRef(repoRoot) {
-		if onMain, mainErr := runGitInDir(repoRoot, "diff", "--name-only", mainRef(repoRoot), "HEAD", "--", "contracts/"); mainErr == nil {
+	if strings.HasPrefix(branch, "build/") {
+		if onMain, mainErr := runGitInDir(repoRoot, "diff", "--name-only", branchBase(repoRoot), "HEAD", "--", "contracts/"); mainErr == nil {
 			differsFromMain = make(map[string]bool)
 			for _, f := range strings.Fields(onMain) {
 				differsFromMain[f] = true
