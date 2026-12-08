@@ -178,7 +178,7 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-04b | Work events | Reducers for every work event; golden work replay | Codex | Antigravity | M | P1-02p |
 | P1-04c | Work operators | Work, result, obligation, run, observation and evidence operators (producer is never observer); `work.spec` | Codex | Antigravity | M | P1-04a, P1-04b |
 | P1-04d | Read conflicts before lifecycle rejections | A registered operator's rejection after it recorded reads yields to read conflicts, as in the reference | Codex | Codex (second thread) | S | P1-08g, P1-04c |
-| P1-04e | Reads on the committed start | Registered operators' reads come from the committed start, as the reference's read_set does | Codex | Codex (second thread) | S | P1-04d, P1-05 |
+| P1-04e | Admission phases on the committed start | Validate every op on the committed start, check conflicts, then apply, as the reference's gate.decide does | Codex | Codex (second thread) | S | P1-04d, P1-05 |
 | P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-04d, P1-06 |
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
