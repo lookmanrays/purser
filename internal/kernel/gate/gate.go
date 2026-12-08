@@ -123,10 +123,6 @@ func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bo
 			return nil, err
 		}
 		t := Tentative{s.Projection, s.Revision, at, b, p.Commitment, g.opts.Artifacts, len(p.Ops)}
-		staged := stagedArtifacts{ArtifactStore: t.Artifacts, blobs: make(map[string][]byte)}
-		if t.Artifacts != nil {
-			t.Artifacts = &staged
-		}
 		out, err := g.evaluate(t, &a)
 		if err != nil {
 			return nil, err
@@ -134,17 +130,11 @@ func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bo
 		events, disposition, code, details := out.Events, "admitted", "ok", a.details
 		switch {
 		case out.Rejection != nil:
-			staged.blobs = nil
 			events, disposition, code, details = nil, "rejected", out.Rejection.Code, out.Rejection.Details
 		case out.Pending != nil:
 			events = append(events, out.Pending.Events...)
 			disposition, code = "pending", "needs_principal"
 			details = map[string]any{"approval_id": out.Pending.ApprovalID}
-		}
-		for digest, data := range staged.blobs {
-			if _, err := staged.ArtifactStore.Put(data); err != nil {
-				return nil, fmt.Errorf("publish artifact %s: %w", digest, err)
-			}
 		}
 		return append(events, receiptEvent(b.ActorID, p.ProposalID, digest, disposition, code, details)), nil
 	})
@@ -194,7 +184,8 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 		return reject("forbidden"), nil
 	}
 	reads := ReadSet{base: p.BaseRevision}
-	// Keep the prefix so earlier custom operators can report validation failures.
+	// Keep the validated prefix so an earlier custom Apply can report a
+	// validation rejection before the first failure found in this scan.
 	ops := make([]Operator, 0, len(p.Ops))
 	hasCustom := false
 	var validationCode string
