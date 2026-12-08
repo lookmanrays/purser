@@ -420,8 +420,10 @@ func Frozen(repoRoot, id string) (v []string, err error) {
 					for _, p := range mainDiff {
 						// A new file under this package's own tests_frozen was compared
 						// with frozen/<id> above; another brief's broad glob does not
-						// claim it. Files that already exist on main stay protected.
-						if added[p] && matchesAny(p, b.TestsFrozen) {
+						// claim it. Files that already exist on main stay protected,
+						// unless this brief names the exact path in tests_frozen: an
+						// explicit, reviewed amendment that this package now freezes.
+						if added[p] && matchesAny(p, b.TestsFrozen) || slices.Contains(b.TestsFrozen, p) {
 							continue
 						}
 						if matchesAny(p, ob.TestsFrozen) {
