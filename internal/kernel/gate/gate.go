@@ -184,41 +184,31 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 		return reject("forbidden"), nil
 	}
 	reads := ReadSet{base: p.BaseRevision}
-	// Keep the validated prefix so an earlier custom Apply can report a
-	// validation rejection before the first failure found in this scan.
-	ops := make([]Operator, 0, len(p.Ops))
+	ops := make([]Operator, len(p.Ops))
 	hasCustom := false
-	var validationCode string
-	for _, entry := range p.Ops {
+	for i, entry := range p.Ops {
 		op, _ := entry.(map[string]any)
 		name, ok := op["op"].(string)
 		if !ok {
-			validationCode = "invalid_op"
-			break
+			return reject("invalid_op"), nil
 		}
 		if (name == authorizeEffect || name == "grant.request") && t.OpCount != 1 {
-			validationCode = "invalid_op"
-			break
+			return reject("invalid_op"), nil
 		}
 		impl := g.operator(name)
 		if impl == nil {
-			validationCode = "unknown_op"
-			break
+			return reject("unknown_op"), nil
 		}
 		if m, ok := impl.(m1Operator); ok {
 			if code := m.validate(t, op, len(p.Ops), &reads); code != "" {
-				validationCode = code
-				break
+				return reject(code), nil
 			}
 			m.request = a
 			impl = m
 		} else {
 			hasCustom = true
 		}
-		ops = append(ops, impl)
-	}
-	if !hasCustom && validationCode != "" {
-		return reject(validationCode), nil
+		ops[i] = impl
 	}
 
 	start := t.Projection
@@ -265,9 +255,6 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 				t = next
 			}
 		}
-	}
-	if validationCode != "" {
-		return reject(validationCode), nil
 	}
 	if hasCustom {
 		if rejection := reads.rejection(start, t.Commitment, maskForeign); rejection != nil {
