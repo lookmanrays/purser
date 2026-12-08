@@ -8,6 +8,12 @@ import (
 	"unicode/utf16"
 )
 
+var langByExt = map[string]string{
+	".go": "go", ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+	".tsx": "typescriptreact", ".js": "javascript", ".mjs": "javascript",
+	".cjs": "javascript", ".jsx": "javascriptreact", ".py": "python",
+}
+
 func resolvePath(root, path string) string {
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path)
@@ -29,24 +35,10 @@ func uriToPath(rawURI string) string {
 		return rawURI
 	}
 	p := u.Path
-	// Handle Windows-style /C:/... paths safely if encountered.
 	if len(p) >= 3 && p[0] == '/' && p[2] == ':' {
 		p = p[1:]
 	}
 	return filepath.FromSlash(p)
-}
-
-var langByExt = map[string]string{
-	".go":  "go",
-	".ts":  "typescript",
-	".mts": "typescript",
-	".cts": "typescript",
-	".tsx": "typescriptreact",
-	".js":  "javascript",
-	".mjs": "javascript",
-	".cjs": "javascript",
-	".jsx": "javascriptreact",
-	".py":  "python",
 }
 
 func languageID(path string) string {
@@ -56,13 +48,9 @@ func languageID(path string) string {
 	return "plaintext"
 }
 
-type lineCache struct {
-	files map[string][]string
-}
+type lineCache struct{ files map[string][]string }
 
-func newLineCache() *lineCache {
-	return &lineCache{files: make(map[string][]string)}
-}
+func newLineCache() *lineCache { return &lineCache{files: make(map[string][]string)} }
 
 func splitLines(content string) []string {
 	lines := strings.Split(content, "\n")
@@ -86,20 +74,20 @@ func (c *lineCache) linesForPath(path string) []string {
 	return lines
 }
 
-func byteToUTF16(line string, byteCol int) int {
-	if byteCol <= 0 {
-		return 0
+func runeUTF16Len(r rune) int {
+	if n := utf16.RuneLen(r); n > 0 {
+		return n
 	}
+	return 1
+}
+
+func byteToUTF16(line string, byteCol int) int {
 	u16 := 0
 	for i, r := range line {
 		if i >= byteCol {
 			break
 		}
-		if n := utf16.RuneLen(r); n > 0 {
-			u16 += n
-		} else {
-			u16++
-		}
+		u16 += runeUTF16Len(r)
 	}
 	return u16
 }
@@ -110,14 +98,8 @@ func utf16ToByte(line string, utf16Col int) int {
 	}
 	u16 := 0
 	for i, r := range line {
-		if u16 >= utf16Col {
-			return i
-		}
-		n := utf16.RuneLen(r)
-		if n < 0 {
-			n = 1
-		}
-		if u16+n > utf16Col {
+		n := runeUTF16Len(r)
+		if u16 >= utf16Col || u16+n > utf16Col {
 			return i
 		}
 		u16 += n
@@ -129,8 +111,7 @@ func (c *lineCache) toLSPPosition(path string, line, col int) (lspPosition, erro
 	if line < 1 || col < 0 {
 		return lspPosition{}, clientError("server_error", "invalid 1-based line or negative column")
 	}
-	lines := c.linesForPath(path)
-	char := col
+	lines, char := c.linesForPath(path), col
 	if line-1 < len(lines) {
 		char = byteToUTF16(lines[line-1], col)
 	}
@@ -139,18 +120,14 @@ func (c *lineCache) toLSPPosition(path string, line, col int) (lspPosition, erro
 
 func (c *lineCache) fromLSPRange(path string, r lspRange) struct{ StartLine, StartCol, EndLine, EndCol int } {
 	lines := c.linesForPath(path)
-	startCol := r.Start.Character
-	if r.Start.Line >= 0 && r.Start.Line < len(lines) {
-		startCol = utf16ToByte(lines[r.Start.Line], r.Start.Character)
-	}
-	endCol := r.End.Character
-	if r.End.Line >= 0 && r.End.Line < len(lines) {
-		endCol = utf16ToByte(lines[r.End.Line], r.End.Character)
+	conv := func(p lspPosition) int {
+		if p.Line >= 0 && p.Line < len(lines) {
+			return utf16ToByte(lines[p.Line], p.Character)
+		}
+		return p.Character
 	}
 	return struct{ StartLine, StartCol, EndLine, EndCol int }{
-		StartLine: r.Start.Line + 1,
-		StartCol:  startCol,
-		EndLine:   r.End.Line + 1,
-		EndCol:    endCol,
+		StartLine: r.Start.Line + 1, StartCol: conv(r.Start),
+		EndLine: r.End.Line + 1, EndCol: conv(r.End),
 	}
 }

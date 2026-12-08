@@ -14,8 +14,7 @@ import (
 
 // Client provides queries for a language server.
 type Client struct {
-	cfg Config
-
+	cfg      Config
 	mu       sync.Mutex
 	closed   bool
 	crashed  bool
@@ -37,35 +36,26 @@ func Start(_ context.Context, cfg Config) (*Client, error) {
 		return nil, clientError("server_crashed", err.Error())
 	}
 	copied := cfg
-	copied.Command = slices.Clone(cfg.Command)
-	copied.Root = absRoot
+	copied.Command, copied.Root = slices.Clone(cfg.Command), absRoot
 	return &Client{cfg: copied}, nil
 }
 
 // Definition finds the definitions at a position.
 func (c *Client) Definition(ctx context.Context, path string, line, col int) ([]Location, error) {
-	raw, cache, err := c.docCall(ctx, path, line, col, "textDocument/definition", func(uri string, pos lspPosition) any {
-		return textDocumentPositionParams{TextDocument: textDocumentIdentifier{URI: uri}, Position: pos}
-	})
-	if err != nil {
-		return nil, err
-	}
-	locs, err := decodeLocations(raw, cache)
-	if err != nil {
-		return nil, clientError("server_error", err.Error())
-	}
-	return locs, nil
+	return c.docLocations(ctx, path, line, col, "textDocument/definition", docPosParams)
 }
 
 // References finds the references at a position.
 func (c *Client) References(ctx context.Context, path string, line, col int, includeDecl bool) ([]Location, error) {
-	raw, cache, err := c.docCall(ctx, path, line, col, "textDocument/references", func(uri string, pos lspPosition) any {
-		return referenceParams{
-			TextDocument: textDocumentIdentifier{URI: uri},
-			Position:     pos,
-			Context:      referenceContext{IncludeDeclaration: includeDecl},
-		}
+	return c.docLocations(ctx, path, line, col, "textDocument/references", func(uri string, pos lspPosition) map[string]any {
+		p := docPosParams(uri, pos)
+		p["context"] = map[string]bool{"includeDeclaration": includeDecl}
+		return p
 	})
+}
+
+func (c *Client) docLocations(ctx context.Context, path string, line, col int, method string, paramsFn func(string, lspPosition) map[string]any) ([]Location, error) {
+	raw, cache, err := c.docCall(ctx, path, line, col, method, paramsFn)
 	if err != nil {
 		return nil, err
 	}
@@ -78,9 +68,7 @@ func (c *Client) References(ctx context.Context, path string, line, col int, inc
 
 // Hover returns the hover text at a position.
 func (c *Client) Hover(ctx context.Context, path string, line, col int) (string, error) {
-	raw, _, err := c.docCall(ctx, path, line, col, "textDocument/hover", func(uri string, pos lspPosition) any {
-		return textDocumentPositionParams{TextDocument: textDocumentIdentifier{URI: uri}, Position: pos}
-	})
+	raw, _, err := c.docCall(ctx, path, line, col, "textDocument/hover", docPosParams)
 	if err != nil {
 		return "", err
 	}
@@ -95,7 +83,7 @@ func (c *Client) Hover(ctx context.Context, path string, line, col int) (string,
 func (c *Client) WorkspaceSymbols(ctx context.Context, query string) ([]Symbol, error) {
 	var raw json.RawMessage
 	err := c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
-		return s.call(callCtx, "workspace/symbol", workspaceSymbolParams{Query: query}, &raw)
+		return s.call(callCtx, "workspace/symbol", map[string]string{"query": query}, &raw)
 	})
 	if err != nil {
 		return nil, err
@@ -121,10 +109,7 @@ func (c *Client) Rename(ctx context.Context, path string, line, col int, newName
 		}
 		if s.supportsPR {
 			var prepRaw json.RawMessage
-			if err := s.call(callCtx, "textDocument/prepareRename", textDocumentPositionParams{
-				TextDocument: textDocumentIdentifier{URI: uri},
-				Position:     pos,
-			}, &prepRaw); err != nil {
+			if err := s.call(callCtx, "textDocument/prepareRename", docPosParams(uri, pos), &prepRaw); err != nil {
 				return err
 			}
 			ok, err := isPrepareRenameOK(prepRaw)
@@ -135,11 +120,9 @@ func (c *Client) Rename(ctx context.Context, path string, line, col int, newName
 				return clientError("rename_rejected", fmt.Sprintf("rename rejected at %s:%d:%d", path, line, col))
 			}
 		}
-		return s.call(callCtx, "textDocument/rename", renameParams{
-			TextDocument: textDocumentIdentifier{URI: uri},
-			Position:     pos,
-			NewName:      newName,
-		}, &raw)
+		p := docPosParams(uri, pos)
+		p["newName"] = newName
+		return s.call(callCtx, "textDocument/rename", p, &raw)
 	})
 	if err != nil {
 		return nil, err
@@ -171,7 +154,7 @@ func (c *Client) Close() error {
 	return s.shutdown()
 }
 
-func (c *Client) docCall(ctx context.Context, path string, line, col int, method string, paramsFn func(string, lspPosition) any) (json.RawMessage, *lineCache, error) {
+func (c *Client) docCall(ctx context.Context, path string, line, col int, method string, paramsFn func(string, lspPosition) map[string]any) (json.RawMessage, *lineCache, error) {
 	absPath, pos, cache, err := c.preparePosition(path, line, col)
 	if err != nil {
 		return nil, nil, err
@@ -194,10 +177,7 @@ func (c *Client) preparePosition(path string, line, col int) (string, lspPositio
 	absPath := resolvePath(c.cfg.Root, path)
 	cache := newLineCache()
 	pos, err := cache.toLSPPosition(absPath, line, col)
-	if err != nil {
-		return "", lspPosition{}, nil, err
-	}
-	return absPath, pos, cache, nil
+	return absPath, pos, cache, err
 }
 
 func (c *Client) callContext(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -213,14 +193,13 @@ func (c *Client) callContext(ctx context.Context) (context.Context, context.Canc
 func (c *Client) callWithRetry(ctx context.Context, fn func(context.Context, *session) error) error {
 	for {
 		s, err := c.ensureSession(ctx)
-		if err != nil {
-			return err
-		}
-		callCtx, cancel := c.callContext(ctx)
-		err = fn(callCtx, s)
-		cancel()
 		if err == nil {
-			return nil
+			callCtx, cancel := c.callContext(ctx)
+			err = fn(callCtx, s)
+			cancel()
+			if err == nil {
+				return nil
+			}
 		}
 		if mapped := mapCallError(err); mapped != nil {
 			return mapped
@@ -260,31 +239,18 @@ func (c *Client) ensureSession(ctx context.Context) (*session, error) {
 		if !c.sess.disconnected() {
 			return c.sess, nil
 		}
-		c.sess.stop(false)
-		c.sess = nil
-		if c.restarts >= 1 {
-			c.crashed = true
+		if !c.recordCrashLocked(c.sess) {
 			return nil, clientError("server_crashed", "language server exited twice")
 		}
-		c.restarts++
 	}
-	for {
-		initCtx, cancel := c.callContext(ctx)
-		s, err := startSession(initCtx, c.cfg)
-		cancel()
-		if err == nil {
-			c.sess = s
-			return s, nil
-		}
-		if mapped := mapCallError(err); mapped != nil {
-			return nil, mapped
-		}
-		if c.restarts >= 1 {
-			c.crashed = true
-			return nil, clientError("server_crashed", err.Error())
-		}
-		c.restarts++
+	initCtx, cancel := c.callContext(ctx)
+	defer cancel()
+	s, err := startSession(initCtx, c.cfg)
+	if err != nil {
+		return nil, err
 	}
+	c.sess = s
+	return s, nil
 }
 
 func (c *Client) handleCrash(s *session) bool {
@@ -293,7 +259,11 @@ func (c *Client) handleCrash(s *session) bool {
 	if c.closed {
 		return false
 	}
-	if c.sess == s {
+	return c.recordCrashLocked(s)
+}
+
+func (c *Client) recordCrashLocked(s *session) bool {
+	if s != nil && c.sess == s {
 		c.sess = nil
 		s.stop(false)
 	}

@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -32,13 +33,10 @@ func (s stdioStream) Read(p []byte) (int, error)  { return s.r.Read(p) }
 func (s stdioStream) Write(p []byte) (int, error) { return s.w.Write(p) }
 func (s stdioStream) Close() error                { return errors.Join(s.w.Close(), s.r.Close()) }
 
-type discardLogger struct{}
+type discardHandler struct{}
 
-func (discardLogger) Printf(string, ...any) {}
-
-type serverHandler struct{}
-
-func (serverHandler) Handle(ctx context.Context, conn *jsonrpc2.Conn, req *jsonrpc2.Request) {
+func (discardHandler) Printf(string, ...any) {}
+func (discardHandler) Handle(ctx context.Context, conn *jsonrpc2.Conn, req *jsonrpc2.Request) {
 	if !req.Notif {
 		_ = conn.Reply(ctx, req.ID, nil)
 	}
@@ -46,8 +44,7 @@ func (serverHandler) Handle(ctx context.Context, conn *jsonrpc2.Conn, req *jsonr
 
 func startSession(initCtx context.Context, cfg Config) (*session, error) {
 	cmd := exec.Command(cfg.Command[0], cfg.Command[1:]...)
-	cmd.Dir = cfg.Root
-	cmd.Stderr = io.Discard
+	cmd.Dir, cmd.Stderr = cfg.Root, io.Discard
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -62,21 +59,29 @@ func startSession(initCtx context.Context, cfg Config) (*session, error) {
 	conn := jsonrpc2.NewConn(
 		context.Background(),
 		jsonrpc2.NewBufferedStream(stdioStream{r: stdout, w: stdin}, jsonrpc2.VSCodeObjectCodec{}),
-		jsonrpc2.AsyncHandler(serverHandler{}),
-		jsonrpc2.SetLogger(discardLogger{}),
+		jsonrpc2.AsyncHandler(discardHandler{}),
+		jsonrpc2.SetLogger(discardHandler{}),
 	)
-	s := &session{
-		cmd:    cmd,
-		conn:   conn,
-		opened: make(map[string]bool),
-	}
+	s := &session{cmd: cmd, conn: conn, opened: make(map[string]bool)}
 	rootURI := pathToURI(cfg.Root)
-	var initRes initializeResult
-	params := initializeParams{
-		ProcessID:        os.Getpid(),
-		RootURI:          rootURI,
-		WorkspaceFolders: []workspaceFolder{{URI: rootURI, Name: filepath.Base(cfg.Root)}},
-		Capabilities:     clientCapabilities(),
+	var initRes struct {
+		Capabilities struct {
+			RenameProvider json.RawMessage `json:"renameProvider"`
+		}
+	}
+	params := map[string]any{
+		"processId":        os.Getpid(),
+		"rootUri":          rootURI,
+		"workspaceFolders": []map[string]string{{"uri": rootURI, "name": filepath.Base(cfg.Root)}},
+		"capabilities": map[string]any{
+			"general": map[string]any{"positionEncodings": []string{"utf-16"}},
+			"textDocument": map[string]any{
+				"hover":      map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
+				"definition": map[string]any{}, "references": map[string]any{},
+				"rename": map[string]any{"prepareSupport": true},
+			},
+			"workspace": map[string]any{"symbol": map[string]any{}},
+		},
 	}
 	if err := s.call(initCtx, "initialize", params, &initRes); err != nil {
 		s.stop(true)
@@ -98,7 +103,7 @@ func (s *session) call(ctx context.Context, method string, params, result any) e
 	}
 	err = waiter.Wait(ctx, result)
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		_ = s.conn.Notify(context.Background(), "$/cancelRequest", cancelParams{ID: id.Num})
+		_ = s.conn.Notify(context.Background(), "$/cancelRequest", map[string]uint64{"id": id.Num})
 	}
 	return err
 }
@@ -115,12 +120,9 @@ func (s *session) ensureOpened(ctx context.Context, absPath string, cache *lineC
 	}
 	text := string(data)
 	cache.files[absPath] = splitLines(text)
-	err = s.conn.Notify(ctx, "textDocument/didOpen", didOpenParams{
-		TextDocument: textDocumentItem{
-			URI:        pathToURI(absPath),
-			LanguageID: languageID(absPath),
-			Version:    1,
-			Text:       text,
+	err = s.conn.Notify(ctx, "textDocument/didOpen", map[string]any{
+		"textDocument": map[string]any{
+			"uri": pathToURI(absPath), "languageId": languageID(absPath), "version": 1, "text": text,
 		},
 	})
 	if err != nil {
@@ -159,13 +161,11 @@ func (s *session) stop(force bool) {
 func (s *session) shutdown() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 1200*time.Millisecond)
 	defer cancel()
-	var shutdownErr error
+	var err error
 	if !s.disconnected() {
-		if err := s.call(ctx, "shutdown", nil, nil); err != nil {
-			shutdownErr = err
-		}
-		if err := s.conn.Notify(ctx, "exit", nil); err != nil && shutdownErr == nil {
-			shutdownErr = err
+		err = s.call(ctx, "shutdown", nil, nil)
+		if exitErr := s.conn.Notify(ctx, "exit", nil); err == nil {
+			err = exitErr
 		}
 	}
 	select {
@@ -174,12 +174,16 @@ func (s *session) shutdown() error {
 		_ = s.cmd.Wait()
 	case <-time.After(1500 * time.Millisecond):
 		s.stop(true)
-		if shutdownErr == nil {
-			shutdownErr = clientError("timeout", "server did not exit within timeout")
+		if err == nil {
+			err = clientError("timeout", "server did not exit within timeout")
 		}
 	}
-	if shutdownErr != nil {
-		return clientError("server_crashed", shutdownErr.Error())
+	if err != nil {
+		var lspErr *Error
+		if errors.As(err, &lspErr) {
+			return err
+		}
+		return clientError("server_crashed", err.Error())
 	}
 	return nil
 }
