@@ -3,26 +3,31 @@ package lsp_test
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lookmanrays/purser/internal/kernel/codec"
 )
 
 const fixtureServerArg = "--p204-fixture-server"
 
+// Re-encoding a script must preserve absent fields and explicit null replies.
 type exchange struct {
 	Method string          `json:"method"`
-	Params json.RawMessage `json:"params"`
-	Result json.RawMessage `json:"result"`
-	Error  json.RawMessage `json:"error"`
-	Action string          `json:"action"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  json.RawMessage `json:"error,omitempty"`
+	Action string          `json:"action,omitempty"`
 }
 
 type fixtureRequest struct {
@@ -44,6 +49,83 @@ func TestMain(m *testing.M) {
 		os.Exit(runFixtureServer(os.Args[2], os.Args[3]))
 	}
 	os.Exit(m.Run())
+}
+
+// TestFixtureServerScriptRoundTrip exercises the script encoding and server
+// subprocess without calling the client stubs.
+func TestFixtureServerScriptRoundTrip(t *testing.T) {
+	defer guard(t)
+	sessions := decodeFixture[[][]exchange](t, []byte(`[[
+		{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///workspace/main.go"}}},
+		{"method":"textDocument/hover","result":null},
+		{"method":"textDocument/references","error":{"code":-32603,"message":"fixture RPC failure"}},
+		{"method":"textDocument/references","action":"silence"},
+		{"method":"textDocument/references","action":"crash"}
+	]]`))
+	script, err := json.Marshal(sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	scriptPath := filepath.Join(dir, "server-script.json")
+	logPath := filepath.Join(dir, "server.log")
+	writeFile(t, scriptPath, script)
+
+	var input strings.Builder
+	for _, payload := range []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}`,
+		`{"jsonrpc":"2.0","method":"initialized","params":{}}`,
+		`{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///workspace/main.go","languageId":"go","version":1,"text":"package main"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"textDocument/hover"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"textDocument/references"}`,
+		`{"jsonrpc":"2.0","id":4,"method":"textDocument/references"}`,
+		`{"jsonrpc":"2.0","id":5,"method":"textDocument/references"}`,
+	} {
+		fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(payload), payload)
+	}
+
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, executable, fixtureServerArg, scriptPath, logPath)
+	cmd.Stdin = strings.NewReader(input.String())
+	output, err := cmd.Output()
+	var status *exec.ExitError
+	if !errors.As(err, &status) {
+		t.Fatalf("fixture process error = %v, want scripted crash", err)
+	}
+	if status.ExitCode() != 17 {
+		t.Fatalf("fixture process error = %v: %s", err, status.Stderr)
+	}
+
+	reader := bufio.NewReader(bytes.NewReader(output))
+	readResponse := func(id string) fixtureResponse {
+		t.Helper()
+		payload, err := readFrame(reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply := decodeFixture[fixtureResponse](t, payload)
+		if reply.Version != "2.0" || string(reply.ID) != id {
+			t.Fatalf("unexpected response for request %s: %s", id, payload)
+		}
+		return reply
+	}
+	if reply := readResponse("1"); reply.Result == nil || reply.Error != nil {
+		t.Fatalf("initialize envelope has result %s and error %s", reply.Result, reply.Error)
+	}
+	if reply := readResponse("2"); string(reply.Result) != "null" || reply.Error != nil {
+		t.Fatalf("explicit null reply has result %s and error %s", reply.Result, reply.Error)
+	}
+	if reply := readResponse("3"); reply.Result != nil || string(reply.Error) != `{"code":-32603,"message":"fixture RPC failure"}` {
+		t.Fatalf("RPC error reply has result %s and error %s", reply.Result, reply.Error)
+	}
+	if _, err := reader.Peek(1); !errors.Is(err, io.EOF) {
+		t.Fatalf("unexpected output after the scripted silence and crash: %v", err)
+	}
 }
 
 func runFixtureServer(scriptPath, logPath string) int {
