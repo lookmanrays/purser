@@ -178,7 +178,7 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-04b | Work events | Reducers for every work event; golden work replay | Codex | Antigravity | M | P1-02p |
 | P1-04c | Work operators | Work, result, obligation, run, observation and evidence operators (producer is never observer); `work.spec` | Codex | Antigravity | M | P1-04a, P1-04b |
 | P1-04d | Read conflicts before lifecycle rejections | A registered operator's rejection after it recorded reads yields to read conflicts, as in the reference | Codex | Codex (second thread) | S | P1-08g, P1-04c |
-| P1-04e | Reads on the committed start | Registered operators' reads come from the committed start, as the reference's read_set does | Codex | Codex (second thread) | S | P1-04d, P1-05 |
+| P1-04e | Admission phases on the committed start | Validate every op on the committed start, check conflicts, then apply, as the reference's gate.decide does | Codex | Codex (second thread) | S | P1-04d, P1-05 |
 | P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-04d, P1-06 |
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
@@ -204,7 +204,8 @@ P2 builds the map of the code that every later role reads instead of files. It r
 | P2-01 | Graph store and query API | Derived index of symbols and edges with a deterministic digest | Codex | Antigravity | M | P0-03 |
 | P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Antigravity | Codex | M | P2-01 |
 | P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Antigravity | Codex | M | P2-01 |
-| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Antigravity | M | P2-01 |
+| P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Antigravity | Codex | M | P2-01 |
+| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Antigravity | M | P2-01, P2-04a |
 | P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Codex | Antigravity | M | P2-02, P2-03 |
 | P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Antigravity | Codex | M | P2-02 |
 | P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Codex | Antigravity | M | P2-02 |
