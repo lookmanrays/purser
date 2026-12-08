@@ -148,7 +148,7 @@ functions:
   - name: New
     post:
       - "RecordDir and ReplayDir both set is config_invalid"
-      - "every provider kind must have a factory, else config_invalid; in replay mode no factory is called"
+      - "outside replay mode every provider kind must have a factory, else config_invalid; in replay mode factories are neither required nor called"
     errors: [config_invalid]
     examples:
       - {given: {replay_dir: "testdata/replay", factories: {}}, then: {gateway: "built, no provider"}}
@@ -156,7 +156,7 @@ functions:
     post:
       - "validates the request before any provider call: Role in the list, Tier non-empty, at least one message with the last from the user, roles user or assistant, MaxTokens > 0, Temperature in [0, 2], and Schema, when set, a JSON Schema that compiles as an object schema; else bad_request"
       - "resolves Roles[Role][Tier] to a model; none is no_model before any provider call"
-      - "a provider call is retried on throttled and provider_unavailable, at most three calls in all; before call n (n >= 2) it sleeps 500ms x 2^(n-2) x (0.5 + Jitter()); if that sleep would end at or after the context deadline it returns the last error at once; any other error is not retried"
+      - "each logical request is retried on throttled and provider_unavailable, at most three calls per logical request; the request and, with a Schema, its repair are separate logical requests, so Complete makes at most six calls; before call n (n >= 2) of a logical request it sleeps 500ms x 2^(n-2) x (0.5 + Jitter()); if that sleep would end at or after the context deadline it returns the last error at once; any other error is not retried"
       - "a done context is deadline_exceeded or canceled, whichever ctx.Err() says"
       - "with a Schema, the reply text must be one JSON object, alone or inside one Markdown code fence, that validates against the Schema; otherwise exactly one repair call follows, with the same request plus two messages: {assistant: the reply text} and {user: \"The previous reply did not satisfy the JSON Schema: \" + the first validation error + \". Reply with only the corrected JSON object.\"}; a second failure is schema_violation"
       - "Usage sums the token counts of every successful provider call, counts every call in Calls, takes Latency from Now around the whole Complete, and prices once: USDMicros = (Input x Prices.Input + CacheWrite x Prices.CacheWrite + Cached x Prices.Cached + Output x Prices.Output + 500000) div 1000000, computed exactly with no overflow"
