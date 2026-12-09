@@ -4,15 +4,21 @@ version: 1
 status: draft
 package: internal/model
 layer: adapter
-allowed_imports: [internal/schema]
+allowed_imports: []
 owner: P3-01
 summary: >
-  Boundary contract. One interface over every model provider; roles ask by role
-  and tier, never by provider. Detailed in the P3 planning batch.
+  One interface over every model Purser uses. A role asks by role and tier,
+  never by provider; config/models.yaml maps each pair to a model. The gateway
+  validates structured output, retries transient failures within the deadline,
+  prices every call and can record or replay provider exchanges, so CI never
+  calls a live model. Providers live in their own packages (P3-01a, P3-01b) and
+  implement Provider.
+spec_refs:
+  - docs/design.md
 interface:
   go: |
-    type Role string   // router, architect, lead, test_author, implementer, integrator, reviewer
-    type Tier string   // local, haiku, sonnet, opus (names from config/models.yaml)
+    type Role string // router, architect, lead, test_author, implementer, integrator, reviewer
+    type Tier string // a tier name from config/models.yaml, such as local, haiku, sonnet or opus
 
     type Message struct {
         Role    string // user or assistant
@@ -20,68 +26,176 @@ interface:
     }
 
     type Request struct {
-        Role          Role
-        Tier          Tier
-        StablePrefix  string // cacheable system prompt prefix
-        System        string // variable system text
-        Messages      []Message
-        Schema        []byte // JSON Schema for structured output; nil for text
-        MaxTokens     int
-        Temperature   float64
-        WorkID        string // for cost attribution; may be empty
+        Role         Role
+        Tier         Tier
+        StablePrefix string    // cacheable system prefix: identical bytes across calls
+        System       string    // variable system text after the prefix
+        Messages     []Message // at least one; the last is from the user
+        Schema       []byte    // JSON Schema (draft 2020-12) for structured output; nil for text
+        MaxTokens    int       // > 0
+        Temperature  float64   // 0 to 2
+        WorkID       string    // cost attribution; may be empty
+    }
+
+    // Reply is one provider call's result. InputTokens excludes cache reads and writes.
+    type Reply struct {
+        Text             string
+        InputTokens      int64
+        CacheWriteTokens int64
+        CachedTokens     int64 // read from the provider's prompt cache
+        OutputTokens     int64
     }
 
     type Usage struct {
-        Provider     string
-        Model        string
-        InputTokens  int64
-        OutputTokens int64
-        CachedTokens int64
-        USDMicros    int64
-        Latency      time.Duration
+        Provider         string // provider name from the config
+        Model            string // the provider's model name
+        InputTokens      int64
+        CacheWriteTokens int64
+        CachedTokens     int64
+        OutputTokens     int64
+        USDMicros        int64
+        Latency          time.Duration
+        Calls            int // provider calls made, counting retries and the repair call
     }
 
     type Response struct {
-        Text  string
-        JSON  map[string]any // set when Request.Schema was set and validated
+        Text  string         // the last reply's text
+        JSON  map[string]any // the validated object when Request.Schema is set
         Usage Usage
     }
 
+    // Provider is one configured endpoint. It returns *Error with code
+    // throttled or provider_unavailable for failures worth retrying.
     type Provider interface {
-        Name() string
-        Complete(ctx context.Context, model string, r Request) (Response, error)
+        Complete(ctx context.Context, model string, r Request) (Reply, error)
         Health(ctx context.Context) error
     }
 
-    type Gateway interface {
-        Complete(ctx context.Context, r Request) (Response, error)
-        Models() []ModelInfo
+    // Factory builds a provider of one kind from its config entry.
+    type Factory func(name string, p ProviderConfig) (Provider, error)
+
+    type Error struct {
+        Code   string // see errors
+        Detail string
+        Usage  Usage // what the failed Complete consumed; zero for a provider's own errors
+    }
+    func (e *Error) Error() string
+
+    type ProviderConfig struct {
+        Kind      string // a Factory key: openai (P3-01a) or bedrock (P3-01b)
+        BaseURL   string // openai
+        APIKeyEnv string // openai: the environment variable holding the key; "" for none
+        Region    string // bedrock
+        Profile   string // bedrock: AWS profile; "" for the default chain
     }
 
+    type Prices struct{ Input, CacheWrite, Cached, Output int64 } // USD micros per million tokens
+
+    type ModelConfig struct {
+        Provider string // a key of Config.Providers
+        Name     string // the provider's model name
+        Prices   Prices
+    }
+
+    type Config struct {
+        Providers map[string]ProviderConfig
+        Models    map[string]ModelConfig
+        Roles     map[Role]map[Tier]string // role -> tier -> a key of Models
+    }
+
+    // LoadConfig reads config/models.yaml.
+    func LoadConfig(path string) (Config, error)
+
+    type Options struct {
+        RecordDir string                                       // PURSER_MODEL_RECORD
+        ReplayDir string                                       // PURSER_MODEL_REPLAY
+        Sleep     func(ctx context.Context, d time.Duration) error // nil: a timer that stops at ctx.Done
+        Jitter    func() float64                               // in [0, 1); nil: math/rand/v2
+        Now       func() time.Time                             // nil: time.Now
+    }
+
+    type Gateway struct{ /* unexported */ }
+
+    // New builds a gateway. In replay mode it builds no provider at all.
+    func New(cfg Config, factories map[string]Factory, opts Options) (*Gateway, error)
+
+    // NewFromEnv is New with LoadConfig(path) and the two environment variables.
+    func NewFromEnv(path string, factories map[string]Factory) (*Gateway, error)
+
+    func (g *Gateway) Complete(ctx context.Context, r Request) (Response, error)
+
     type ModelInfo struct {
+        Role     Role
         Tier     Tier
         Provider string
         Model    string
         Healthy  bool
     }
+
+    // Models lists every configured role and tier, sorted by role then tier.
+    func (g *Gateway) Models(ctx context.Context) []ModelInfo
+
+    // ReplayKey is the record file name, without .json, for one provider call.
+    func ReplayKey(provider, model string, r Request) string
 functions:
+  - name: LoadConfig
+    post:
+      - "strict YAML: version: 1 and exactly the keys providers, models and roles; unknown keys at any level, a model whose provider is missing, a role outside Role's list, an empty tier name, a role entry naming a missing model, or a negative price or one above 10^12 is config_invalid with the key path in Detail"
+      - "prices are integers: USD micros per million tokens, so $3 per million is 3000000"
+    errors: [config_invalid]
+    examples:
+      - {given: {yaml: "roles: {implementer: {local: missing}}"}, then: {error: config_invalid, detail: "roles.implementer.local"}}
+  - name: New
+    post:
+      - "RecordDir and ReplayDir both set is config_invalid"
+      - "outside replay mode every provider kind must have a factory, else config_invalid; in replay mode factories are neither required nor called"
+    errors: [config_invalid]
+    examples:
+      - {given: {replay_dir: "testdata/replay", factories: {}}, then: {gateway: "built, no provider"}}
   - name: Gateway.Complete
     post:
-      - "resolves role and tier to a model through config/models.yaml"
-      - "validates structured output; one repair retry, then schema_violation"
-      - "returns Usage for every call, including failed ones that consumed tokens"
-    errors: [schema_violation, provider_unavailable, throttled, deadline_exceeded, no_model]
+      - "validates the request before any provider call: Role in the list, Tier non-empty, at least one message with the last from the user, roles user or assistant, MaxTokens > 0, Temperature in [0, 2], and Schema, when set, a JSON Schema that compiles as an object schema; else bad_request"
+      - "resolves Roles[Role][Tier] to a model; none is no_model before any provider call"
+      - "each logical request is retried on throttled and provider_unavailable, at most three calls per logical request; the request and, with a Schema, its repair are separate logical requests, so Complete makes at most six calls; before call n (n >= 2) of a logical request it sleeps 500ms x 2^(n-2) x (0.5 + Jitter()); if that sleep would end at or after the context deadline it returns the last error at once; any other error is not retried"
+      - "a done context is deadline_exceeded or canceled, whichever ctx.Err() says"
+      - "with a Schema, the reply text must be one JSON object, alone or inside one Markdown code fence, that validates against the Schema; otherwise exactly one repair call follows, with the same request plus two messages: {assistant: the reply text} and {user: \"The previous reply did not satisfy the JSON Schema: \" + the first validation error + \". Reply with only the corrected JSON object.\"}; a second failure is schema_violation"
+      - "Usage sums the token counts of every successful provider call, counts every call in Calls, takes Latency from Now around the whole Complete, and prices once: USDMicros = (Input x Prices.Input + CacheWrite x Prices.CacheWrite + Cached x Prices.Cached + Output x Prices.Output + 500000) div 1000000, computed exactly with no overflow"
+      - "an error after a provider call carries that Usage in *Error"
+      - "record mode writes one file per successful provider call, <RecordDir>/<ReplayKey>.json, by temp file and rename: {key, provider, model, request: the ReplayKey fields, reply: {text, input_tokens, cache_write_tokens, cached_tokens, output_tokens}}"
+      - "replay mode answers each provider call from <ReplayDir>/<ReplayKey>.json; a missing file is replay_missing; it never opens a network connection"
+    errors: [bad_request, no_model, throttled, provider_unavailable, bad_reply, schema_violation, replay_missing, deadline_exceeded, canceled]
     examples:
-      - {given: {role: implementer, tier: local, config: "local -> ollama/qwen"}, then: {usage.provider: ollama}}
-      - {given: {tier: opus, config: "no opus entry"}, then: {error: no_model}}
+      - {given: {role: implementer, tier: opus, config: "no opus entry for implementer"}, then: {error: no_model, provider_calls: 0}}
+      - {given: {replies: ["throttled", "throttled", "ok"]}, then: {calls: 3, sleeps: ["500ms x (0.5+j)", "1s x (0.5+j)"]}}
+      - {given: {schema: "{type: object, required: [a]}", replies: ["{}", "{\"a\": 1}"]}, then: {json: {a: 1}, calls: 2}}
+      - {given: {prices: {input: 3000000, output: 15000000}, tokens: {input: 1000, output: 100}}, then: {usd_micros: 4500}}
+  - name: ReplayKey
+    post:
+      - "lowercase hex SHA-256 of the encoding/json encoding of a struct with these fields in this order: provider, model, stable_prefix, system, messages ([{role, content}]), schema (the Schema compacted with json.Compact, or \"\"), max_tokens, temperature (strconv.FormatFloat(t, 'g', -1, 64))"
+      - "Role, Tier and WorkID are not part of the key: a record answers whatever role was mapped to that model"
+    examples:
+      - {given: {provider: ollama, model: "qwen2.5-coder:14b", messages: [{role: user, content: hi}], max_tokens: 64, temperature: 0}, then: {key: "64 lowercase hex"}}
+  - name: Gateway.Models
+    post:
+      - "Healthy is Provider.Health(ctx) == nil, asked once per provider; in replay mode every entry is healthy and nothing is asked"
+    examples:
+      - {given: {replay: true}, then: {healthy: "all true"}}
 invariants:
-  - "no role or package outside internal/model names a provider"
-  - "replay mode never opens a network connection"
+  - "no package outside internal/model names a provider, a model or a price"
+  - "replay mode never builds a provider, so it cannot open a network connection"
+  - "API keys come only from the environment variable the config names; they are never written to a record file"
 errors:
-  schema_violation: "structured output failed validation after the repair retry"
-  provider_unavailable: "provider unreachable or unhealthy"
-  throttled: "rate limited after retries"
+  bad_request: "the request is malformed, or a provider rejected it as malformed"
+  no_model: "no model is configured for the role and tier"
+  throttled: "rate limited after the retries"
+  provider_unavailable: "unreachable or failing after the retries"
+  bad_reply: "a provider reply without text or token counts"
+  schema_violation: "structured output failed validation after the repair call"
+  replay_missing: "replay mode has no record for this call"
   deadline_exceeded: "the context deadline passed"
-  no_model: "no model configured for the role and tier"
+  canceled: "the context was canceled"
+  config_invalid: "config/models.yaml or the options are invalid"
 non_goals:
-  - "No routing decisions; the router picks the tier"
+  - "Routing: the router picks the tier (P5-02)"
+  - "Writing usage to the kernel (P5-04) or managing local models (P5-03)"
+  - "Streaming and tool use beyond structured output"

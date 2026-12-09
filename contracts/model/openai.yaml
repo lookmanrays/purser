@@ -1,0 +1,50 @@
+contract: model.openai
+kind: module
+version: 1
+status: draft
+package: internal/model/openai
+layer: adapter
+allowed_imports: [internal/model]
+owner: P3-01a
+summary: >
+  The OpenAI-compatible chat completions provider: Ollama, llama.cpp server,
+  LM Studio and any hosted compatible endpoint, over plain net/http.
+spec_refs:
+  - docs/design.md
+  - contracts/model/gateway.yaml
+interface:
+  go: |
+    // New is the gateway's "openai" factory. client nil means http.DefaultClient.
+    func New(name string, p model.ProviderConfig) (model.Provider, error)
+    func NewWithClient(name string, p model.ProviderConfig, client *http.Client) (model.Provider, error)
+functions:
+  - name: New
+    post: ["BaseURL must be an absolute http or https URL, else config_invalid; the key is read from APIKeyEnv at each call, never stored in the provider"]
+    errors: [config_invalid]
+    examples:
+      - {given: {base_url: "localhost:11434"}, then: {error: config_invalid}}
+  - name: Provider.Complete
+    post:
+      - "POST <BaseURL>/chat/completions with JSON {model, messages, max_tokens, temperature} and, when Schema is set, response_format: {type: json_schema, json_schema: {name: purser_output, schema: <Schema>, strict: true}}"
+      - "messages: one system message, StablePrefix then System joined with nothing between, omitted when both are empty; then the request's messages in order. The prefix comes first so server-side prefix caches can reuse it; there is no explicit cache mark"
+      - "Authorization: Bearer <value of APIKeyEnv> when APIKeyEnv is set and non-empty in the environment"
+      - "the reply is choices[0].message.content; usage.prompt_tokens minus usage.prompt_tokens_details.cached_tokens (0 when absent) is InputTokens, cached_tokens is CachedTokens, usage.completion_tokens is OutputTokens, CacheWriteTokens is 0; a reply without content or usage is bad_reply"
+      - "status 429 is throttled; 5xx, a connection error or a timeout is provider_unavailable; any other non-2xx is bad_request; the response body's first 512 bytes go into Detail"
+    errors: [throttled, provider_unavailable, bad_request, bad_reply]
+    examples:
+      - {given: {status: 429}, then: {error: throttled}}
+      - {given: {usage: {prompt_tokens: 120, completion_tokens: 30, prompt_tokens_details: {cached_tokens: 100}}}, then: {input: 20, cached: 100, output: 30}}
+  - name: Provider.Health
+    post: ["GET <BaseURL>/models answering 2xx is healthy; anything else is provider_unavailable"]
+    errors: [provider_unavailable]
+    examples:
+      - {given: {status: 200}, then: {healthy: true}}
+invariants:
+  - "no network call outside Complete and Health"
+errors:
+  config_invalid: "BaseURL is not an absolute http or https URL"
+  throttled: "429"
+  provider_unavailable: "5xx, connection error or timeout"
+  bad_request: "another non-2xx status"
+  bad_reply: "no content or no usage in a 2xx reply"
+non_goals: ["Streaming, tools, embeddings"]

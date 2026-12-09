@@ -1,0 +1,51 @@
+contract: model.bedrock
+kind: module
+version: 1
+status: draft
+package: internal/model/bedrock
+layer: adapter
+allowed_imports: [internal/model]
+owner: P3-01b
+summary: >
+  Anthropic models on Amazon Bedrock through the Converse API, with a prompt
+  cache point after the stable prefix and structured output as a forced tool.
+  Waits for the owner's confirmation that employer-provided Bedrock access may
+  be used.
+spec_refs:
+  - docs/design.md
+  - contracts/model/gateway.yaml
+interface:
+  go: |
+    // ConverseAPI is the part of bedrockruntime.Client the provider uses, so tests need no AWS.
+    type ConverseAPI interface {
+        Converse(ctx context.Context, in *bedrockruntime.ConverseInput, opts ...func(*bedrockruntime.Options)) (*bedrockruntime.ConverseOutput, error)
+    }
+
+    // New is the gateway's "bedrock" factory: the default AWS credential chain, with Profile and Region.
+    func New(name string, p model.ProviderConfig) (model.Provider, error)
+    func NewWithClient(name string, client ConverseAPI) model.Provider
+functions:
+  - name: Provider.Complete
+    post:
+      - "system blocks: {text: StablePrefix}, then {cachePoint: {type: default}}, then {text: System}; the cache point is present only when StablePrefix is non-empty, and empty texts are omitted"
+      - "messages map in order, each one text block; inferenceConfig {maxTokens, temperature}"
+      - "with a Schema: toolConfig with one tool, purser_output, whose inputSchema is the Schema, and toolChoice {tool: {name: purser_output}}; the reply text is the canonical JSON of that tool's input. Without one, the reply text is the text blocks joined"
+      - "usage: inputTokens is InputTokens, cacheWriteInputTokens is CacheWriteTokens, cacheReadInputTokens is CachedTokens, outputTokens is OutputTokens; no usage is bad_reply"
+      - "ThrottlingException is throttled; ServiceUnavailableException, InternalServerException, ModelNotReadyException and timeouts are provider_unavailable; ValidationException and AccessDeniedException are bad_request"
+    errors: [throttled, provider_unavailable, bad_request, bad_reply]
+    examples:
+      - {given: {stable_prefix: "", system: "s"}, then: {system_blocks: [{text: s}]}}
+      - {given: {error: ThrottlingException}, then: {error: throttled}}
+  - name: Provider.Health
+    post: ["Health only checks that AWS credentials resolve; it makes no model call, so it costs nothing"]
+    errors: [provider_unavailable]
+    examples:
+      - {given: {credentials: "none"}, then: {error: provider_unavailable}}
+invariants:
+  - "credentials come only from the AWS credential chain; nothing about them is recorded"
+errors:
+  throttled: "ThrottlingException"
+  provider_unavailable: "service unavailable, internal error, model not ready, timeout or no credentials"
+  bad_request: "validation or access denied"
+  bad_reply: "no usage in the reply"
+non_goals: ["Streaming; models other than Anthropic's"]
