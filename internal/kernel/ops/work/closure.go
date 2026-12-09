@@ -22,13 +22,13 @@ func (o closureOperator) Apply(t gate.Tentative, op map[string]any, reads *gate.
 		return reject("forbidden")
 	}
 	a := workAdmission{Tentative: t, op: op}
-	id := text(op, "id")
-	if code := a.authorize(o.name, []string{id}); code != "" {
+	refs := a.references()
+	if code := a.authorize(o.name, refs); code != "" {
 		return reject(code)
 	}
 
-	reads.Record(t.Commitment)
-	reads.Record(id)
+	a.recordReads(o.name, refs, reads)
+	id := text(op, "id")
 	commitment := a.get(t.Commitment, "Commitment")
 	if commitment == nil {
 		return reject("not_found")
