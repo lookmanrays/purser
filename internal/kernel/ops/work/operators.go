@@ -31,7 +31,10 @@ var _ gate.PriorAccess = operator{}
 
 type operator struct{ name, event, fields, roles string }
 
-var operators = []gate.Operator{
+// Registered by P1-05b.
+const OpAssignmentDispatch = "assignment.dispatch"
+
+var operators = []workOperator{
 	operator{OpWorkCreate, "WorkCreated", "parent title", "principal planner executor"},
 	operator{OpWorkCoverage, "CoverageSet", "kind k", "principal planner"},
 	operator{OpWorkAssign, "WorkAssigned", "work executor", "principal planner"},
@@ -55,7 +58,7 @@ func Register(g *gate.Gate, reg *projection.Registry) error {
 		return err
 	}
 	for _, op := range operators {
-		if err := g.Register(op); err != nil {
+		if err := g.Register(settlingOperator{workOperator: op, reg: reg}); err != nil {
 			return err
 		}
 	}
