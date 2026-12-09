@@ -9,8 +9,7 @@ owner: P3-01b
 summary: >
   Anthropic models on Amazon Bedrock through the Converse API, with a prompt
   cache point after the stable prefix and structured output as a forced tool.
-  Waits for the owner's confirmation that employer-provided Bedrock access may
-  be used.
+  Authenticates with a Bedrock API key (bearer) or the AWS credential chain.
 spec_refs:
   - docs/design.md
   - contracts/model/gateway.yaml
@@ -21,7 +20,10 @@ interface:
         Converse(ctx context.Context, in *bedrockruntime.ConverseInput, opts ...func(*bedrockruntime.Options)) (*bedrockruntime.ConverseOutput, error)
     }
 
-    // New is the gateway's "bedrock" factory: the default AWS credential chain, with Profile and Region.
+    // New is the gateway's "bedrock" factory. Region is required; model IDs are inference
+    // profile IDs such as eu.anthropic.claude-sonnet-5-5 with Region eu-central-1.
+    // Credentials: the Bedrock API key in AWS_BEARER_TOKEN_BEDROCK, sent as a bearer
+    // token, when that variable is set; otherwise the default AWS credential chain with Profile.
     func New(name string, p model.ProviderConfig) (model.Provider, error)
     func NewWithClient(name string, client ConverseAPI) model.Provider
 functions:
@@ -37,15 +39,16 @@ functions:
       - {given: {stable_prefix: "", system: "s"}, then: {system_blocks: [{text: s}]}}
       - {given: {error: ThrottlingException}, then: {error: throttled}}
   - name: Provider.Health
-    post: ["Health only checks that AWS credentials resolve; it makes no model call, so it costs nothing"]
+    post: ["Health only checks that a credential is present: AWS_BEARER_TOKEN_BEDROCK is set, or the AWS credential chain resolves; it makes no model call, so it costs nothing"]
     errors: [provider_unavailable]
     examples:
       - {given: {credentials: "none"}, then: {error: provider_unavailable}}
 invariants:
-  - "credentials come only from the AWS credential chain; nothing about them is recorded"
+  - "credentials come only from AWS_BEARER_TOKEN_BEDROCK or the AWS credential chain; their values never appear in logs, recordings, errors or config"
+  - "New rejects an empty Region with config_invalid"
 errors:
   throttled: "ThrottlingException"
   provider_unavailable: "service unavailable, internal error, model not ready, timeout or no credentials"
   bad_request: "validation or access denied"
   bad_reply: "no usage in the reply"
-non_goals: ["Streaming; models other than Anthropic's"]
+non_goals: ["Streaming; models other than Anthropic's (Bedrock's OpenAI-compatible endpoint is reachable through the openai provider)"]
