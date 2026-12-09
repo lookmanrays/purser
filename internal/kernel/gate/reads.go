@@ -11,10 +11,12 @@ import (
 type ReadSet struct {
 	base     int64
 	versions map[string]int64
+	recorded int // Counts declarations, including repeat reads of the same key.
 }
 
 // Record declares a dependency on a record.
 func (r *ReadSet) Record(id string) {
+	r.recorded++
 	if r.versions == nil {
 		r.versions = make(map[string]int64)
 	}
