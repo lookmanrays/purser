@@ -155,7 +155,7 @@ P0 turns the design into machine-checkable contracts and a repository that enfor
 | P0-02 | Scope and frozen-test checks | `briefcheck`: brief validation, scope, frozen tests, the `red` check and the auto-freeze tag for size S | Antigravity | Codex | M | P0-01 |
 | P0-03 | Record schemas | JSON Schemas and Go envelope types for every wire shape, the sixteen v1 record kinds, the v2 kinds and the graph node and edge | Codex | Antigravity | M | P0-01, P0-06 |
 | P0-04 | Contract schema v1 | `contract.v1` for data types, functions, modules, endpoints, events and UI components, plus a validator | Codex | Antigravity, from the design's examples | M | P0-03 |
-| P0-05 | Tool and CLI schemas | Tool contract schema; JSON output schema for every CLI command; exit codes | Antigravity | Codex | S | P0-03 |
+| P0-05 | Tool and CLI schemas | Tool contract schema; JSON output schema for every CLI command; exit codes | Claude Code | Codex | S | P0-03 |
 | P0-06 | Conformance vectors and golden logs | purser-main vectors copied byte for byte, plus golden event logs recorded from its own test scenarios | Antigravity | Codex, checked against purser-main's own checker | M | P0-01 |
 | P0-07 | Quality harness: coverage and fuzzing | Coverage floors and per-target fuzzing in CI and nightly | Antigravity | Antigravity | M | P0-01 |
 | P0-07b | Quality harness: benchmark ratios | Benchmark-ratio rules checked by `make bench` | Antigravity | Antigravity | M | P0-01 |
@@ -190,8 +190,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-08b | Git repository store | Private reftable repository, saved binding, fenced leases and native reads | Codex | Antigravity | M | P1-01 |
 | P1-08d | Git broker and observer | Guarded reftable transaction with protected receipt; independent observer | Codex | Antigravity | M | P1-08b |
 | P1-08f | Effect runner and local step | Launcher calls joining the gate and Git: request, dispatch, reconcile; `purser step`, the reference's `run` | Codex | Codex (second thread) | M | P1-08c, P1-08d, P1-09 |
-| P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Antigravity | Codex, with golden files | M | P1-05q, P0-05 |
-| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-04e, P1-07, P1-08f, P1-09, P0-07 |
+| P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Claude Code | Codex, with golden files | M | P1-05q, P0-05 |
+| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Claude Code | Codex | S | P1-04e, P1-07, P1-08f, P1-09, P0-07 |
 
 **Gate:** all conformance vectors pass, the suite is race-clean, one hour of fuzzing finds nothing, reads stay flat to 100,000 events, and `status` and `why` answer with every model off. From here, every package is also recorded as a work item in Purser's own kernel.
 
@@ -202,14 +202,14 @@ P2 builds the map of the code that every later role reads instead of files. It r
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
 | P2-01 | Graph store and query API | Derived index of symbols and edges with a deterministic digest | Codex | Antigravity | M | P0-03 |
-| P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Antigravity | Codex | M | P2-01 |
-| P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Antigravity | Codex | M | P2-01 |
-| P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Antigravity | Codex | M | P2-01 |
-| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Antigravity | M | P2-01, P2-04a |
-| P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Codex | Antigravity | M | P2-02, P2-03 |
-| P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Antigravity | Codex | M | P2-02 |
-| P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Codex | Antigravity | M | P2-02 |
-| P2-08 | Index CLI, snapshot record and benchmark | `purser index`, graph queries, `graph.snapshot` recorded in the kernel; runs on one of your own Go projects and one of your own TypeScript projects | Antigravity | Codex | M | P2-04 to P2-07, P1-09 |
+| P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Claude Code | Codex | M | P2-01 |
+| P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Claude Code | Codex | M | P2-01 |
+| P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Claude Code | Codex | M | P2-01 |
+| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Claude Code | Codex | M | P2-01, P2-04a |
+| P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Claude Code | Codex | M | P2-02, P2-03 |
+| P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Claude Code | Codex | M | P2-02 |
+| P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Claude Code | Codex | M | P2-02 |
+| P2-08 | Index CLI, snapshot record and benchmark | `purser index`, graph queries, `graph.snapshot` recorded in the kernel; runs on one of your own Go projects and one of your own TypeScript projects | Claude Code | Codex | M | P2-04 to P2-07, P1-09 |
 
 **Gate:** both benchmark repositories index cleanly, the reuse finder catches deliberately seeded duplicates, and an incremental update is clearly faster than a full index.
 
