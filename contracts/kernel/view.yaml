@@ -41,9 +41,9 @@ interface:
     func (v *View) Closed(workID string) bool
     func (v *View) Reasons(id string, at time.Time) []Reason
     // Answers, Frontier and Capabilities are P1-05q.
-    func (v *View) Answers(at time.Time) map[string]any // q01..q10
-    func (v *View) Frontier(at time.Time) []FrontierItem
-    func (v *View) Capabilities(workID string, at time.Time) []string
+    func (v *View) Answers(at time.Time) map[string]any // q01..q10, as queries.status answers
+    func (v *View) Frontier(at time.Time) []FrontierItem // q10, typed
+    func (v *View) Capabilities(workID string, at time.Time) []Capability // workview.capabilities
 
     // Effect authority predicates, a port of effectpolicy.py that the answers, the
     // frontier and the effect operators share. Times compare as
@@ -71,10 +71,24 @@ interface:
     // observation artifact digest.
     func (v *View) Artifacts(workID string) []string
 
+    // FrontierItem is one q10 row, ordered by (Action, Subject). Subject is the record
+    // the action is about: a work item, approval, obligation, run, observation,
+    // decision or effect.
     type FrontierItem struct {
-        Work   string
-        Action string // assign, observe, verify, rework, reconsider, authorize_dispatch, reconcile, evaluate_close, principal_approve, principal_accept
-        Refs   []string
+        Action  string // assign, execute, observe, verify, rework, reconsider, authorize_dispatch, reconcile, evaluate_close, principal_approve, principal_accept
+        Subject string
+    }
+
+    // Capability is one active grant the work's current executor holds, in grant-ID order.
+    type Capability struct {
+        Grant              string
+        Slot               string
+        Capability         string
+        Repository         string
+        RepositoryInstance string
+        Resource           string
+        Paths              []string
+        ExpiresAt          string
     }
 functions:
   - name: Outcome
