@@ -1,0 +1,12 @@
+contract: kernel.codec.Decode
+kind: function
+version: 1
+status: draft
+package: internal/kernel/codec
+owner: P1-01
+summary: Decodes canonical JSON values.
+vectors:
+  - testdata/vectors/purser-v1/wire-v1.json#encoding_vector
+interface:
+  go: |
+    func Decode(data []byte) (any, error)

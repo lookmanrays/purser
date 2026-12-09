@@ -180,7 +180,11 @@ interface:
 
     // Apply checks the op's syntax and authorization before recording any read,
     // and records every read before any state-dependent check: the reference's
-    // validate, read_set and apply phases, in that order.
+    // validate, read_set and apply phases, in that order. Apply is pure apart
+    // from artifact writes: the gate calls it once on the committed start for
+    // validation and reads, and once on the tentative state for its outcome
+    // (P1-04e). A state check that the reference makes in apply, such as a
+    // missing record an earlier op creates, records its reads first.
     type Operator interface {
         Name() string
         Apply(t Tentative, op map[string]any, reads *ReadSet) (Outcome, error)
@@ -246,6 +250,7 @@ functions:
     post:
       - "order: identity and dedup, base validity, per-op syntax and authorization, read conflicts, lifecycle and time"
       - "a registered operator's rejection is a syntax or authorization result, returned at once, only when that op recorded no read before rejecting; a rejection after it recorded a read is a lifecycle result, so the read conflicts of every op in the proposal take precedence over it, whatever its code (the reference runs validate and read_set for every op before any apply, and work.coverage raises invalid_op in apply). P1-04d"
+      - "admission runs in the reference's three phases (gate.decide). Validate: op by op in proposal order, on the committed start, the structural checks, M1 validation, and each registered operator's Apply on the starting Tentative (head projection and revision) with the proposal's ReadSet; a validation code, or a registered operator's rejection before it recorded any read, is returned at once; every other result of that start-state Apply is discarded except its recorded reads and, for a Hold, Hold.Reads, and artifact writes made during it go to an overlay that is discarded. Conflicts: the read conflicts of every op, before any op applies. Apply: in order on tentative state, writing artifacts to the real store as the reference does; a registered operator's reads here are not compared; the first rejection is the receipt; an error, including an artifact integrity or publication error, aborts with no receipt; bytes written before a later rejection stay, as in the reference. This places P1-04d's rule: readless rejections are validation results, all others follow conflicts. P1-04e"
       - "same (actor, proposal ID) and digest returns the latest receipt and appends nothing"
       - "same pair with a different digest returns the typed error id_conflict: no receipt, the earlier receipt stays, nothing is appended"
       - "redelivering a receipt whose code is not bad_revision, invalid_op, unknown_op, forbidden or not_found asks every op whose operator implements PriorAccess, with the snapshot at the receipt's revision; any false returns unauthenticated and appends nothing (reference gate._redelivery)"

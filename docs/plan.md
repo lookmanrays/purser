@@ -178,7 +178,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-04b | Work events | Reducers for every work event; golden work replay | Codex | Antigravity | M | P1-02p |
 | P1-04c | Work operators | Work, result, obligation, run, observation and evidence operators (producer is never observer); `work.spec` | Codex | Antigravity | M | P1-04a, P1-04b |
 | P1-04d | Read conflicts before lifecycle rejections | A registered operator's rejection after it recorded reads yields to read conflicts, as in the reference | Codex | Codex (second thread) | S | P1-08g, P1-04c |
-| P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-06 |
+| P1-04e | Admission phases on the committed start | Validate every op on the committed start, check conflicts, then apply, as the reference's gate.decide does | Codex | Codex (second thread) | S | P1-04d, P1-05 |
+| P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-04d, P1-06 |
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
 | P1-06 | Support graph | Port of SupportGraph: affected, supports, issues, transitions; below the view | Codex | Antigravity | M | P1-02p |
@@ -190,7 +191,7 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-08d | Git broker and observer | Guarded reftable transaction with protected receipt; independent observer | Codex | Antigravity | M | P1-08b |
 | P1-08f | Effect runner and local step | Launcher calls joining the gate and Git: request, dispatch, reconcile; `purser step`, the reference's `run` | Codex | Codex (second thread) | M | P1-08c, P1-08d, P1-09 |
 | P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Antigravity | Codex, with golden files | M | P1-05q, P0-05 |
-| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-07, P1-08f, P1-09, P0-07 |
+| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-04e, P1-07, P1-08f, P1-09, P0-07 |
 
 **Gate:** all conformance vectors pass, the suite is race-clean, one hour of fuzzing finds nothing, reads stay flat to 100,000 events, and `status` and `why` answer with every model off. From here, every package is also recorded as a work item in Purser's own kernel.
 
@@ -203,7 +204,8 @@ P2 builds the map of the code that every later role reads instead of files. It r
 | P2-01 | Graph store and query API | Derived index of symbols and edges with a deterministic digest | Codex | Antigravity | M | P0-03 |
 | P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Antigravity | Codex | M | P2-01 |
 | P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Antigravity | Codex | M | P2-01 |
-| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Antigravity | M | P2-01 |
+| P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Antigravity | Codex | M | P2-01 |
+| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Antigravity | M | P2-01, P2-04a |
 | P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Codex | Antigravity | M | P2-02, P2-03 |
 | P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Antigravity | Codex | M | P2-02 |
 | P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Codex | Antigravity | M | P2-02 |
