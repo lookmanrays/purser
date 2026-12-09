@@ -30,6 +30,8 @@ REQUEST CHANGES and names its author in parentheses, for example
 "APPROVE (claude)". A verdict older than the head commit does not count.
 "(codex-2)" counts only for codex-2, never for codex, so a builder cannot
 approve a build whose reviewer is codex-2.
+"(claude-code)" counts only for claude-code, which reviews nothing, so a Claude
+Code builder can never pass for Claude.
 A comment whose first line starts with "RESOLVED (claude)", newer than the head
 commit, resolves a contradiction note. If its body says "re-freeze frozen/<ID> at
 <sha>", the tag moves there before the worker resumes.
@@ -45,7 +47,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "docs" / "packages"
-ROLES = ("claude", "codex", "codex-2", "antigravity")
+ROLES = ("claude", "codex", "codex-2", "antigravity", "claude-code")
 
 
 def run(*args):
@@ -121,7 +123,7 @@ def verdicts(repo, number, default_role):
         m = re.match(r"(APPROVE|REQUEST CHANGES)\b", first)
         if not m:
             continue
-        r = re.search(r"\b(claude|codex-2|codex|antigravity)\b", first, re.I)
+        r = re.search(r"\b(claude-code|claude|codex-2|codex|antigravity)\b", first, re.I)
         role = r.group(1).lower() if r else default_role
         latest[role] = (when, m.group(1))
     return latest
