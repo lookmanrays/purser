@@ -89,10 +89,14 @@ func ValidateBrief(path string, allIDs []string) ([]string, error) {
 		chk(b.Size != "L" || b.Status == "draft", "size L is allowed only in draft; split before ready")
 		chk(b.Budget.ChangedLines <= lim, "budget %d exceeds %d for size %s", b.Budget.ChangedLines, lim, b.Size)
 	}
-	chk(strings.Contains(" codex antigravity purser you claude ", " "+b.Builder+" "), "bad builder %s", b.Builder)
+	chk(strings.Contains(" codex antigravity claude-code purser you claude ", " "+b.Builder+" "), "bad builder %s", b.Builder)
 	chk(strings.Contains(" codex codex-2 antigravity antigravity-2 claude purser none ", " "+b.TestAuthor+" "), "bad test_author %s", b.TestAuthor)
 	chk(b.Builder != b.TestAuthor || b.Builder == "purser", "builder and test_author are the same agent")
 	chk(b.Reviewer == b.TestAuthor || b.Reviewer == "you", "reviewer %s must be the test author or you", b.Reviewer)
+	// claude-code builds only: Claude reviews every test suite and kernel build,
+	// so a Claude Code build keeps a non-Claude test author and reviewer.
+	chk(b.Builder != "claude-code" || (b.TestAuthor != "claude" && b.TestAuthor != "none" && b.Reviewer != "you"),
+		"a claude-code build needs a non-Claude test author and reviewer")
 	chk(b.Merge == "auto" || b.Merge == "human", "bad merge %s", b.Merge)
 	chk(b.Merge != "auto" || (b.Size == "S" && !b.ContractChange && b.TestAuthor != "none"), "merge auto requires size S, no contract change and an independent test author")
 	for _, p := range b.Scope.Write {
