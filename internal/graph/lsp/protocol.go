@@ -53,13 +53,24 @@ func unmarshalNonNull(raw json.RawMessage, dst any) (bool, error) {
 
 func isPrepareRenameOK(raw json.RawMessage) (bool, error) {
 	var res struct {
-		DefaultBehavior *bool `json:"defaultBehavior"`
+		Start           *lspPosition `json:"start"`
+		End             *lspPosition `json:"end"`
+		Range           *lspRange    `json:"range"`
+		DefaultBehavior *bool        `json:"defaultBehavior"`
 	}
 	ok, err := unmarshalNonNull(raw, &res)
 	if err != nil || !ok {
 		return false, err
 	}
-	return res.DefaultBehavior == nil || *res.DefaultBehavior, nil
+	switch {
+	case res.DefaultBehavior != nil:
+		return *res.DefaultBehavior, nil
+	case res.Range != nil:
+		return true, nil
+	case res.Start != nil && res.End != nil:
+		return true, nil
+	}
+	return false, nil
 }
 
 func decodeLocations(raw json.RawMessage, cache *lineCache) ([]Location, error) {
@@ -105,7 +116,10 @@ func decodeMarkedString(raw json.RawMessage) (string, error) {
 	}
 	if t[0] == '"' {
 		var s string
-		return s, json.Unmarshal(t, &s)
+		if err := json.Unmarshal(t, &s); err != nil {
+			return "", err
+		}
+		return s, nil
 	}
 	var obj struct {
 		Language *string
