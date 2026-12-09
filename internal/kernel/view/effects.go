@@ -101,7 +101,7 @@ func (v *View) Dispatchable(effect map[string]any, at time.Time) string {
 		return "effect_unavailable"
 	}
 
-	paths, ok := pathList(effect["changed_paths"])
+	paths, ok := stringList(effect["changed_paths"])
 	if !ok {
 		return "scope_mismatch"
 	}
@@ -123,7 +123,7 @@ func effectSlot(work map[string]any, id string) map[string]any {
 }
 
 func allowsPaths(ceiling any, measured []string) bool {
-	allowed, ok := pathList(ceiling)
+	allowed, ok := stringList(ceiling)
 	if !ok {
 		return false
 	}
@@ -139,7 +139,7 @@ func allowsPaths(ceiling any, measured []string) bool {
 	return true
 }
 
-func pathList(value any) ([]string, bool) {
+func stringList(value any) ([]string, bool) {
 	switch list := value.(type) {
 	case []string:
 		return slices.Clone(list), true
