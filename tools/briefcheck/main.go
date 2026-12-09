@@ -496,6 +496,11 @@ func Red(repoRoot, id string) error {
 	}
 	testACMap := make(map[string]bool)
 	testsByDir := make(map[string]map[string]string)
+	// A file named by exact path in tests_frozen may be another package's,
+	// amended here. Its tests that already exist at the merge base are that
+	// package's: they cover none of this brief's ACs and must still pass.
+	base := branchBase(repoRoot)
+	inherited := make(map[string]bool)
 	_ = filepath.Walk(repoRoot, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(path, "_test.go") {
 			return nil
@@ -504,13 +509,26 @@ func Red(repoRoot, id string) error {
 		if !matchesAny(rel, b.TestsFrozen) || slices.Contains(strings.Split(filepath.ToSlash(rel), "/"), "testdata") {
 			return nil
 		}
+		prior := make(map[string]bool)
+		if slices.Contains(b.TestsFrozen, filepath.ToSlash(rel)) {
+			if old, err := runGitInDir(repoRoot, "show", base+":"+filepath.ToSlash(rel)); err == nil {
+				for _, m := range reTestName.FindAllStringSubmatch(old, -1) {
+					prior[m[1]] = true
+				}
+			}
+		}
 		data, _ := os.ReadFile(path)
 		for _, m := range reTestName.FindAllStringSubmatch(string(data), -1) {
 			dir := filepath.Dir(path)
 			if testsByDir[dir] == nil {
 				testsByDir[dir] = make(map[string]string)
 			}
-			testsByDir[dir][m[1]], testACMap[m[2]] = m[2], true
+			testsByDir[dir][m[1]] = m[2]
+			if prior[m[1]] {
+				inherited[dir+"\x00"+m[1]] = true
+				continue
+			}
+			testACMap[m[2]] = true
 		}
 		return nil
 	})
@@ -543,9 +561,13 @@ func Red(repoRoot, id string) error {
 		}
 		for _, name := range names {
 			act, ac := topLevel[name], tests[name]
+			old := inherited[pkgDir+"\x00"+name]
 			switch {
 			case act == "":
 				return fmt.Errorf("test %s did not run", name)
+			case old && act != "pass":
+				return fmt.Errorf("inherited test %s in an amended file must still pass before the build (action: %s)", name, act)
+			case old:
 			case baseline[ac] && act != "pass":
 				return fmt.Errorf("test %s for baseline AC-%s must pass before the build (action: %s)", name, ac, act)
 			case !baseline[ac] && act != "fail":
