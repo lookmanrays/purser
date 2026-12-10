@@ -51,11 +51,33 @@ func unmarshalNonNull(raw json.RawMessage, dst any) (bool, error) {
 	return true, json.Unmarshal(t, dst)
 }
 
+// rawPosition and rawRange validate that each wire endpoint actually carries
+// its required line and character fields, so an empty "{}" does not satisfy a
+// Range.
+type rawPosition struct {
+	Line      *int `json:"line"`
+	Character *int `json:"character"`
+}
+
+type rawRange struct {
+	Start *rawPosition `json:"start"`
+	End   *rawPosition `json:"end"`
+}
+
+func (p *rawPosition) complete() bool {
+	return p != nil && p.Line != nil && p.Character != nil
+}
+
+func (r *rawRange) complete() bool {
+	return r != nil && r.Start.complete() && r.End.complete()
+}
+
 func isPrepareRenameOK(raw json.RawMessage) (bool, error) {
 	var res struct {
-		Start           *lspPosition `json:"start"`
-		End             *lspPosition `json:"end"`
-		Range           *lspRange    `json:"range"`
+		Start           *rawPosition `json:"start"`
+		End             *rawPosition `json:"end"`
+		Range           *rawRange    `json:"range"`
+		Placeholder     *string      `json:"placeholder"`
 		DefaultBehavior *bool        `json:"defaultBehavior"`
 	}
 	ok, err := unmarshalNonNull(raw, &res)
@@ -66,8 +88,8 @@ func isPrepareRenameOK(raw json.RawMessage) (bool, error) {
 	case res.DefaultBehavior != nil:
 		return *res.DefaultBehavior, nil
 	case res.Range != nil:
-		return true, nil
-	case res.Start != nil && res.End != nil:
+		return res.Range.complete() && res.Placeholder != nil, nil
+	case res.Start.complete() && res.End.complete():
 		return true, nil
 	}
 	return false, nil

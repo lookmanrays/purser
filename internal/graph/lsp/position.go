@@ -42,17 +42,14 @@ func uriToPath(rawURI string) string {
 }
 
 // hasDriveLetterPrefix reports whether p starts with a Windows drive-letter
-// absolute prefix such as "/C:" or "/C:/...". Non-letter bytes before ':'
-// and other POSIX paths with ':' keep their leading slash.
+// absolute prefix such as "/C:/...". A bare "/C:" is a relative drive-local
+// path and other POSIX paths with ':' keep their leading slash.
 func hasDriveLetterPrefix(p string) bool {
-	if len(p) < 3 || p[0] != '/' || p[2] != ':' {
+	if len(p) < 4 || p[0] != '/' || p[2] != ':' || p[3] != '/' {
 		return false
 	}
 	c := p[1]
-	if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {
-		return false
-	}
-	return len(p) == 3 || p[3] == '/'
+	return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
 }
 
 func languageID(path string) string {
