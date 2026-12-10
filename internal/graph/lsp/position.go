@@ -35,10 +35,21 @@ func uriToPath(rawURI string) string {
 		return rawURI
 	}
 	p := u.Path
-	if len(p) >= 3 && p[0] == '/' && p[2] == ':' {
+	if hasDriveLetterPrefix(p) {
 		p = p[1:]
 	}
 	return filepath.FromSlash(p)
+}
+
+// hasDriveLetterPrefix reports whether p starts with a Windows drive-letter
+// absolute prefix such as "/C:/...". A bare "/C:" is a relative drive-local
+// path and other POSIX paths with ':' keep their leading slash.
+func hasDriveLetterPrefix(p string) bool {
+	if len(p) < 4 || p[0] != '/' || p[2] != ':' || p[3] != '/' {
+		return false
+	}
+	c := p[1]
+	return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
 }
 
 func languageID(path string) string {
@@ -61,6 +72,12 @@ func splitLines(content string) []string {
 }
 
 func (c *lineCache) linesForPath(path string) []string {
+	if c == nil {
+		return nil
+	}
+	if c.files == nil {
+		c.files = make(map[string][]string)
+	}
 	if lines, ok := c.files[path]; ok {
 		return lines
 	}

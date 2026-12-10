@@ -5,11 +5,13 @@ import (
 
 	"github.com/lookmanrays/purser/internal/kernel/codec"
 	"github.com/lookmanrays/purser/internal/kernel/gate"
+	"github.com/lookmanrays/purser/internal/kernel/impact"
 )
 
 type workAdmission struct {
 	gate.Tentative
-	op map[string]any
+	op    map[string]any
+	graph *impact.Graph
 }
 
 func (a workAdmission) get(id, kind string) map[string]any {
@@ -52,7 +54,7 @@ func (o operator) Apply(t gate.Tentative, op map[string]any, reads *gate.ReadSet
 	id := text(op, "id")
 	prior, exists := t.Projection.Record(id)
 	switch o.name {
-	case OpWorkSpec, OpWorkCoverage, OpObligationSet:
+	case OpWorkSpec, OpWorkCoverage, OpObligationSet, OpAssignmentDispatch:
 	default:
 		if exists {
 			return reject("id_exists")
@@ -89,19 +91,37 @@ func (o operator) Apply(t gate.Tentative, op map[string]any, reads *gate.ReadSet
 		if target == nil {
 			return reject("not_found")
 		}
+		if rejection := a.checkSupport(text(op, "work"), true); rejection != nil {
+			return gate.Outcome{Rejection: rejection}, nil
+		}
 		generation := number(target, "generation")
 		if target["assignment"] != nil {
 			generation++
 		}
 		data["generation"] = generation
-	case OpResultSubmit:
-		assignment := a.get(text(op, "assignment"), "Assignment")
-		target := a.get(text(assignment, "work"), "WorkItem")
+	case OpAssignmentDispatch, OpResultSubmit:
+		assignmentID := text(op, "assignment")
+		if o.name == OpAssignmentDispatch {
+			assignmentID = id
+		}
+		assignment := a.get(assignmentID, "Assignment")
+		workID := text(assignment, "work")
+		target := a.get(workID, "WorkItem")
 		if target == nil {
 			return reject("not_found")
 		}
-		if target["assignment"] != op["assignment"] || target["result"] != nil {
+		if target["assignment"] != assignmentID || target["result"] != nil {
 			return reject("invalid_transition")
+		}
+		if rejection := a.checkSupport(workID, false); rejection != nil {
+			return gate.Outcome{Rejection: rejection}, nil
+		}
+		if o.name == OpAssignmentDispatch {
+			if commitment["state"] != "active" {
+				return reject("invalid_transition")
+			}
+			// The receipt itself is the cutoff for the local callback.
+			return gate.Outcome{}, nil
 		}
 		candidate := op["candidate"].(map[string]any)
 		if candidate["kind"] == "artifact.bytes" {

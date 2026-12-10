@@ -14,11 +14,8 @@ type lspPosition struct {
 }
 
 type lspRange struct {
-	Start, End lspPosition
-}
-
-func docPosParams(uri string, pos lspPosition) map[string]any {
-	return map[string]any{"textDocument": map[string]string{"uri": uri}, "position": pos}
+	Start lspPosition `json:"start"`
+	End   lspPosition `json:"end"`
 }
 
 func nonNullJSON(raw json.RawMessage) []byte {
@@ -54,15 +51,48 @@ func unmarshalNonNull(raw json.RawMessage, dst any) (bool, error) {
 	return true, json.Unmarshal(t, dst)
 }
 
+// rawPosition and rawRange validate that each wire endpoint actually carries
+// its required line and character fields, so an empty "{}" does not satisfy a
+// Range.
+type rawPosition struct {
+	Line      *int `json:"line"`
+	Character *int `json:"character"`
+}
+
+type rawRange struct {
+	Start *rawPosition `json:"start"`
+	End   *rawPosition `json:"end"`
+}
+
+func (p *rawPosition) complete() bool {
+	return p != nil && p.Line != nil && p.Character != nil
+}
+
+func (r *rawRange) complete() bool {
+	return r != nil && r.Start.complete() && r.End.complete()
+}
+
 func isPrepareRenameOK(raw json.RawMessage) (bool, error) {
 	var res struct {
-		DefaultBehavior *bool `json:"defaultBehavior"`
+		Start           *rawPosition `json:"start"`
+		End             *rawPosition `json:"end"`
+		Range           *rawRange    `json:"range"`
+		Placeholder     *string      `json:"placeholder"`
+		DefaultBehavior *bool        `json:"defaultBehavior"`
 	}
 	ok, err := unmarshalNonNull(raw, &res)
 	if err != nil || !ok {
 		return false, err
 	}
-	return res.DefaultBehavior == nil || *res.DefaultBehavior, nil
+	switch {
+	case res.DefaultBehavior != nil:
+		return *res.DefaultBehavior, nil
+	case res.Range != nil:
+		return res.Range.complete() && res.Placeholder != nil, nil
+	case res.Start.complete() && res.End.complete():
+		return true, nil
+	}
+	return false, nil
 }
 
 func decodeLocations(raw json.RawMessage, cache *lineCache) ([]Location, error) {
@@ -108,7 +138,10 @@ func decodeMarkedString(raw json.RawMessage) (string, error) {
 	}
 	if t[0] == '"' {
 		var s string
-		return s, json.Unmarshal(t, &s)
+		if err := json.Unmarshal(t, &s); err != nil {
+			return "", err
+		}
+		return s, nil
 	}
 	var obj struct {
 		Language *string

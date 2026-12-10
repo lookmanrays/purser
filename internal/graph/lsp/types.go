@@ -9,7 +9,7 @@ import (
 // Location identifies a path and a range with byte columns.
 type Location struct {
 	Path  string
-	Range struct{ StartLine, StartCol, EndLine, EndCol int }
+	Range struct{ StartLine, StartCol, EndLine, EndCol int } // byte columns
 }
 
 // Edit describes a proposed replacement in a file.
@@ -22,15 +22,15 @@ type Edit struct {
 // Symbol describes a workspace symbol.
 type Symbol struct {
 	Name     string
-	Kind     string
+	Kind     string // see SymbolKind
 	Location Location
 }
 
 // Error is every error the client returns; callers use errors.As.
 type Error struct {
-	Code    string
-	RPCCode int
-	Message string
+	Code    string // timeout, server_crashed, server_error or rename_rejected
+	RPCCode int    // server_error: the JSON-RPC error code; 0 otherwise
+	Message string // server_error: the JSON-RPC message; otherwise a description
 }
 
 // Error returns a description of the client error.
@@ -65,7 +65,7 @@ func SymbolKind(n int) string {
 
 // Config selects the server command, workspace and call timeout.
 type Config struct {
-	Command []string
+	Command []string // e.g. ["gopls"] or ["typescript-language-server", "--stdio"]
 	Root    string
 	Timeout time.Duration
 }

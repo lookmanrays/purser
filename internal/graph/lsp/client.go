@@ -274,3 +274,7 @@ func (c *Client) recordCrashLocked(s *session) bool {
 	c.restarts++
 	return true
 }
+
+func docPosParams(uri string, pos lspPosition) map[string]any {
+	return map[string]any{"textDocument": map[string]string{"uri": uri}, "position": pos}
+}
