@@ -3,7 +3,9 @@ package work
 import (
 	"github.com/lookmanrays/purser/internal/kernel/artifacts"
 	"github.com/lookmanrays/purser/internal/kernel/gate"
+	"github.com/lookmanrays/purser/internal/kernel/impact"
 	"github.com/lookmanrays/purser/internal/kernel/projection"
+	"github.com/lookmanrays/purser/internal/kernel/view"
 )
 
 func (a workAdmission) references() []string {
@@ -17,7 +19,7 @@ func (a workAdmission) references() []string {
 }
 
 // authorize checks the caller and masks direct foreign references before declaring any read.
-func (a workAdmission) authorize(name string, refs []string) string {
+func (a *workAdmission) authorize(name string, refs []string) string {
 	for _, id := range refs {
 		if row, exists := a.Projection.Record(id); exists && row.Commitment != a.Commitment {
 			return "not_found"
@@ -38,8 +40,10 @@ func (a workAdmission) authorize(name string, refs []string) string {
 			return "forbidden"
 		}
 		if name == OpWorkCreate {
-			parent := a.get(text(a.op, "parent"), "WorkItem")
-			if assignment.Fields["work"] != a.op["parent"] || parent["state"] == "closed" {
+			parentID := text(a.op, "parent")
+			parent := a.get(parentID, "WorkItem")
+			if assignment.Fields["work"] != parentID || parent["state"] == "closed" ||
+				len(a.supportGraph().Issues(parentID, false)) != 0 {
 				return "forbidden"
 			}
 		}
@@ -48,10 +52,14 @@ func (a workAdmission) authorize(name string, refs []string) string {
 }
 
 // recordReads declares every dependency before Apply checks lifecycle state.
-func (a workAdmission) recordReads(name string, refs []string, reads *gate.ReadSet) []projection.Edge {
+func (a *workAdmission) recordReads(name string, refs []string, reads *gate.ReadSet) []projection.Edge {
 	reads.Record(a.Commitment)
 	if a.Binding.Assignment != nil {
 		refs = append(refs, *a.Binding.Assignment)
+	}
+	if name == OpWorkCreate && a.Binding.Role == "executor" {
+		// The executor's parent supports also contribute their one-hop links.
+		refs = append(refs, a.supportGraph().Supports(text(a.op, "parent"))...)
 	}
 	for _, id := range refs {
 		reads.Record(id)
@@ -60,10 +68,12 @@ func (a workAdmission) recordReads(name string, refs []string, reads *gate.ReadS
 			for _, field := range []string{"work", "assignment", "result"} {
 				if linked := text(row.Fields, field); linked != "" {
 					reads.Record(linked)
+					refs = append(refs, linked)
 				}
 			}
 		}
 	}
+	a.recordSupportReads(name, refs, reads)
 	if name != OpWorkCoverage {
 		return nil
 	}
@@ -72,4 +82,45 @@ func (a workAdmission) recordReads(name string, refs []string, reads *gate.ReadS
 		reads.Record(edge.FromID)
 	}
 	return children
+}
+
+func (a *workAdmission) recordSupportReads(name string, refs []string, reads *gate.ReadSet) {
+	switch name {
+	case OpAssignmentDispatch:
+		current := view.New(a.Projection)
+		a.graph = current.Graph()
+		for _, id := range refs {
+			for _, read := range current.Reads(id) {
+				reads.Record(read)
+			}
+		}
+	case OpWorkAssign, OpResultSubmit, OpRunOpen, OpObligationWaive:
+		graph := a.supportGraph()
+		for _, id := range refs {
+			if row, _ := a.Projection.Record(id); row.Kind == "WorkItem" {
+				for _, support := range graph.Supports(id) {
+					reads.Record(support)
+				}
+			}
+		}
+	}
+}
+
+func (a *workAdmission) supportGraph() *impact.Graph {
+	if a.graph == nil {
+		a.graph = impact.New(a.Projection)
+	}
+	return a.graph
+}
+
+func (a *workAdmission) checkSupport(id string, reassign bool) *gate.Rejection {
+	issues := a.supportGraph().Issues(id, reassign)
+	if len(issues) == 0 {
+		return nil
+	}
+	reasons := make([]view.Reason, len(issues))
+	for i, issue := range issues {
+		reasons[i] = view.Reason(issue)
+	}
+	return workRejection("invalidated_support", id, reasons)
 }
