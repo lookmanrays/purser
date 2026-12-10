@@ -57,6 +57,10 @@ func (a *workAdmission) recordReads(name string, refs []string, reads *gate.Read
 	if a.Binding.Assignment != nil {
 		refs = append(refs, *a.Binding.Assignment)
 	}
+	if name == OpWorkCreate && a.Binding.Role == "executor" {
+		// The executor's parent supports also contribute their one-hop links.
+		refs = append(refs, a.supportGraph().Supports(text(a.op, "parent"))...)
+	}
 	for _, id := range refs {
 		reads.Record(id)
 		if name != OpObservationRecord && name != OpEvidenceRecord && name != OpWorkSpec {
@@ -82,12 +86,6 @@ func (a *workAdmission) recordReads(name string, refs []string, reads *gate.Read
 
 func (a *workAdmission) recordSupportReads(name string, refs []string, reads *gate.ReadSet) {
 	switch name {
-	case OpWorkCreate:
-		if a.Binding.Role == "executor" {
-			for _, id := range a.supportGraph().Supports(text(a.op, "parent")) {
-				reads.Record(id)
-			}
-		}
 	case OpAssignmentDispatch:
 		current := view.New(a.Projection)
 		a.graph = current.Graph()
