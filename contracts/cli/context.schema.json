@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "revision", "head_hash", "commitment", "assignment", "work", "acceptance", "limits", "obligations", "observations", "reasons", "decisions", "capabilities"],
+  "properties": {
+    "v": {"type": "integer", "const": 1},
+    "revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"},
+    "head_hash": {"$ref": "../records/defs.schema.json#/$defs/sha256", "not": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}},
+    "commitment": {"type": "object", "additionalProperties": false, "required": ["id", "statement"], "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "statement": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}}},
+    "assignment": {"type": "object", "additionalProperties": false, "required": ["id", "executor"], "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "executor": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}}},
+    "work": {
+      "type": "object", "additionalProperties": false, "required": ["id", "generation", "state", "title", "candidate", "children", "coverage"],
+      "properties": {
+        "id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "generation": {"$ref": "../records/defs.schema.json#/$defs/pos_int"},
+        "state": {"enum": ["assigned", "submitted", "closed"]}, "title": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
+        "candidate": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/candidate"}, {"type": "null"}]},
+        "children": {"type": "array", "uniqueItems": true, "items": {"$ref": "../records/defs.schema.json#/$defs/id"}},
+        "coverage": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/coverage"}, {"type": "null"}]}
+      },
+      "allOf": [
+        {"if": {"required": ["state"], "properties": {"state": {"const": "assigned"}}}, "then": {"properties": {"candidate": {"type": "null"}}}, "else": {"properties": {"candidate": {"$ref": "../records/defs.schema.json#/$defs/candidate"}}}},
+        {"if": {"required": ["coverage"], "properties": {"coverage": {"type": "object", "required": ["kind"], "properties": {"kind": {"const": "k_of_n"}}}}}, "then": {"properties": {"children": {"minItems": 1}}}}
+      ]
+    },
+    "acceptance": {"enum": ["principal", "automatic"]},
+    "limits": {"type": "object", "additionalProperties": false, "required": ["results_per_assignment", "shared_effects"], "properties": {"results_per_assignment": {"type": "integer", "const": 1}, "shared_effects": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"}}},
+    "obligations": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "version", "title", "state", "verifier", "definition_sha256", "environment_sha256", "witness"],
+        "properties": {
+          "id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "version": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}, "title": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
+          "state": {"enum": ["open", "passed", "waived", "failed", "inconclusive", "conflict"]}, "verifier": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
+          "definition_sha256": {"$ref": "../records/defs.schema.json#/$defs/sha256"}, "environment_sha256": {"$ref": "../records/defs.schema.json#/$defs/sha256"},
+          "witness": {
+            "type": "object", "additionalProperties": false, "required": ["id", "version", "run", "evidence", "waiver"],
+            "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "version": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}, "run": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/id"}, {"type": "null"}]}, "evidence": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/id"}, {"type": "null"}]}, "waiver": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/id"}, {"type": "null"}]}}
+          }
+        },
+        "allOf": [
+          {"if": {"required": ["state"], "properties": {"state": {"const": "passed"}}}, "then": {"properties": {"witness": {"properties": {"run": {"$ref": "../records/defs.schema.json#/$defs/id"}, "evidence": {"$ref": "../records/defs.schema.json#/$defs/id"}, "waiver": {"type": "null"}}}}}},
+          {"if": {"required": ["state"], "properties": {"state": {"const": "waived"}}}, "then": {"properties": {"witness": {"properties": {"run": {"type": "null"}, "evidence": {"type": "null"}, "waiver": {"$ref": "../records/defs.schema.json#/$defs/id"}}}}}},
+          {"if": {"required": ["state"], "properties": {"state": {"enum": ["open", "failed", "inconclusive", "conflict"]}}}, "then": {"properties": {"witness": {"properties": {"run": {"type": "null"}, "evidence": {"type": "null"}, "waiver": {"type": "null"}}}}}}
+        ]
+      }
+    },
+    "observations": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "run", "observer", "artifact_sha256"], "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "run": {"$ref": "../records/defs.schema.json#/$defs/id"}, "observer": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}, "artifact_sha256": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}}},
+    "reasons": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "refs"], "properties": {"code": {"enum": ["awaiting_acceptance", "effect_unresolved", "missing_coverage", "missing_evidence", "missing_result"]}, "refs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../records/defs.schema.json#/$defs/id"}}}}},
+    "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "revision", "choice", "support"], "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}, "choice": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}, "support": {"type": "array", "uniqueItems": true, "items": {"$ref": "../records/defs.schema.json#/$defs/id"}}}}},
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["grant", "slot", "capability", "repository", "repository_instance", "resource", "paths", "expires_at"],
+        "properties": {"grant": {"$ref": "../records/defs.schema.json#/$defs/id"}, "slot": {"$ref": "../records/defs.schema.json#/$defs/id"}, "capability": {"const": "git.commit"}, "repository": {"$ref": "../records/defs.schema.json#/$defs/id"}, "repository_instance": {"$ref": "../records/defs.schema.json#/$defs/sha256"}, "resource": {"$ref": "../records/defs.schema.json#/$defs/branch"}, "paths": {"$ref": "../records/defs.schema.json#/$defs/allowed_paths"}, "expires_at": {"$ref": "../records/defs.schema.json#/$defs/timestamp"}}
+      }
+    },
+    "work_supports": {"type": "object", "minProperties": 1, "additionalProperties": false, "patternProperties": {"^[A-Za-z][A-Za-z0-9_.-]{0,95}$": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}},
+    "effects": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["slot", "effect", "state"], "properties": {"slot": {"$ref": "../records/defs.schema.json#/$defs/id"}, "effect": {"$ref": "../records/defs.schema.json#/$defs/id"}, "state": {"enum": ["required", "ready", "dispatching", "pending", "confirmed_happened", "confirmed_absent"]}}}}
+  },
+  "allOf": [
+    {"if": {"required": ["capabilities"], "properties": {"capabilities": {"maxItems": 0}}}, "then": {"properties": {"limits": {"properties": {"shared_effects": {"const": 0}}}}}, "else": {"properties": {"limits": {"properties": {"shared_effects": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}}}}}},
+    {"if": {"not": {"required": ["effects"]}}, "then": {"properties": {"capabilities": {"maxItems": 0}}}},
+    {"if": {"required": ["work"], "properties": {"work": {"type": "object", "required": ["state"], "properties": {"state": {"const": "assigned"}}}}}, "then": {"properties": {"observations": {"maxItems": 0}, "reasons": {"minItems": 1}, "obligations": {"items": {"properties": {"state": {"const": "open"}}}}}}},
+    {"if": {"required": ["work"], "properties": {"work": {"type": "object", "required": ["state"], "properties": {"state": {"const": "closed"}}}}}, "then": {"properties": {"reasons": {"maxItems": 0}, "obligations": {"items": {"properties": {"state": {"enum": ["passed", "waived"]}}}}, "effects": {"items": {"properties": {"state": {"const": "confirmed_happened"}}}}}}},
+    {"if": {"required": ["work"], "properties": {"work": {"type": "object", "required": ["state", "children"], "properties": {"state": {"const": "closed"}, "children": {"maxItems": 0}}}}}, "then": {"properties": {"work": {"properties": {"coverage": {"type": "null"}}}, "obligations": {"minItems": 1}}}},
+    {"if": {"required": ["work"], "properties": {"work": {"type": "object", "required": ["state", "children"], "properties": {"state": {"const": "closed"}, "children": {"minItems": 1}}}}}, "then": {"properties": {"work": {"properties": {"coverage": {"$ref": "../records/defs.schema.json#/$defs/coverage"}}}}}},
+    {"if": {"required": ["acceptance", "work"], "properties": {"acceptance": {"const": "principal"}, "work": {"type": "object", "required": ["state"], "properties": {"state": {"not": {"const": "closed"}}}}}}, "then": {"properties": {"reasons": {"minItems": 1}}}}
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "revision", "as_of", "record", "reasons"],
+  "properties": {
+    "v": {"type": "integer", "const": 1},
+    "revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"},
+    "as_of": {"$ref": "../records/defs.schema.json#/$defs/timestamp"},
+    "record": {"$ref": "../records/record.schema.json"},
+    "reasons": {"type": "array", "items": {"$ref": "#/$defs/why_reason"}},
+    "support": {}
+  },
+  "allOf": [
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind"], "properties": {"kind": {"not": {"const": "WorkItem"}}}}}}, "then": {"properties": {"support": false}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind"], "properties": {"kind": {"const": "WorkItem"}}}}}, "then": {"properties": {"support": {"$ref": "#/$defs/support"}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "required": ["effect_slots"], "properties": {"effect_slots": {"type": "object", "minProperties": 1}}}}}}}, "then": {"required": ["support"]}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "allOf": [{"not": {"required": ["assignment"]}}, {"required": ["structural_supports"]}], "properties": {"structural_supports": {"type": "object", "minProperties": 1}}}}}}}, "then": {"required": ["support"], "properties": {"support": {"required": ["work_outcomes"], "properties": {"work_outcomes": {"properties": {"acquired": {"minProperties": 1}}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "not": {"required": ["effect_slots"], "properties": {"effect_slots": {"type": "object", "minProperties": 1}}}}}}}}, "then": {"properties": {"support": {"properties": {"basis": {"properties": {"effects": {"maxItems": 0}}}}}}}},
+    {"if": {"required": ["record", "support"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "required": ["effect_slots"], "properties": {"effect_slots": {"type": "object", "minProperties": 1}}}}}, "support": {"type": "object", "required": ["outcome"], "properties": {"outcome": {"type": "string"}}}}}, "then": {"properties": {"support": {"properties": {"basis": {"properties": {"effects": {"minItems": 1}}}}}}}},
+    {"if": {"required": ["record", "support"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "required": ["assignment"]}}}, "support": {"type": "object", "required": ["outcome"], "properties": {"outcome": {"type": "string"}}}}}, "then": {"properties": {"support": {"properties": {"basis": {"properties": {"candidate": {"$ref": "../records/defs.schema.json#/$defs/candidate"}}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "WorkItem"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "closed"}}}}}}}, "then": {"properties": {"reasons": {"maxItems": 0}, "support": {"properties": {"outcome": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}}}}},
+    {"if": {"required": ["support"], "properties": {"support": {"type": "object", "required": ["outcome"], "properties": {"outcome": {"type": "null"}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "items": {"properties": {"code": {"enum": ["awaiting_activation", "effect_unresolved", "invalidated_support", "missing_coverage", "missing_evidence", "missing_result", "unmet_dependency"]}}}}}}},
+    {"if": {"required": ["support"], "properties": {"support": {"type": "object", "required": ["outcome"], "properties": {"outcome": {"type": "string"}}}}}, "then": {"properties": {"reasons": {"maxItems": 1, "items": {"properties": {"code": {"const": "awaiting_acceptance"}, "refs": {"maxItems": 1}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Commitment"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "proposed"}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "awaiting_activation"}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Commitment"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "active"}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "active_commitment"}, "refs": {"maxItems": 1}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Commitment"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "satisfied"}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "accepted_outcome"}, "refs": {"maxItems": 1}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Decision"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "effective"}}}}}}}, "then": {"properties": {"reasons": {"maxItems": 0}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Decision"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "reconsidering"}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "invalidated_support"}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Decision"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "superseded"}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "superseded"}, "refs": {"maxItems": 1}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Assumption"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "held"}}}}}}}, "then": {"properties": {"reasons": {"maxItems": 0}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Assumption"}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"const": "invalidated"}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "invalidated_support"}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"enum": ["Effect", "EffectAttempt"]}, "fields": {"type": "object", "required": ["state"], "properties": {"state": {"enum": ["dispatching", "pending"]}}}}}}}, "then": {"properties": {"reasons": {"minItems": 1, "maxItems": 1, "items": {"properties": {"code": {"const": "effect_unresolved"}}}}}}},
+    {"if": {"required": ["record"], "properties": {"record": {"type": "object", "required": ["kind", "fields"], "properties": {"kind": {"const": "Observation"}, "fields": {"type": "object", "required": ["assumption"]}}}}}, "then": {"properties": {"reasons": {"maxItems": 1, "items": {"properties": {"code": {"const": "invalidated_support"}}}}}}}
+  ],
+  "$defs": {
+    "why_reason": {
+      "type": "object", "additionalProperties": false, "required": ["code", "refs"],
+      "properties": {"code": {"enum": ["accepted_outcome", "active_commitment", "awaiting_acceptance", "awaiting_activation", "effect_unresolved", "invalidated_support", "missing_coverage", "missing_evidence", "missing_result", "superseded", "unmet_dependency"]}, "refs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../records/defs.schema.json#/$defs/any_id"}}},
+      "if": {"required": ["code"], "properties": {"code": {"const": "awaiting_activation"}}}, "else": {"properties": {"refs": {"items": {"$ref": "../records/defs.schema.json#/$defs/id"}}}}
+    },
+    "support_edge": {"type": "object", "additionalProperties": false, "required": ["kind", "from_id", "to_id"], "properties": {"kind": {"const": "depends_on"}, "from_id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "to_id": {"$ref": "../records/defs.schema.json#/$defs/id"}}},
+    "support": {
+      "type": "object", "additionalProperties": false, "required": ["edges", "causes", "basis", "outcome"],
+      "properties": {
+        "edges": {"type": "array", "items": {"$ref": "#/$defs/support_edge"}},
+        "causes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["observation", "assumption", "revision", "edges"], "properties": {"observation": {"$ref": "../records/defs.schema.json#/$defs/id"}, "assumption": {"$ref": "../records/defs.schema.json#/$defs/id"}, "revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}, "edges": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/support_edge"}}}}},
+        "basis": {"$ref": "#/$defs/basis"},
+        "outcome": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/sha256"}, {"type": "null"}]},
+        "work_outcomes": {
+          "type": "object", "additionalProperties": false, "required": ["acquired", "current"],
+          "properties": {"acquired": {"type": "object", "patternProperties": {"^[A-Za-z][A-Za-z0-9_.-]{0,95}$": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}, "additionalProperties": false}, "current": {"type": "object", "patternProperties": {"^[A-Za-z][A-Za-z0-9_.-]{0,95}$": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/sha256"}, {"type": "null"}]}}, "additionalProperties": false}},
+          "not": {"properties": {"acquired": {"maxProperties": 0}, "current": {"maxProperties": 0}}}
+        }
+      },
+      "if": {"required": ["outcome"], "properties": {"outcome": {"type": "string"}}},
+      "then": {"properties": {"basis": {"allOf": [
+        {"if": {"required": ["children"], "properties": {"children": {"maxItems": 0}}}, "then": {"properties": {"coverage": {"type": "null"}, "witnesses": {"maxItems": 0}, "obligations": {"minItems": 1}, "candidate": {"$ref": "../records/defs.schema.json#/$defs/candidate"}}}},
+        {"if": {"required": ["children"], "properties": {"children": {"minItems": 1}}}, "then": {"properties": {"coverage": {"$ref": "../records/defs.schema.json#/$defs/coverage"}, "witnesses": {"minItems": 1}}}},
+        {"if": {"required": ["obligations"], "properties": {"obligations": {"minItems": 1}}}, "then": {"properties": {"candidate": {"$ref": "../records/defs.schema.json#/$defs/candidate"}}}}
+      ]}}}
+    },
+    "basis": {
+      "type": "object", "additionalProperties": false, "required": ["work", "generation", "candidate", "coverage", "children", "witnesses", "decisions", "obligations", "effects"],
+      "properties": {
+        "work": {"$ref": "../records/defs.schema.json#/$defs/id"}, "generation": {"$ref": "../records/defs.schema.json#/$defs/pos_int"},
+        "candidate": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/candidate"}, {"type": "null"}]},
+        "coverage": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/coverage"}, {"type": "null"}]},
+        "children": {"type": "array", "uniqueItems": true, "items": {"$ref": "../records/defs.schema.json#/$defs/id"}},
+        "witnesses": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["work", "outcome"], "properties": {"work": {"$ref": "../records/defs.schema.json#/$defs/id"}, "outcome": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}}},
+        "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "revision"], "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}}}},
+        "obligations": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "version", "run", "evidence", "waiver"], "properties": {"id": {"$ref": "../records/defs.schema.json#/$defs/id"}, "version": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}, "run": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/id"}, {"type": "null"}]}, "evidence": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/id"}, {"type": "null"}]}, "waiver": {"oneOf": [{"$ref": "../records/defs.schema.json#/$defs/id"}, {"type": "null"}]}}, "oneOf": [{"properties": {"run": {"$ref": "../records/defs.schema.json#/$defs/id"}, "evidence": {"$ref": "../records/defs.schema.json#/$defs/id"}, "waiver": {"type": "null"}}}, {"properties": {"run": {"type": "null"}, "evidence": {"type": "null"}, "waiver": {"$ref": "../records/defs.schema.json#/$defs/id"}}}]}},
+        "effects": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["effect", "observation"], "properties": {"effect": {"$ref": "../records/defs.schema.json#/$defs/id"}, "observation": {"$ref": "../records/defs.schema.json#/$defs/id"}}}}
+      },
+      "allOf": [
+        {"if": {"anyOf": [{"required": ["children"], "properties": {"children": {"maxItems": 0}}}, {"required": ["coverage"], "properties": {"coverage": {"type": "null"}}}]}, "then": {"properties": {"witnesses": {"maxItems": 0}}}},
+        {"if": {"required": ["coverage"], "properties": {"coverage": {"type": "object", "required": ["kind"], "properties": {"kind": {"const": "any"}}}}}, "then": {"properties": {"witnesses": {"maxItems": 1}}}},
+        {"if": {"required": ["coverage"], "properties": {"coverage": {"type": "object", "required": ["kind"], "properties": {"kind": {"const": "k_of_n"}}}}}, "then": {"properties": {"children": {"minItems": 1}}}}
+      ]
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "error"],
+  "properties": {
+    "v": {"type": "integer", "const": 1},
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "details"],
+      "properties": {
+        "code": {
+          "enum": ["bad_revision", "id_conflict", "inactive_assignment", "integrity_error", "invalid_input", "not_found", "unauthenticated", "unavailable", "unsupported_version"]
+        },
+        "details": {"type": "object"}
+      },
+      "allOf": [
+        {
+          "if": {"required": ["code"], "properties": {"code": {"const": "integrity_error"}}},
+          "then": {"properties": {"details": {"anyOf": [{"$ref": "#/$defs/rev_detail"}, {"$ref": "#/$defs/artifact_detail"}, {"$ref": "../records/defs.schema.json#/$defs/empty_object"}]}}}
+        },
+        {
+          "if": {"required": ["code"], "properties": {"code": {"const": "unsupported_version"}}},
+          "then": {"properties": {"details": {"anyOf": [{"$ref": "#/$defs/pos_rev_detail"}, {"$ref": "../records/defs.schema.json#/$defs/empty_object"}]}}}
+        },
+        {
+          "if": {"required": ["code"], "properties": {"code": {"const": "unavailable"}}},
+          "then": {"properties": {"details": {"anyOf": [{"$ref": "#/$defs/reason_detail"}, {"$ref": "#/$defs/artifact_detail"}, {"$ref": "../records/defs.schema.json#/$defs/empty_object"}]}}}
+        },
+        {
+          "if": {"required": ["code"], "properties": {"code": {"enum": ["bad_revision", "id_conflict", "inactive_assignment", "invalid_input", "not_found", "unauthenticated"]}}},
+          "then": {"properties": {"details": {"$ref": "../records/defs.schema.json#/$defs/empty_object"}}}
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "rev_detail": {"type": "object", "additionalProperties": false, "required": ["revision"], "properties": {"revision": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"}}},
+    "pos_rev_detail": {"type": "object", "additionalProperties": false, "required": ["revision"], "properties": {"revision": {"$ref": "../records/defs.schema.json#/$defs/pos_int"}}},
+    "artifact_detail": {"type": "object", "additionalProperties": false, "required": ["artifact"], "properties": {"artifact": {"$ref": "../records/defs.schema.json#/$defs/sha256"}}},
+    "reason_detail": {"type": "object", "additionalProperties": false, "required": ["reason"], "properties": {"reason": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}}}
+  }
+}
