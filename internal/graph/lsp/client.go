@@ -14,12 +14,17 @@ import (
 
 // Client provides queries for a language server.
 type Client struct {
-	cfg      Config
-	mu       sync.Mutex
+	cfg  Config
+	mu   sync.Mutex
+	cond *sync.Cond
+
 	closed   bool
 	crashed  bool
 	restarts int
-	sess     *session
+
+	sess           *session
+	starting       bool
+	cancelStarting context.CancelFunc
 }
 
 // Start configures a language-server client.
@@ -37,7 +42,9 @@ func Start(_ context.Context, cfg Config) (*Client, error) {
 	}
 	copied := cfg
 	copied.Command, copied.Root = slices.Clone(cfg.Command), absRoot
-	return &Client{cfg: copied}, nil
+	c := &Client{cfg: copied}
+	c.cond = sync.NewCond(&c.mu)
+	return c, nil
 }
 
 // Definition finds the definitions at a position.
@@ -102,11 +109,11 @@ func (c *Client) Rename(ctx context.Context, path string, line, col int, newName
 	var raw json.RawMessage
 	var cache *lineCache
 	err := c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
-		doc, err := s.syncDocument(callCtx, absPath)
+		docs, err := syncQuery(callCtx, s, absPath)
 		if err != nil {
 			return err
 		}
-		cache = cacheFromDoc(absPath, doc)
+		cache = cacheFromDocs(docs)
 		pos, err := cache.toLSPPosition(absPath, line, col)
 		if err != nil {
 			return err
@@ -138,7 +145,8 @@ func (c *Client) Rename(ctx context.Context, path string, line, col int, newName
 	return edits, nil
 }
 
-// Close shuts down the client.
+// Close shuts down the client. An in-flight start is cancelled so the
+// shutdown deadline covers initialization as well as handshake and exit.
 func (c *Client) Close() error {
 	if c == nil {
 		return nil
@@ -149,8 +157,15 @@ func (c *Client) Close() error {
 		return nil
 	}
 	c.closed = true
+	for c.starting {
+		if c.cancelStarting != nil {
+			c.cancelStarting()
+		}
+		c.cond.Wait()
+	}
 	s := c.sess
 	c.sess = nil
+	c.cond.Broadcast()
 	c.mu.Unlock()
 	if s == nil {
 		return nil
@@ -164,11 +179,11 @@ func (c *Client) docCall(ctx context.Context, path string, line, col int, method
 	var raw json.RawMessage
 	var cache *lineCache
 	err := c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
-		doc, err := s.syncDocument(callCtx, absPath)
+		docs, err := syncQuery(callCtx, s, absPath)
 		if err != nil {
 			return err
 		}
-		cache = cacheFromDoc(absPath, doc)
+		cache = cacheFromDocs(docs)
 		pos, err := cache.toLSPPosition(absPath, line, col)
 		if err != nil {
 			return err
@@ -181,10 +196,6 @@ func (c *Client) docCall(ctx context.Context, path string, line, col int, method
 	return raw, cache, nil
 }
 
-// callContext applies Config.Timeout as one deadline that covers session
-// startup, dispatch, response and any retry after a crash. jsonrpc2 writes
-// synchronously, so callers that honor this ctx return within the deadline
-// even when stdin backpressure would otherwise stall the goroutine.
 func (c *Client) callContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -209,8 +220,8 @@ func (c *Client) callWithRetry(ctx context.Context, fn func(context.Context, *se
 		if mapped := mapCallError(callCtx, err); mapped != nil {
 			return mapped
 		}
-		if !c.handleCrash(s) {
-			return clientError("server_crashed", err.Error())
+		if s != nil {
+			s.invalidate()
 		}
 	}
 }
@@ -235,49 +246,62 @@ func mapCallError(ctx context.Context, err error) error {
 	return nil
 }
 
+// ensureSession returns a live session; only one starter runs at a time and
+// a failed start consumes the one restart allowance before another is tried.
 func (c *Client) ensureSession(ctx context.Context) (*session, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.crashed {
-		return nil, clientError("server_crashed", "language server unavailable")
-	}
-	if c.sess != nil {
-		if !c.sess.disconnected() {
+	for {
+		if c.closed || c.crashed {
+			return nil, clientError("server_crashed", "language server unavailable")
+		}
+		if c.sess != nil && !c.sess.disconnected() {
 			return c.sess, nil
 		}
-		if !c.recordCrashLocked(c.sess) {
-			return nil, clientError("server_crashed", "language server exited twice")
+		if c.sess != nil {
+			if !c.recordCrashLocked() {
+				return nil, clientError("server_crashed", "language server exited twice")
+			}
 		}
+		if c.starting {
+			if waitErr := condWait(ctx, c.cond); waitErr != nil {
+				return nil, waitErr
+			}
+			continue
+		}
+		c.starting = true
+		startCtx, cancel := context.WithCancel(context.Background())
+		c.cancelStarting = cancel
+		c.mu.Unlock()
+		s, startErr := startSession(startCtx, c.cfg)
+		c.mu.Lock()
+		cancel()
+		c.starting = false
+		c.cancelStarting = nil
+		c.cond.Broadcast()
+		if c.closed {
+			if s != nil {
+				c.mu.Unlock()
+				_ = s.shutdown()
+				c.mu.Lock()
+			}
+			return nil, clientError("server_crashed", "language server unavailable")
+		}
+		if startErr != nil {
+			if !c.recordCrashLocked() {
+				return nil, clientError("server_crashed", startErr.Error())
+			}
+			continue
+		}
+		c.sess = s
+		return s, nil
 	}
-	s, err := startSession(ctx, c.cfg)
-	if err != nil {
-		return nil, err
-	}
-	c.sess = s
-	return s, nil
 }
 
-func (c *Client) handleCrash(s *session) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
-		return false
-	}
-	return c.recordCrashLocked(s)
-}
-
-// recordCrashLocked binds the single-restart budget to a specific session, so
-// concurrent callers that observe the same server exit share one recovery
-// instead of each consuming the restart allowance.
-func (c *Client) recordCrashLocked(s *session) bool {
-	if s != nil && c.sess != s {
-		// Another caller already handled this session's crash. Let this
-		// caller retry against whatever c.sess now points to.
-		return !c.crashed
-	}
-	if s != nil {
+func (c *Client) recordCrashLocked() bool {
+	if c.sess != nil {
+		c.sess.invalidate()
 		c.sess = nil
-		s.stop(false)
 	}
 	if c.restarts >= 1 {
 		c.crashed = true
@@ -291,11 +315,50 @@ func docPosParams(uri string, pos lspPosition) map[string]any {
 	return map[string]any{"textDocument": map[string]string{"uri": uri}, "position": pos}
 }
 
-// cacheFromDoc builds a line cache that resolves absPath against the snapshot
-// the server holds, so UTF-16 columns convert against the same text the
-// server did and offsets never describe a newer revision.
-func cacheFromDoc(absPath string, doc *openedDoc) *lineCache {
+// syncQuery syncs absPath and every other currently-open document so a
+// cross-file query returns ranges that decode against the revisions the
+// server used, not against fresh disk contents.
+func syncQuery(ctx context.Context, s *session, absPath string) (map[string]*openedDoc, error) {
+	primary, err := s.syncDocument(ctx, absPath)
+	if err != nil {
+		return nil, err
+	}
+	docs := map[string]*openedDoc{absPath: primary}
+	for _, other := range s.openedPaths() {
+		if other == absPath {
+			continue
+		}
+		doc, err := s.syncDocument(ctx, other)
+		if err != nil {
+			return nil, err
+		}
+		docs[other] = doc
+	}
+	return docs, nil
+}
+
+func cacheFromDocs(docs map[string]*openedDoc) *lineCache {
 	cache := newLineCache()
-	cache.files[absPath] = doc.lines
+	for path, doc := range docs {
+		cache.files[path] = doc.lines
+	}
 	return cache
+}
+
+// condWait blocks on cond until signal or ctx expiry; a helper goroutine
+// broadcasts on ctx.Done so a stalled start does not hold a waiter forever.
+func condWait(ctx context.Context, cond *sync.Cond) error {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			cond.L.Lock()
+			cond.Broadcast()
+			cond.L.Unlock()
+		case <-done:
+		}
+	}()
+	cond.Wait()
+	close(done)
+	return ctx.Err()
 }
