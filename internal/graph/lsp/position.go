@@ -49,7 +49,7 @@ func hasDriveLetterPrefix(p string) bool {
 		return false
 	}
 	c := p[1]
-	if !(('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')) {
+	if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {
 		return false
 	}
 	return len(p) == 3 || p[3] == '/'
