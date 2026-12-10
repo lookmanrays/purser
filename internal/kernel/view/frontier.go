@@ -19,6 +19,10 @@ type FrontierItem struct {
 
 // Frontier returns the typed q10 rows.
 func (v *View) Frontier(at time.Time) []FrontierItem {
+	return v.frontier(at, make(map[string]evaluation))
+}
+
+func (v *View) frontier(at time.Time, evaluated map[string]evaluation) []FrontierItem {
 	observations := make(map[string][]string)
 	for _, row := range v.records {
 		if run := text(row.Fields, "run"); row.Kind == "Observation" && run != "" {
@@ -30,7 +34,6 @@ func (v *View) Frontier(at time.Time) []FrontierItem {
 	add := func(action, subject string) {
 		actions[FrontierItem{Action: action, Subject: subject}] = struct{}{}
 	}
-	evaluated := make(map[string]evaluation)
 	for id, row := range v.records {
 		commitment := v.fields(row.Commitment)
 		active := commitment["state"] == "active"

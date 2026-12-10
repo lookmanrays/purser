@@ -9,6 +9,7 @@ import (
 
 // Answers returns the q01 through q10 status answers.
 func (v *View) Answers(at time.Time) map[string]any {
+	evaluated := make(map[string]evaluation)
 	rows := map[string][]any{
 		"q01": {}, "q02": {}, "q03": {}, "q04": {}, "q05": {},
 		"q06": {}, "q07": {}, "q08": {}, "q09": {}, "q10": {},
@@ -24,14 +25,14 @@ func (v *View) Answers(at time.Time) map[string]any {
 				})
 			}
 			rows["q09"] = append(rows["q09"], map[string]any{
-				"commitment": id, "root": f["root"], "missing": statusReasons(v.Reasons(text(f, "root"), at)),
+				"commitment": id, "root": f["root"], "missing": statusReasons(v.statusWorkReasons(text(f, "root"), at, evaluated)),
 			})
 		case "WorkItem":
 			rows["q02"] = append(rows["q02"], map[string]any{
 				"work": id, "state": f["state"], "generation": f["generation"], "candidate": copyObject(f["candidate"]),
 			})
 			rows["q08"] = append(rows["q08"], map[string]any{
-				"work": id, "reasons": statusReasons(v.Reasons(id, at)),
+				"work": id, "reasons": statusReasons(v.statusWorkReasons(id, at, evaluated)),
 			})
 		case "Decision":
 			if f["state"] != "superseded" {
@@ -66,7 +67,7 @@ func (v *View) Answers(at time.Time) map[string]any {
 			})
 		}
 	}
-	for _, item := range v.Frontier(at) {
+	for _, item := range v.frontier(at, evaluated) {
 		rows["q10"] = append(rows["q10"], map[string]any{"action": item.Action, "subject": item.Subject})
 	}
 	answers := make(map[string]any, len(rows))
@@ -74,6 +75,20 @@ func (v *View) Answers(at time.Time) map[string]any {
 		answers[question] = answer
 	}
 	return answers
+}
+
+// statusWorkReasons reuses outcome evaluation across the work and root rows.
+func (v *View) statusWorkReasons(id string, at time.Time, evaluated map[string]evaluation) []Reason {
+	row := v.records[id]
+	commitment := v.fields(row.Commitment)
+	if row.Kind != "WorkItem" || commitment["state"] == "proposed" {
+		return v.Reasons(id, at)
+	}
+	out := v.evaluate(id, evaluated)
+	if out.digest != "" && text(commitment, "root") == id && row.Fields["accepted_outcome"] != out.digest {
+		return []Reason{{Code: "awaiting_acceptance", Refs: []string{id}}}
+	}
+	return out.reasons
 }
 
 func statusReasons(reasons []Reason) []any {
