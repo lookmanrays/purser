@@ -97,14 +97,18 @@ func (c *Client) WorkspaceSymbols(ctx context.Context, query string) ([]Symbol, 
 
 // Rename previews the edits for a rename.
 func (c *Client) Rename(ctx context.Context, path string, line, col int, newName string) ([]Edit, error) {
-	absPath, pos, cache, err := c.preparePosition(path, line, col)
-	if err != nil {
-		return nil, err
-	}
+	absPath := resolvePath(c.cfg.Root, path)
 	uri := pathToURI(absPath)
 	var raw json.RawMessage
-	err = c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
-		if err := s.ensureOpened(callCtx, absPath, cache); err != nil {
+	var cache *lineCache
+	err := c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
+		doc, err := s.syncDocument(callCtx, absPath)
+		if err != nil {
+			return err
+		}
+		cache = cacheFromDoc(absPath, doc)
+		pos, err := cache.toLSPPosition(absPath, line, col)
+		if err != nil {
 			return err
 		}
 		if s.supportsPR {
@@ -155,14 +159,18 @@ func (c *Client) Close() error {
 }
 
 func (c *Client) docCall(ctx context.Context, path string, line, col int, method string, paramsFn func(string, lspPosition) map[string]any) (json.RawMessage, *lineCache, error) {
-	absPath, pos, cache, err := c.preparePosition(path, line, col)
-	if err != nil {
-		return nil, nil, err
-	}
+	absPath := resolvePath(c.cfg.Root, path)
 	uri := pathToURI(absPath)
 	var raw json.RawMessage
-	err = c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
-		if err := s.ensureOpened(callCtx, absPath, cache); err != nil {
+	var cache *lineCache
+	err := c.callWithRetry(ctx, func(callCtx context.Context, s *session) error {
+		doc, err := s.syncDocument(callCtx, absPath)
+		if err != nil {
+			return err
+		}
+		cache = cacheFromDoc(absPath, doc)
+		pos, err := cache.toLSPPosition(absPath, line, col)
+		if err != nil {
 			return err
 		}
 		return s.call(callCtx, method, paramsFn(uri, pos), &raw)
@@ -173,13 +181,10 @@ func (c *Client) docCall(ctx context.Context, path string, line, col int, method
 	return raw, cache, nil
 }
 
-func (c *Client) preparePosition(path string, line, col int) (string, lspPosition, *lineCache, error) {
-	absPath := resolvePath(c.cfg.Root, path)
-	cache := newLineCache()
-	pos, err := cache.toLSPPosition(absPath, line, col)
-	return absPath, pos, cache, err
-}
-
+// callContext applies Config.Timeout as one deadline that covers session
+// startup, dispatch, response and any retry after a crash. jsonrpc2 writes
+// synchronously, so callers that honor this ctx return within the deadline
+// even when stdin backpressure would otherwise stall the goroutine.
 func (c *Client) callContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -191,17 +196,17 @@ func (c *Client) callContext(ctx context.Context) (context.Context, context.Canc
 }
 
 func (c *Client) callWithRetry(ctx context.Context, fn func(context.Context, *session) error) error {
+	callCtx, cancel := c.callContext(ctx)
+	defer cancel()
 	for {
-		s, err := c.ensureSession(ctx)
+		s, err := c.ensureSession(callCtx)
 		if err == nil {
-			callCtx, cancel := c.callContext(ctx)
 			err = fn(callCtx, s)
-			cancel()
 			if err == nil {
 				return nil
 			}
 		}
-		if mapped := mapCallError(err); mapped != nil {
+		if mapped := mapCallError(callCtx, err); mapped != nil {
 			return mapped
 		}
 		if !c.handleCrash(s) {
@@ -210,8 +215,9 @@ func (c *Client) callWithRetry(ctx context.Context, fn func(context.Context, *se
 	}
 }
 
-func mapCallError(err error) error {
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+func mapCallError(ctx context.Context, err error) error {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) ||
+		errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(ctx.Err(), context.Canceled) {
 		return clientError("timeout", err.Error())
 	}
 	var lspErr *Error
@@ -243,9 +249,7 @@ func (c *Client) ensureSession(ctx context.Context) (*session, error) {
 			return nil, clientError("server_crashed", "language server exited twice")
 		}
 	}
-	initCtx, cancel := c.callContext(ctx)
-	defer cancel()
-	s, err := startSession(initCtx, c.cfg)
+	s, err := startSession(ctx, c.cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -262,8 +266,16 @@ func (c *Client) handleCrash(s *session) bool {
 	return c.recordCrashLocked(s)
 }
 
+// recordCrashLocked binds the single-restart budget to a specific session, so
+// concurrent callers that observe the same server exit share one recovery
+// instead of each consuming the restart allowance.
 func (c *Client) recordCrashLocked(s *session) bool {
-	if s != nil && c.sess == s {
+	if s != nil && c.sess != s {
+		// Another caller already handled this session's crash. Let this
+		// caller retry against whatever c.sess now points to.
+		return !c.crashed
+	}
+	if s != nil {
 		c.sess = nil
 		s.stop(false)
 	}
@@ -277,4 +289,13 @@ func (c *Client) recordCrashLocked(s *session) bool {
 
 func docPosParams(uri string, pos lspPosition) map[string]any {
 	return map[string]any{"textDocument": map[string]string{"uri": uri}, "position": pos}
+}
+
+// cacheFromDoc builds a line cache that resolves absPath against the snapshot
+// the server holds, so UTF-16 columns convert against the same text the
+// server did and offsets never describe a newer revision.
+func cacheFromDoc(absPath string, doc *openedDoc) *lineCache {
+	cache := newLineCache()
+	cache.files[absPath] = doc.lines
+	return cache
 }
