@@ -13,9 +13,13 @@ import (
 func (a workAdmission) applyCriterion(o operator, data map[string]any) (gate.Outcome, error) {
 	criterion := a.get(text(a.op, "obligation"), "Obligation")
 	result := a.get(text(a.op, "result"), "Result")
-	target := a.get(text(criterion, "work"), "WorkItem")
+	workID := text(criterion, "work")
+	target := a.get(workID, "WorkItem")
 	if criterion == nil || result == nil || target == nil {
 		return reject("not_found")
+	}
+	if rejection := a.checkSupport(workID, false); rejection != nil {
+		return gate.Outcome{Rejection: rejection}, nil
 	}
 	if result["work"] != criterion["work"] || a.op["result"] != target["result"] {
 		return reject("invalid_transition")

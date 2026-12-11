@@ -31,10 +31,14 @@ var _ gate.PriorAccess = operator{}
 
 type operator struct{ name, event, fields, roles string }
 
-var operators = []gate.Operator{
+// OpAssignmentDispatch names the receipt-only local assignment cutoff.
+const OpAssignmentDispatch = "assignment.dispatch"
+
+var operators = []workOperator{
 	operator{OpWorkCreate, "WorkCreated", "parent title", "principal planner executor"},
 	operator{OpWorkCoverage, "CoverageSet", "kind k", "principal planner"},
 	operator{OpWorkAssign, "WorkAssigned", "work executor", "principal planner"},
+	operator{OpAssignmentDispatch, "", "", "executor"},
 	operator{OpResultSubmit, "ResultSubmitted", "assignment candidate", "executor"},
 	operator{OpObligationSet, "ObligationSet", "work version title observer verifier definition_sha256 environment_sha256", "principal verifier"},
 	operator{OpRunOpen, "RunOpened", "obligation result", "principal planner"},
@@ -55,7 +59,7 @@ func Register(g *gate.Gate, reg *projection.Registry) error {
 		return err
 	}
 	for _, op := range operators {
-		if err := g.Register(op); err != nil {
+		if err := g.Register(settlingOperator{workOperator: op, reg: reg}); err != nil {
 			return err
 		}
 	}
@@ -110,6 +114,8 @@ func (o operator) bound(op map[string]any, b gate.Binding) bool {
 		return true
 	case OpObligationSet:
 		return *b.Assignment == op["id"] && b.ActorID == op["verifier"] && b.Criterion != nil
+	case OpAssignmentDispatch:
+		return *b.Assignment == op["id"]
 	case OpResultSubmit:
 		return *b.Assignment == op["assignment"]
 	default:
