@@ -111,7 +111,7 @@ linters:
             - github.com/lookmanrays/purser/internal/graph$
             - github.com/lookmanrays/purser/internal/graph/
             - modernc.org/sqlite
-            - github.com/sourcegraph/scip/bindings/go/scip
+            - github.com/scip-code/scip/bindings/go/scip
             - google.golang.org/protobuf
             - github.com/sourcegraph/jsonrpc2
         launch:
