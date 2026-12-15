@@ -1,19 +1,38 @@
 package gate
 
 import (
-	"slices"
-
 	"github.com/lookmanrays/purser/internal/kernel/codec"
 	"github.com/lookmanrays/purser/internal/kernel/store"
 )
 
-// Collection records a set read. changed matches events that insert or remove a member.
-func (r *ReadSet) Collection(key string, changed func(e codec.Event) bool) {
-	r.recorded++
-	if r.collections == nil {
-		r.collections = make(map[string][]func(codec.Event) bool)
+// CollectionFamily identifies one operator-owned mapping from committed events
+// to the full keys of the collections they changed.
+type CollectionFamily struct {
+	changedKeys func(e codec.Event) []string
+}
+
+// NewCollectionFamily constructs a family to share across all of its declarations.
+func NewCollectionFamily(changedKeys func(e codec.Event) []string) *CollectionFamily {
+	return &CollectionFamily{changedKeys: changedKeys}
+}
+
+// Collection declares full keys in a collection family.
+func (r *ReadSet) Collection(family *CollectionFamily, keys ...string) {
+	if len(keys) == 0 {
+		return
 	}
-	r.collections[key] = append(r.collections[key], changed)
+	r.recorded += len(keys)
+	if r.collections == nil {
+		r.collections = make(map[*CollectionFamily]map[string]struct{})
+	}
+	declared := r.collections[family]
+	if declared == nil {
+		declared = make(map[string]struct{}, len(keys))
+		r.collections[family] = declared
+	}
+	for _, key := range keys {
+		declared[key] = struct{}{}
+	}
 }
 
 func (r *ReadSet) collectionConflicts(s *store.Store, head store.TrustedHead) ([]any, error) {
@@ -29,14 +48,19 @@ func (r *ReadSet) collectionConflicts(s *store.Store, head store.TrustedHead) ([
 	if err != nil {
 		return nil, err
 	}
-	var conflicts []any
-	for key, predicates := range r.collections {
-		for _, event := range slices.Backward(events) {
-			if slices.ContainsFunc(predicates, func(changed func(codec.Event) bool) bool { return changed(event) }) {
-				conflicts = append(conflicts, map[string]any{"key": key, "changed": event.Revision})
-				break
+	latest := make(map[string]int64)
+	for _, event := range events {
+		for family, declared := range r.collections {
+			for _, key := range family.changedKeys(event) {
+				if _, read := declared[key]; read {
+					latest[key] = event.Revision
+				}
 			}
 		}
+	}
+	var conflicts []any
+	for key, revision := range latest {
+		conflicts = append(conflicts, map[string]any{"key": key, "changed": revision})
 	}
 	return conflicts, nil
 }

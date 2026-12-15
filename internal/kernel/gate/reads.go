@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/lookmanrays/purser/internal/kernel/codec"
 	"github.com/lookmanrays/purser/internal/kernel/projection"
 	"github.com/lookmanrays/purser/internal/kernel/store"
 )
@@ -14,7 +13,7 @@ import (
 type ReadSet struct {
 	base        int64
 	versions    map[string]int64
-	collections map[string][]func(codec.Event) bool
+	collections map[*CollectionFamily]map[string]struct{}
 	recorded    int // Counts declarations, including repeat reads of the same key.
 }
 
