@@ -1,0 +1,27 @@
+{
+  "key": "ca9227b0d187d276bcf5160537fe0229cac32dffb25dc0f828366fc1196a48fe",
+  "provider": "ollama",
+  "model": "qwen2.5-coder:14b",
+  "request": {
+    "provider": "ollama",
+    "model": "qwen2.5-coder:14b",
+    "stable_prefix": "You are a concise assistant.",
+    "system": "Answer plainly.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ],
+    "schema": "",
+    "max_tokens": 64,
+    "temperature": "0"
+  },
+  "reply": {
+    "text": "hello from replay",
+    "input_tokens": 1000,
+    "cache_write_tokens": 200,
+    "cached_tokens": 500,
+    "output_tokens": 100
+  }
+}
