@@ -37,7 +37,8 @@ interface:
         WorkID       string    // cost attribution; may be empty
     }
 
-    // Reply is one provider call's result. InputTokens excludes cache reads and writes.
+    // Reply is one provider call's result. Token counts are nonnegative.
+    // InputTokens excludes cache reads and writes.
     type Reply struct {
         Text             string
         InputTokens      int64
@@ -174,9 +175,11 @@ functions:
       - "each logical request is retried on throttled and provider_unavailable, at most three calls per logical request; the request and, with a Schema, its repair are separate logical requests, so Complete makes at most six calls; before call n (n >= 2) of a logical request it sleeps 500ms x 2^(n-2) x (0.5 + Jitter()); if that sleep would end at or after the context deadline it returns the last error at once; any other error is not retried"
       - "a done context is deadline_exceeded or canceled, whichever ctx.Err() says"
       - "with a Schema, the reply text must be one JSON object, alone or inside one Markdown code fence, that validates against the Schema; otherwise exactly one repair call follows, with the same request plus two messages: {assistant: the reply text} and {user: \"The previous reply did not satisfy the JSON Schema: \" + the first validation error + \". Reply with only the corrected JSON object.\"}; a second failure is schema_violation"
-      - "Usage sums the token counts of every successful provider call, counts every call in Calls, takes Latency from Now around the whole Complete, and prices once: USDMicros = (Input x Prices.Input + CacheWrite x Prices.CacheWrite + Cached x Prices.Cached + Output x Prices.Output + 500000) div 1000000, computed exactly with no overflow"
+      - "Calls counts every attempt, including a provider reply later rejected as bad_reply. Latency is taken from Now around the whole Complete. For an accepted reply, sum token counts over accepted replies and price the sums once: USDMicros = (Input x Prices.Input + CacheWrite x Prices.CacheWrite + Cached x Prices.Cached + Output x Prices.Output + 500000) div 1000000, computed exactly with no overflow"
+      - "before structured-output validation or recording a successful transport reply, test whether all four new aggregate token counts and the corresponding rounded charge fit nonnegative int64. A negative reply count or an unrepresentable new aggregate is bad_reply, with no retry or repair. The rejected reply contributes one call and elapsed time, zero tokens or charge, and no record file. Keep any token counts, charge and records from already accepted replies"
+      - "apply the same numeric validation to replay data. A record with a reply token count outside int64 or with an unrepresentable aggregate returns bad_reply with the same usage accounting. A missing record remains replay_missing"
       - "an error after a provider call carries that Usage in *Error"
-      - "record mode writes one file per successful provider call, <RecordDir>/<ReplayKey>.json, by temp file and rename: {key, provider, model, request: the ReplayKey fields, reply: {text, input_tokens, cache_write_tokens, cached_tokens, output_tokens}}"
+      - "record mode writes one file per accepted provider reply, <RecordDir>/<ReplayKey>.json, by temp file and rename: {key, provider, model, request: the ReplayKey fields, reply: {text, input_tokens, cache_write_tokens, cached_tokens, output_tokens}}"
       - "replay mode answers each provider call from <ReplayDir>/<ReplayKey>.json; a missing file is replay_missing; it never opens a network connection"
     errors: [bad_request, no_model, throttled, provider_unavailable, bad_reply, schema_violation, replay_missing, deadline_exceeded, canceled]
     examples:
@@ -184,6 +187,12 @@ functions:
       - {given: {replies: ["throttled", "throttled", "ok"]}, then: {calls: 3, sleeps: ["500ms x (0.5+j)", "1s x (0.5+j)"]}}
       - {given: {schema: "{type: object, required: [a]}", replies: ["{}", "{\"a\": 1}"]}, then: {json: {a: 1}, calls: 2}}
       - {given: {prices: {input: 3000000, output: 15000000}, tokens: {input: 1000, output: 100}}, then: {usd_micros: 4500}}
+      - given: {prices: {input: 1000000000000, output: 0}, reply: {text: ok, input_tokens: 9223372036854, output_tokens: 1}}
+        then: {input_tokens: 9223372036854, output_tokens: 1, usd_micros: 9223372036854000000, calls: 1}
+      - given: {prices: {input: 1000000000000, output: 0}, reply: {text: ok, input_tokens: 9223372036855, output_tokens: 1}}
+        then: {error: bad_reply, input_tokens: 0, output_tokens: 0, usd_micros: 0, calls: 1, new_records: 0}
+      - given: {prices: {input: 0, output: 0}, schema: "object with required a", first_reply: {text: "{}", input_tokens: 9223372036854775807, output_tokens: 1}, repair_reply: {text: '{"a":1}', input_tokens: 1, output_tokens: 1}}
+        then: {error: bad_reply, input_tokens: 9223372036854775807, output_tokens: 1, usd_micros: 0, calls: 2, new_records: 1}
   - name: ReplayKey
     post:
       - "lowercase hex SHA-256 of the encoding/json encoding of a struct with these fields in this order: provider, model, stable_prefix, system, messages ([{role, content}]), schema (the Schema compacted with json.Compact, or \"\"), max_tokens, temperature (strconv.FormatFloat(t, 'g', -1, 64))"
@@ -204,7 +213,7 @@ errors:
   no_model: "no model is configured for the role and tier"
   throttled: "rate limited after the retries"
   provider_unavailable: "unreachable or failing after the retries"
-  bad_reply: "a provider reply without text or token counts"
+  bad_reply: "a provider or replay reply without text or token counts, with an invalid token count, or with usage that cannot be represented"
   schema_violation: "structured output failed validation after the repair call"
   replay_missing: "replay mode has no record for this call"
   deadline_exceeded: "the context deadline passed"
