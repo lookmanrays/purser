@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -814,11 +815,18 @@ func TestAC3_HoldExpiryAndReadVersions(t *testing.T) {
 	t.Run("TentativeOpCountMultiOp", func(t *testing.T) {
 		defer guard(t)
 		env := newEHEnv(t, nil, "2026-11-18T12:00:00.000000Z")
-		var counts []int
+		// Every Apply call sees the proposal's size. The gate may call an
+		// operator more than once (P1-04e runs it on the committed start and
+		// again on tentative state), so count observations per op, not calls.
+		observed := make(map[string]int)
 		if err := env.gate.Register(&ehStubOp{
 			name: "test.count",
-			applyFn: func(tent Tentative, _ map[string]any, _ *ReadSet) (Outcome, error) {
-				counts = append(counts, getTentativeOpCount(t, tent))
+			applyFn: func(tent Tentative, op map[string]any, _ *ReadSet) (Outcome, error) {
+				n := fmt.Sprint(op["n"])
+				if got := getTentativeOpCount(t, tent); got != 3 {
+					t.Errorf("op %s observed OpCount %d, want 3", n, got)
+				}
+				observed[n]++
 				return Outcome{}, nil
 			},
 		}); err != nil {
@@ -838,8 +846,13 @@ func TestAC3_HoldExpiryAndReadVersions(t *testing.T) {
 		if err != nil || r.Disposition != "admitted" {
 			t.Fatalf("Admit = (%+v, %v)", r, err)
 		}
-		if !reflect.DeepEqual(counts, []int{3, 3, 3}) {
-			t.Errorf("observed OpCounts = %v, want [3 3 3]", counts)
+		for _, n := range []string{"1", "2", "3"} {
+			if observed[n] == 0 {
+				t.Errorf("op %s was never observed; observed = %v", n, observed)
+			}
+		}
+		if len(observed) != 3 {
+			t.Errorf("observed ops = %v, want exactly 1, 2 and 3", observed)
 		}
 	})
 }
