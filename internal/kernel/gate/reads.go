@@ -1,17 +1,21 @@
 package gate
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 
+	"github.com/lookmanrays/purser/internal/kernel/codec"
 	"github.com/lookmanrays/purser/internal/kernel/projection"
+	"github.com/lookmanrays/purser/internal/kernel/store"
 )
 
 // ReadSet tracks the committed versions an operator's reads must agree with.
 type ReadSet struct {
-	base     int64
-	versions map[string]int64
-	recorded int // Counts declarations, including repeat reads of the same key.
+	base        int64
+	versions    map[string]int64
+	collections map[string][]func(codec.Event) bool
+	recorded    int // Counts declarations, including repeat reads of the same key.
 }
 
 // Record declares a dependency on a record.
@@ -36,16 +40,27 @@ func conflicts(p projection.Projection, versions map[string]int64) []any {
 	return changed
 }
 
-func (r *ReadSet) rejection(p projection.Projection, commitment string, maskForeign bool) *Rejection {
+func (r *ReadSet) rejection(t Tentative, maskForeign bool, s *store.Store, head store.TrustedHead) (*Rejection, error) {
 	if maskForeign {
 		for id := range r.versions {
-			if row, ok := p.Record(id); ok && row.Commitment != commitment {
-				return &Rejection{Code: "not_found"}
+			if row, ok := t.Projection.Record(id); ok && row.Commitment != t.Commitment {
+				return &Rejection{Code: "not_found"}, nil
 			}
 		}
 	}
-	if changed := conflicts(p, r.versions); len(changed) != 0 {
-		return &Rejection{Code: "stale_base", Details: map[string]any{"conflicts": changed}}
+	changed := conflicts(t.Projection, r.versions)
+	collections, err := r.collectionConflicts(s, head)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	if len(collections) != 0 {
+		changed = append(changed, collections...)
+		slices.SortStableFunc(changed, func(a, b any) int {
+			return cmp.Compare(a.(map[string]any)["key"].(string), b.(map[string]any)["key"].(string))
+		})
+	}
+	if len(changed) != 0 {
+		return &Rejection{Code: "stale_base", Details: map[string]any{"conflicts": changed}}, nil
+	}
+	return nil, nil
 }
