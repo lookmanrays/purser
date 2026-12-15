@@ -1,0 +1,14 @@
+{
+  "_comment": "SCIP binding v0.10.0 encoded precedence.textproto. See testdata/README.md.",
+  "indexer": {"Name": "scip-typescript", "Version": "0.5.2"},
+  "files": ["file:probe.ts"],
+  "nodes": [
+    {"id": "file:probe.ts", "kind": "file", "lang": "typescript", "name": "probe.ts", "exported": false, "source": "scip", "owner": "file:probe.ts", "path": "probe.ts", "content_sha256": "c2d57d00c74eef6c1d19a8e75aca8e5bc2c3f0a3f04a191a4fefcc733e44d5f2"},
+    {"id": "pkg:scip-counter", "kind": "package", "lang": "typescript", "name": "scip-counter", "exported": false, "source": "scip", "owner": ""},
+    {"id": "sym:scip-typescript npm scip-counter 1.0.0 `probe.ts`/parse().", "kind": "symbol", "lang": "typescript", "name": "parse", "exported": true, "source": "scip", "owner": "file:probe.ts", "symbol_kind": "function", "path": "probe.ts", "range": {"StartLine": 1, "StartCol": 27, "EndLine": 1, "EndCol": 32}, "signature": "function parse(): number", "doc": "First paragraph.\n\nSecond paragraph."}
+  ],
+  "edges": [
+    {"from": "file:probe.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `probe.ts`/parse().", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "pkg:scip-counter", "to": "file:probe.ts", "kind": "contains", "source": "scip", "weight": 1}
+  ]
+}

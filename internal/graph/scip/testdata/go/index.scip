@@ -1,0 +1,25 @@
+
+¸—
+scip-go0.2.9index--module-pathexample.com/counter--module-versionv1.0.0--go-versiongo1.26.0--repository-remoteexample.com/counterfile:///purser-fixtures/go ˜
+
+counter.goI?scip-go gomod example.com/counter v1.0.0 `example.com/counter`/BZFscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#BZ bLscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value.BZ [Gscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#B	Z cMscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.BZ
+ 
+local 0BSGscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#BaOscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Value().BR/local 0B&'YMscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.B(-XFscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().B	R8local 1B
+local 2Blocal 1Blocal 1Blocal 1Blocal 2B*/local 2B16“
+Mscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.Count is the current count.(2Count:"go*struct field Count intè
+Oscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Value().Value returns the count."P
+Lscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value.(2Value: "go*func (Counter).Value() int›
+Fscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().!Pair returns two copies of value.(2Pair:&"go* func Pair[T any](value T) (T, T)c
+?scip-go gomod example.com/counter v1.0.0 `example.com/counter`/(#2counter:"go*package counter—
+Fscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Reader reads the count.(2Reader:*"go*$type Reader interface{ Value() int }’
+Lscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value.Value returns the count.(C2Value:"go*func (Reader).Value() intá
+Gscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Counter stores a count."J
+Fscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#(12Counter:&"go* type Counter struct{ Count int }#
+local 0(=2c:"go*var c Counter*
+local 1(2T:"go*type parameter T any%
+local 2(=2value:"go*var value T"go0£
+counter_test.goI?scip-go gomod example.com/counter v1.0.0 `example.com/counter`/BD8scip-go gomod github.com/golang/go/src go1.26.0 testing/B^Jscip-go gomod example.com/counter v1.0.0 `example.com/counter`/TestPair().BZ local 0BD8scip-go gomod github.com/golang/go/src go1.26.0 testing/BF:scip-go gomod github.com/golang/go/src go1.26.0 testing/T#Blocal 1BRFscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().Blocal 2BRFscip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().Blocal 1Blocal 2Blocal 0B	SGscip-go gomod github.com/golang/go/src go1.26.0 testing/common#Fatal().B		Ÿ
+Jscip-go gomod example.com/counter v1.0.0 `example.com/counter`/TestPair()."TestPair checks two calls to Pair.(2TestPair:!"go*func TestPair(t *testing.T)
+local 0(=2t:"go*var t *T%
+local 1(=2left:"go*var left int'
+local 2(=2right:"go*var right int"go0

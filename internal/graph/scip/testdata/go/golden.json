@@ -1,0 +1,39 @@
+{
+  "_comment": "Graph contract applied to the scip-go 0.2.9 fixture. See testdata/README.md.",
+  "indexer": {"Name": "scip-go", "Version": "0.2.9"},
+  "files": ["file:counter.go", "file:counter_test.go"],
+  "nodes": [
+    {"id": "file:counter.go", "kind": "file", "lang": "go", "name": "counter.go", "exported": false, "source": "scip", "owner": "file:counter.go", "path": "counter.go", "content_sha256": "83cd45cf45dbd6658813a602f493106790bdf8a2d5d815602fff75ed8b3feaa8"},
+    {"id": "file:counter_test.go", "kind": "file", "lang": "go", "name": "counter_test.go", "exported": false, "source": "scip", "owner": "file:counter_test.go", "path": "counter_test.go", "content_sha256": "2a0e95696f4ec17c5216a2f1708540ed6d6544464fb1372959474b0f4b004bc4"},
+    {"id": "mod:example.com/counter", "kind": "module", "lang": "go", "name": "example.com/counter", "exported": false, "source": "scip", "owner": ""},
+    {"id": "mod:github.com/golang/go/src", "kind": "module", "lang": "go", "name": "github.com/golang/go/src", "exported": false, "source": "scip", "owner": ""},
+    {"id": "pkg:example.com/counter", "kind": "package", "lang": "go", "name": "counter", "exported": false, "source": "scip", "owner": ""},
+    {"id": "pkg:testing", "kind": "package", "lang": "go", "name": "testing", "exported": false, "source": "scip", "owner": ""},
+    {"id": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#", "kind": "symbol", "lang": "go", "name": "Counter", "exported": true, "source": "scip", "owner": "file:counter.go", "symbol_kind": "type", "path": "counter.go", "range": {"StartLine": 10, "StartCol": 5, "EndLine": 10, "EndCol": 12}, "signature": "type Counter struct{ Count int }", "doc": "Counter stores a count."},
+    {"id": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.", "kind": "symbol", "lang": "go", "name": "Count", "exported": true, "source": "scip", "owner": "file:counter.go", "symbol_kind": "field", "path": "counter.go", "range": {"StartLine": 12, "StartCol": 1, "EndLine": 12, "EndCol": 6}, "signature": "struct field Count int", "doc": "Count is the current count."},
+    {"id": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Value().", "kind": "symbol", "lang": "go", "name": "Value", "exported": true, "source": "scip", "owner": "file:counter.go", "symbol_kind": "method", "path": "counter.go", "range": {"StartLine": 16, "StartCol": 17, "EndLine": 16, "EndCol": 22}, "signature": "func (Counter).Value() int", "doc": "Value returns the count."},
+    {"id": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().", "kind": "symbol", "lang": "go", "name": "Pair", "exported": true, "source": "scip", "owner": "file:counter.go", "symbol_kind": "function", "path": "counter.go", "range": {"StartLine": 19, "StartCol": 5, "EndLine": 19, "EndCol": 9}, "signature": "func Pair[T any](value T) (T, T)", "doc": "Pair returns two copies of value."},
+    {"id": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#", "kind": "symbol", "lang": "go", "name": "Reader", "exported": true, "source": "scip", "owner": "file:counter.go", "symbol_kind": "interface", "path": "counter.go", "range": {"StartLine": 4, "StartCol": 5, "EndLine": 4, "EndCol": 11}, "signature": "type Reader interface{ Value() int }", "doc": "Reader reads the count."},
+    {"id": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value.", "kind": "symbol", "lang": "go", "name": "Value", "exported": true, "source": "scip", "owner": "file:counter.go", "symbol_kind": "method", "path": "counter.go", "range": {"StartLine": 6, "StartCol": 1, "EndLine": 6, "EndCol": 6}, "signature": "func (Reader).Value() int", "doc": "Value returns the count."},
+    {"id": "test:counter_test.go:TestPair", "kind": "test", "lang": "go", "name": "TestPair", "exported": true, "source": "scip", "owner": "file:counter_test.go", "path": "counter_test.go", "range": {"StartLine": 6, "StartCol": 5, "EndLine": 6, "EndCol": 13}, "signature": "func TestPair(t *testing.T)", "doc": "TestPair checks two calls to Pair."}
+  ],
+  "edges": [
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Value().", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value.", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#", "kind": "references", "source": "scip", "weight": 1},
+    {"from": "file:counter.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.", "kind": "references", "source": "scip", "weight": 1},
+    {"from": "file:counter_test.go", "to": "test:counter_test.go:TestPair", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:counter_test.go", "to": "pkg:testing", "kind": "imports", "source": "scip", "weight": 1},
+    {"from": "file:counter_test.go", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().", "kind": "references", "source": "scip", "weight": 2},
+    {"from": "mod:example.com/counter", "to": "pkg:example.com/counter", "kind": "contains", "source": "scip", "weight": 1},
+    {"from": "mod:github.com/golang/go/src", "to": "pkg:testing", "kind": "contains", "source": "scip", "weight": 1},
+    {"from": "pkg:example.com/counter", "to": "file:counter.go", "kind": "contains", "source": "scip", "weight": 1},
+    {"from": "pkg:example.com/counter", "to": "file:counter_test.go", "kind": "contains", "source": "scip", "weight": 1},
+    {"from": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#", "kind": "implements", "source": "scip", "weight": 1},
+    {"from": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Value().", "to": "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value.", "kind": "implements", "source": "scip", "weight": 1}
+  ]
+}

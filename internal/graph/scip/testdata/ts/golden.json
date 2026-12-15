@@ -1,0 +1,26 @@
+{
+  "_comment": "Graph contract applied to the scip-typescript 0.5.2 fixture. See testdata/README.md.",
+  "indexer": {"Name": "scip-typescript", "Version": "0.5.2"},
+  "files": ["file:index.ts", "file:lib.ts"],
+  "nodes": [
+    {"id": "file:index.ts", "kind": "file", "lang": "typescript", "name": "index.ts", "exported": false, "source": "scip", "owner": "file:index.ts", "path": "index.ts", "content_sha256": "2bc167485465d2c95f26c28f9704458d7e52c088eb47db4df88fc7856c0bd1c3"},
+    {"id": "file:lib.ts", "kind": "file", "lang": "typescript", "name": "lib.ts", "exported": false, "source": "scip", "owner": "file:lib.ts", "path": "lib.ts", "content_sha256": "36211cdac4a1755022d30ec37b8a158c5e63e593dc58d7f5fba3d0e497726b81"},
+    {"id": "pkg:scip-counter", "kind": "package", "lang": "typescript", "name": "scip-counter", "exported": false, "source": "scip", "owner": ""},
+    {"id": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/Counter#", "kind": "symbol", "lang": "typescript", "name": "Counter", "exported": true, "source": "scip", "owner": "file:lib.ts", "symbol_kind": "class", "path": "lib.ts", "range": {"StartLine": 9, "StartCol": 13, "EndLine": 9, "EndCol": 20}, "signature": "class Counter", "doc": "Stores a count."},
+    {"id": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/Counter#value().", "kind": "symbol", "lang": "typescript", "name": "value", "exported": false, "source": "scip", "owner": "file:lib.ts", "symbol_kind": "method", "path": "lib.ts", "range": {"StartLine": 11, "StartCol": 4, "EndLine": 11, "EndCol": 9}, "signature": "(method) value(): number", "doc": "Returns the count."},
+    {"id": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/internal().", "kind": "symbol", "lang": "typescript", "name": "internal", "exported": false, "source": "scip", "owner": "file:lib.ts", "symbol_kind": "function", "path": "lib.ts", "range": {"StartLine": 5, "StartCol": 9, "EndLine": 5, "EndCol": 17}, "signature": "function internal(): number", "doc": "Internal until the export clause."},
+    {"id": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/pair().", "kind": "symbol", "lang": "typescript", "name": "pair", "exported": true, "source": "scip", "owner": "file:lib.ts", "symbol_kind": "function", "path": "lib.ts", "range": {"StartLine": 2, "StartCol": 27, "EndLine": 2, "EndCol": 31}, "signature": "function pair<T>(value: T): [T, T]", "doc": "Returns two copies of value."}
+  ],
+  "edges": [
+    {"from": "file:index.ts", "to": "file:lib.ts", "kind": "imports", "source": "scip", "weight": 1},
+    {"from": "file:index.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/internal().", "kind": "references", "source": "scip", "weight": 1},
+    {"from": "file:index.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/pair().", "kind": "references", "source": "scip", "weight": 3},
+    {"from": "file:lib.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/Counter#", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:lib.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/Counter#value().", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:lib.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/internal().", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:lib.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/pair().", "kind": "defines", "source": "scip", "weight": 1},
+    {"from": "file:lib.ts", "to": "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/internal().", "kind": "references", "source": "scip", "weight": 2},
+    {"from": "pkg:scip-counter", "to": "file:index.ts", "kind": "contains", "source": "scip", "weight": 1},
+    {"from": "pkg:scip-counter", "to": "file:lib.ts", "kind": "contains", "source": "scip", "weight": 1}
+  ]
+}

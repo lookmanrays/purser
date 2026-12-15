@@ -1,0 +1,26 @@
+metadata {
+  tool_info { name: "scip-typescript" version: "0.5.2" }
+  project_root: "file:///purser-fixtures/parity"
+  text_document_encoding: UTF8
+}
+documents {
+  language: "typescript"
+  relative_path: "probe.ts"
+  position_encoding: UTF32CodeUnitOffsetFromLineStart
+  occurrences {
+    range: [0, 0, 1]
+    single_line_range { start_character: 24 end_character: 29 }
+    enclosing_range: [0, 8, 2, 1]
+    symbol: "scip-typescript npm scip-counter 1.0.0 `probe.ts`/parse()."
+    symbol_roles: 1
+  }
+  symbols {
+    symbol: "scip-typescript npm scip-counter 1.0.0 `probe.ts`/parse()."
+    kind: Function
+    display_name: "parse"
+    signature_documentation { language: "typescript" text: "function parse(): number" }
+    documentation: "```ts\nfunction parse(): unknown\n```"
+    documentation: "First paragraph."
+    documentation: "Second paragraph."
+  }
+}
