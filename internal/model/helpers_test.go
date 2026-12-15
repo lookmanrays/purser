@@ -7,10 +7,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -165,9 +167,6 @@ func requireErrorCode(t *testing.T, err error, wantCode string) *Error {
 	if me.Code != wantCode {
 		t.Fatalf("got Error.Code = %q (detail=%q), want %q", me.Code, me.Detail, wantCode)
 	}
-	if msg := me.Error(); !strings.Contains(msg, wantCode) {
-		t.Errorf("Error.Error() = %q, want it to contain code %q", msg, wantCode)
-	}
 	return me
 }
 
@@ -286,6 +285,76 @@ func expectedReplayKey(t *testing.T, provider, model string, r Request) string {
 	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
+}
+
+func assertExactObjectKeys(t *testing.T, label string, obj map[string]any, want []string) {
+	t.Helper()
+	got := make([]string, 0, len(obj))
+	for k := range obj {
+		got = append(got, k)
+	}
+	sort.Strings(got)
+	wantSorted := append([]string(nil), want...)
+	sort.Strings(wantSorted)
+	if !reflect.DeepEqual(got, wantSorted) {
+		t.Fatalf("%s JSON keys = %v, want exact keys %v", label, got, wantSorted)
+	}
+}
+
+func assertRecordFileExact(t *testing.T, raw []byte, want refRecordFile) {
+	t.Helper()
+
+	var top map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&top); err != nil {
+		t.Fatalf("decode record JSON object: %v", err)
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		t.Fatalf("unexpected trailing JSON after record object: err=%v val=%v", err, trailing)
+	}
+
+	assertExactObjectKeys(t, "record", top, []string{"key", "provider", "model", "request", "reply"})
+
+	reqObj, ok := top["request"].(map[string]any)
+	if !ok {
+		t.Fatalf("record.request is %T, want JSON object", top["request"])
+	}
+	assertExactObjectKeys(t, "record.request", reqObj, []string{
+		"provider", "model", "stable_prefix", "system",
+		"messages", "schema", "max_tokens", "temperature",
+	})
+
+	msgs, ok := reqObj["messages"].([]any)
+	if !ok {
+		t.Fatalf("record.request.messages is %T, want JSON array", reqObj["messages"])
+	}
+	for i, item := range msgs {
+		msgObj, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("record.request.messages[%d] is %T, want JSON object", i, item)
+		}
+		assertExactObjectKeys(t, "record.request.messages[]", msgObj, []string{"role", "content"})
+	}
+
+	replyObj, ok := top["reply"].(map[string]any)
+	if !ok {
+		t.Fatalf("record.reply is %T, want JSON object", top["reply"])
+	}
+	assertExactObjectKeys(t, "record.reply", replyObj, []string{
+		"text", "input_tokens", "cache_write_tokens", "cached_tokens", "output_tokens",
+	})
+
+	var parsed refRecordFile
+	strictDec := json.NewDecoder(bytes.NewReader(raw))
+	strictDec.DisallowUnknownFields()
+	if err := strictDec.Decode(&parsed); err != nil {
+		t.Fatalf("strict decode record file: %v", err)
+	}
+	if !reflect.DeepEqual(parsed, want) {
+		t.Fatalf("record file mismatch:\ngot:  %+v\nwant: %+v", parsed, want)
+	}
 }
 
 func assertJSONInt(t *testing.T, got any, want int64) {

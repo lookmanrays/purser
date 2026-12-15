@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"math"
 	"os"
@@ -956,10 +955,6 @@ func TestAC3_RecordAndReplayRoundTrip(t *testing.T) {
 		if strings.Contains(string(raw), secretVal) {
 			t.Fatalf("record file leaked API key value")
 		}
-		var parsed refRecordFile
-		if err := json.Unmarshal(raw, &parsed); err != nil {
-			t.Fatalf("Unmarshal record file: %v", err)
-		}
 		wantFile := refRecordFile{
 			Key:      wantKey,
 			Provider: "fakeprov",
@@ -973,9 +968,7 @@ func TestAC3_RecordAndReplayRoundTrip(t *testing.T) {
 				OutputTokens:     50,
 			},
 		}
-		if !reflect.DeepEqual(parsed, wantFile) {
-			t.Fatalf("record file mismatch:\ngot:  %+v\nwant: %+v", parsed, wantFile)
-		}
+		assertRecordFileExact(t, raw, wantFile)
 
 		// Replay must answer with the same Response and never call a factory.
 		repGW, err := New(cfg, map[string]Factory{
@@ -1087,10 +1080,46 @@ roles:
 		if firstKey == repairKey {
 			t.Fatalf("expected distinct ReplayKeys for initial and repair calls")
 		}
-		for _, k := range []string{firstKey, repairKey} {
-			if _, err := os.Stat(filepath.Join(recordDir, k+".json")); err != nil {
-				t.Fatalf("expected record file %s.json: %v", k, err)
+		wantRecords := []struct {
+			key   string
+			req   Request
+			reply refRecordReply
+		}{
+			{
+				key: firstKey,
+				req: prov.callAt(1).req,
+				reply: refRecordReply{
+					Text:             `{}`,
+					InputTokens:      100,
+					CacheWriteTokens: 0,
+					CachedTokens:     0,
+					OutputTokens:     10,
+				},
+			},
+			{
+				key: repairKey,
+				req: prov.callAt(2).req,
+				reply: refRecordReply{
+					Text:             `{"a": 7}`,
+					InputTokens:      200,
+					CacheWriteTokens: 0,
+					CachedTokens:     0,
+					OutputTokens:     20,
+				},
+			},
+		}
+		for _, wr := range wantRecords {
+			recBytes, err := os.ReadFile(filepath.Join(recordDir, wr.key+".json"))
+			if err != nil {
+				t.Fatalf("expected record file %s.json: %v", wr.key, err)
 			}
+			assertRecordFileExact(t, recBytes, refRecordFile{
+				Key:      wr.key,
+				Provider: "fakeprov",
+				Model:    "fake-model-v1",
+				Request:  refReplayKeyInput(t, "fakeprov", "fake-model-v1", wr.req),
+				Reply:    wr.reply,
+			})
 		}
 
 		// Replay the recorded repair flow without any provider factory.
@@ -1257,6 +1286,9 @@ func TestAC4_StructuredOutputRepairAndViolation(t *testing.T) {
 				Temperature:  0.25,
 				WorkID:       "W-repair",
 			}
+			origSnap := req
+			origSnap.Messages = append([]Message(nil), req.Messages...)
+			origSnap.Schema = append([]byte(nil), req.Schema...)
 
 			resp, err := gw.Complete(context.Background(), req)
 			if err != nil {
@@ -1265,29 +1297,32 @@ func TestAC4_StructuredOutputRepairAndViolation(t *testing.T) {
 			if prov.callCount() != 2 || resp.Usage.Calls != 2 {
 				t.Fatalf("expected 2 calls (initial + repair), got provider=%d usage=%d", prov.callCount(), resp.Usage.Calls)
 			}
-			if len(req.Messages) != 1 || req.Messages[0].Content != "produce object" {
-				t.Fatalf("caller request Messages was mutated: %+v", req.Messages)
+			if !reflect.DeepEqual(req, origSnap) {
+				t.Fatalf("caller request was mutated:\ngot:  %+v\nwant: %+v", req, origSnap)
 			}
 
-			// Verify repair request carries the exact same fields plus the contract's two messages.
+			// Verify repair call targets the same model and carries the full original
+			// request plus the contract's two repair messages.
+			if prov.callAt(1).model != prov.callAt(0).model {
+				t.Fatalf("repair call model = %q, want %q", prov.callAt(1).model, prov.callAt(0).model)
+			}
 			repairReq := prov.callAt(1).req
-			if repairReq.StablePrefix != req.StablePrefix || repairReq.System != req.System ||
-				repairReq.MaxTokens != req.MaxTokens || repairReq.Temperature != req.Temperature {
-				t.Fatalf("repair request altered base fields: %+v", repairReq)
+			wantMsgCount := len(origSnap.Messages) + 2
+			if len(repairReq.Messages) != wantMsgCount {
+				t.Fatalf("repair request got %d messages, want %d", len(repairReq.Messages), wantMsgCount)
 			}
-			if len(repairReq.Messages) != 3 {
-				t.Fatalf("repair request got %d messages, want 3", len(repairReq.Messages))
-			}
-			if repairReq.Messages[0] != origMsgs[0] {
-				t.Fatalf("repair message[0] = %+v, want %+v", repairReq.Messages[0], origMsgs[0])
+			gotRepairBase := repairReq
+			gotRepairBase.Messages = append([]Message(nil), repairReq.Messages[:len(origSnap.Messages)]...)
+			if !reflect.DeepEqual(gotRepairBase, origSnap) {
+				t.Fatalf("repair request base mismatch:\ngot:  %+v\nwant: %+v", gotRepairBase, origSnap)
 			}
 			wantAssist := Message{Role: "assistant", Content: tc.firstReply}
-			if repairReq.Messages[1] != wantAssist {
-				t.Fatalf("repair message[1] = %+v, want %+v", repairReq.Messages[1], wantAssist)
+			if repairReq.Messages[len(origSnap.Messages)] != wantAssist {
+				t.Fatalf("repair assistant message = %+v, want %+v", repairReq.Messages[len(origSnap.Messages)], wantAssist)
 			}
-			userMsg := repairReq.Messages[2]
+			userMsg := repairReq.Messages[len(origSnap.Messages)+1]
 			if userMsg.Role != "user" {
-				t.Fatalf("repair message[2].Role = %q, want user", userMsg.Role)
+				t.Fatalf("repair user message role = %q, want user", userMsg.Role)
 			}
 			if !strings.HasPrefix(userMsg.Content, repairPrefix) || !strings.HasSuffix(userMsg.Content, repairSuffix) {
 				t.Fatalf("repair user message = %q, want prefix %q and suffix %q", userMsg.Content, repairPrefix, repairSuffix)
