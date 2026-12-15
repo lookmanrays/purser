@@ -15,6 +15,8 @@ spec_refs:
   - contracts/model/gateway.yaml
 interface:
   go: |
+    import "github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+
     // ConverseAPI is the part of bedrockruntime.Client the provider uses, so tests need no AWS.
     type ConverseAPI interface {
         Converse(ctx context.Context, in *bedrockruntime.ConverseInput, opts ...func(*bedrockruntime.Options)) (*bedrockruntime.ConverseOutput, error)

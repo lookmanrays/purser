@@ -228,7 +228,8 @@ P3 gives Purser its architect and module lead, plus the deterministic validator 
 | P3-03 | Architect session | Plan bundle, `contract.register`, prompt pack and output schemas for decisions, contracts, module work graph, acceptance tests; proposals through the gate | Codex | Antigravity, with golden tasks | L | P1-07, P3-01, P3-02, P0-04 |
 | P3-04 | Module-lead session | Function contracts, unit test specs, leaf nodes | Codex | Antigravity, with golden tasks | M | P3-03 |
 | P3-05 | Validator: graph checks | Checks 1–9, 11 and 12 from the design's definition of done | Antigravity | Codex | M | P0-04, P1-05, P2-07, P3-03 |
-| P3-06 | Stub and test-skeleton generators | Go and TS templates from function and module contracts | Antigravity | Codex | M | P0-04 |
+| P3-06 | Stub and test-skeleton generators (core and Go) | Go stubs, doc comments, test skeletons and depguard fragments from function and module contracts | Antigravity | Codex | M | P0-04 |
+| P3-06b | Stub and test-skeleton generators (TypeScript) | TypeScript stubs, JSDoc, vitest skeletons and dependency-cruiser fragments | Codex | Codex (codex-2) | M | P3-06 |
 | P3-07 | Validator: compile check | Check 10: the skeleton builds and its tests fail on the stubs, in a container | Codex | Antigravity | M | P3-06 |
 | P3-08 | Planning CLI | `task new`, `plan`, `validate`, `approve`, `reject`, `graph --test` and `--contracts` | Antigravity | Codex | S | P3-04, P3-05, P3-07 |
 | P3-09 | Planning trial | Five feature-bench tasks planned end to end; you review each plan | Codex | You | S | P3-08 |
