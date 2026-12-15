@@ -67,6 +67,9 @@ func authenticate(b Binding) error {
 			!validProofBytes(b.Witness.Definition, b.Witness.Environment, b.Witness.Artifact)) ||
 		b.Criterion != nil && (b.Role != "verifier" || !codec.ValidID(b.Criterion.Work) ||
 			!validProofBytes(b.Criterion.Definition, b.Criterion.Environment)) ||
+		b.Premise != nil && (b.Role != "observer" || len(b.Premise.Artifact) == 0 ||
+			!validProofBytes(b.Premise.Artifact) || b.Witness != nil || b.Criterion != nil ||
+			b.GitPreparation != nil || b.GitObservation != nil) ||
 		!validGitProofs(b) {
 		return &codec.Error{Code: "unauthenticated", Detail: "invalid trusted binding"}
 	}
@@ -100,6 +103,9 @@ func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bo
 	if err != nil {
 		return projection.Receipt{}, false, err
 	}
+	if b.Premise != nil {
+		b.Premise = &Premise{Artifact: slices.Clone(b.Premise.Artifact)}
+	}
 	p, err := ParseProposal(raw)
 	if err != nil {
 		return projection.Receipt{}, false, err
@@ -122,8 +128,11 @@ func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bo
 		if _, found, err := g.redeliver(s, b, p, digest); found || err != nil {
 			return nil, err
 		}
-		t := Tentative{s.Projection, s.Revision, at, b, p.Commitment, g.opts.Artifacts, len(p.Ops)}
-		out, err := g.evaluate(t, &a)
+		t := Tentative{
+			Projection: s.Projection, Revision: s.Revision, At: at, Binding: b,
+			Commitment: p.Commitment, Artifacts: g.opts.Artifacts, OpCount: len(p.Ops),
+		}
+		out, err := g.evaluate(t, &a, store.TrustedHead{Revision: s.Revision, Hash: s.HeadHash})
 		if err != nil {
 			return nil, err
 		}
@@ -167,18 +176,20 @@ func receiptEvent(actor, id, digest, disposition, code string, details map[strin
 
 func reject(code string) Outcome { return Outcome{Rejection: &Rejection{Code: code}} }
 
-func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
+func (g *Gate) evaluate(t Tentative, a *admission, head store.TrustedHead) (Outcome, error) {
 	p := a.proposal
 	switch {
 	case p.BaseRevision < 0 || p.BaseRevision > t.Revision:
 		return reject("bad_revision"), nil
 	case p.BaseRevision != 0 && p.BaseRevision != t.Revision:
-		if _, err := g.opts.Store.Snapshot(&p.BaseRevision); err != nil {
+		base, err := g.opts.Store.Snapshot(&p.BaseRevision)
+		if err != nil {
 			if e, ok := errors.AsType[*codec.Error](err); ok && e.Code == "bad_revision" {
 				return reject("bad_revision"), nil
 			}
 			return Outcome{}, err
 		}
+		t.Base = &base.Projection
 	}
 	if !inScope(t.Binding, t.Commitment) {
 		return reject("forbidden"), nil
@@ -227,8 +238,9 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 	}
 
 	maskForeign := t.Binding.Role != "principal" || ops[0].Name() == answerApproval
-	if rejection := reads.rejection(t.Projection, t.Commitment, maskForeign); rejection != nil {
-		return Outcome{Rejection: rejection}, nil
+	rejection, err := reads.rejection(t, maskForeign, g.opts.Store, head)
+	if rejection != nil || err != nil {
+		return Outcome{Rejection: rejection}, err
 	}
 
 	// Apply in order after conflicts, without adding tentative reads to the proposal.
