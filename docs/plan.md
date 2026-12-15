@@ -157,7 +157,7 @@ P0 turns the design into machine-checkable contracts and a repository that enfor
 | P0-02 | Scope and frozen-test checks | `briefcheck`: brief validation, scope, frozen tests, the `red` check and the auto-freeze tag for size S | Antigravity | Codex | M | P0-01 |
 | P0-03 | Record schemas | JSON Schemas and Go envelope types for every wire shape, the sixteen v1 record kinds, the v2 kinds and the graph node and edge | Codex | Antigravity | M | P0-01, P0-06 |
 | P0-04 | Contract schema v1 | `contract.v1` for data types, functions, modules, endpoints, events and UI components, plus a validator | Codex | Antigravity, from the design's examples | M | P0-03 |
-| P0-05 | Tool and CLI schemas | Tool contract schema; JSON output schema for every CLI command; exit codes | Claude Code | Codex | S | P0-03 |
+| P0-05 | Tool and CLI schemas | Tool contract schema; JSON output schema for every CLI command; exit codes | Codex | Codex (second thread) | S | P0-03 |
 | P0-06 | Conformance vectors and golden logs | purser-main vectors copied byte for byte, plus golden event logs recorded from its own test scenarios | Antigravity | Codex, checked against purser-main's own checker | M | P0-01 |
 | P0-07 | Quality harness: coverage and fuzzing | Coverage floors and per-target fuzzing in CI and nightly | Antigravity | Antigravity | M | P0-01 |
 | P0-07b | Quality harness: benchmark ratios | Benchmark-ratio rules checked by `make bench` | Antigravity | Antigravity | M | P0-01 |
@@ -205,7 +205,8 @@ P2 builds the map of the code that every later role reads instead of files. It r
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
 | P2-01 | Graph store and query API | Derived index of symbols and edges with a deterministic digest | Codex | Antigravity | M | P0-03 |
-| P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Claude Code | Codex | M | P2-01 |
+| P2-02a | SCIP source and symbol metadata | Pure occurrence-position, export and symbol metadata interpretation | Codex | Codex (second thread) | M | P2-01 |
+| P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools, and SCIP data becomes graph batches | Codex | Codex (second thread) | M | P2-01, P2-02a |
 | P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Claude Code | Codex | M | P2-01 |
 | P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Claude Code | Codex | M | P2-01 |
 | P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Claude Code | Codex | M | P2-01, P2-04a |
