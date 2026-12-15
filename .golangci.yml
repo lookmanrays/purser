@@ -128,6 +128,17 @@ linters:
             - github.com/lookmanrays/purser/internal/kernel/view$
             - github.com/lookmanrays/purser/internal/kernel/ops/effect$
             - github.com/lookmanrays/purser/internal/effects/git$
+        model:
+          list-mode: strict
+          files:
+            - "${config-path}/internal/model/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/lookmanrays/purser/internal/model$
+            - github.com/santhosh-tekuri/jsonschema/v6
+            - gopkg.in/yaml.v3
+            - github.com/aws/aws-sdk-go-v2
         cli:
           list-mode: strict
           files:
