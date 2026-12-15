@@ -9,7 +9,7 @@ Run as one long-lived Codex thread in the desktop app, at medium effort, in the 
 Repeat every 30 minutes, and right after any worker reports:
 
 1. `git fetch origin --prune --tags --force`, then `python3 -I tools/ready.py --json`. It prints every package's next step and its owner. It is the source of truth; the queue mirrors it.
-2. For each step owned by `codex`, `codex-2` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
+2. For each step owned by `codex`, `codex-2`, `claude-code` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
 3. For `freeze` and `merge`, act yourself (see Freeze and Merge).
 4. For steps owned by `claude`, make sure the queue has a row for Claude with the PR link. Claude works through them on its own schedule.
 5. Check every running worker (see Stalls).
@@ -42,6 +42,20 @@ agy -p "<prompt>" --model gemini-4-hydrogen-high --disable-slash-commands \
 ```
 
 Antigravity commits, pushes and opens the PR itself, so it needs full permissions. Run it only with the human's standing approval of `--dangerously-skip-permissions` for full-role runs. Without that approval, use the grants in `delegation.md` and do the git steps yourself from its summary. For a fix round, resume the same session with `--conversation <id>`. Treat any status other than `SUCCESS` as a stalled worker.
+
+**Claude Code workers** (`claude-code`, builds only). Run the CLI from the main checkout and save the JSON result, which holds the session ID:
+
+```bash
+claude -p "<prompt>" --model opus --effort high --output-format json \
+  --permission-mode acceptEdits \
+  --allowedTools "Bash(git *)" "Bash(gh *)" "Bash(go *)" "Bash(gofmt *)" \
+    "Bash(golangci-lint *)" "Bash(make *)" "Bash(python3 *)" \
+  > .orchestrator/<ID>-<role>.json 2> .orchestrator/<ID>-<role>.err
+```
+
+It commits, pushes and opens the PR itself within those grants; anything outside them is refused rather than prompted, so it needs no skip-permissions approval. For a fix or resume round, rerun the same command with `--resume <session_id>` and the fix or resume prompt. Treat `"is_error": true` or a `subtype` other than `success` as a stalled worker.
+
+**A step whose owner changed tools.** When a brief's builder moved to `claude-code` while its PR was open (P0-05 and P2-04 on 2026-12-09), start a new Claude Code worker with the step's prompt plus: `PR #<N> on branch <branch> was opened by an earlier builder; continue on that branch.` Stop any old worker on that package first.
 
 Delegation sentence for Codex builds: `Delegation to Antigravity is allowed for this build, following docs/agents/delegation.md.`
 
@@ -85,6 +99,7 @@ The Notion database **Purser queue** ([link](https://app.notion.com/p/42dc223f17
 - Set `Done` only when `ready.py` has moved past that step. The evidence is on GitHub, never only in Notion.
 - Rows owned by `claude` are Claude's to close. Rows owned by `you` are decisions only the human can make.
 - A `codex-2` step's row has owner `codex`, with the thread name (for example `P1-05 write tests`) in its worker field.
+- A `claude-code` step's row has owner `claude-code`, with the session ID in its worker field.
 
 ## Never
 

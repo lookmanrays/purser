@@ -17,5 +17,10 @@ jobs:
       - name: Package ID
         run: echo "ID=${GITHUB_HEAD_REF#*/}" >> "$GITHUB_ENV"
       - run: make briefcheck ID="$ID"
+      - name: TypeScript for graph extraction tests
+        if: startsWith(github.head_ref, 'tests/')
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/ts" typescript@5.6.3
+          echo "PURSER_TYPESCRIPT=$RUNNER_TEMP/ts/node_modules/typescript" >> "$GITHUB_ENV"
       - if: startsWith(github.head_ref, 'tests/')
         run: make red ID="$ID"

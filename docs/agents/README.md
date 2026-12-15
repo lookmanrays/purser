@@ -29,8 +29,11 @@ Start every agent in the main checkout (the repository root). It creates its wor
 | --- | --- |
 | Codex | GPT-6.2 Sol at High: kernel builds, the kernel tests and build reviews as `codex-2` in separate threads, plus the tests and reviews of every package Antigravity builds. Fix CI or review comments in the same chat; use Extra High only in a new chat when a frozen test resists. Never Astra, Max or Ultra. |
 | Antigravity | Gemini 4 Hydrogen at High (`gemini-4-hydrogen-high` in the CLI). |
+| Claude Code | The `claude` CLI with `--model opus --effort high`: builds only, as `claude-code` (since 2026-12-09). |
 
 Codex writes the tests for, and reviews, the packages Antigravity builds, as the role table in `docs/plan.md` says. `antigravity-2` (a second Antigravity agent in its own chat, which never sees the builder's chat or branch) is still a valid brief value, but no open brief uses it: its test reviews kept finding tests that a correct implementation could not pass.
+
+`claude-code` is the Claude Code CLI as a builder. From 2026-12-09 it builds every ready package that Antigravity used to build (P0-05, P1-09, P1-10 and P2-02 through P2-08), because Antigravity runs poorly beside the orchestrator. It never writes tests or reviews: Claude already reviews every test suite and every kernel build, so a Claude Code build keeps Codex as its test author and reviewer, and `tools/check_briefs.py` enforces that. A builder may still delegate bounded tasks to Antigravity, as `delegation.md` says.
 
 `codex-2` is the same idea with Codex: a separate Codex thread that writes the tests for, and reviews, a package Codex builds. From P1-05 on (2026-12-06), it writes the kernel tests that Antigravity wrote before, so Antigravity's quota no longer gates the kernel path. Claude still reviews every test suite against the contract and the reference, and every kernel build for parity, so a second model checks both sides.
 

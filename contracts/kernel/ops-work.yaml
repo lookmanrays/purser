@@ -107,7 +107,7 @@ functions:
     pre: ["binding role executor whose assignment is the op's id"]
     post:
       - "admitted with no domain event: the receipt is the local release cutoff, and every physical callback attempt uses a distinct proposal ID"
-      - "invalid_transition unless the assignment is current, its executor is the actor, its work names it and has no result, and the commitment is active; invalidated_support when the work's supports have issues"
+      - "forbidden, before any state check, when the binding's assignment is missing, not current, or not the actor's (the reference's read-time executor check in workops.work_reads); then invalid_transition when the work does not name the assignment or already has a result; then invalidated_support when the work's supports have issues; then invalid_transition when the commitment is not active (workops apply order)"
       - "reads View.Reads of the work (workops.reads)"
     errors: [forbidden, invalid_transition, invalidated_support, invalid_op, not_found]
     examples:
@@ -115,7 +115,7 @@ functions:
   - name: Settle
     post: ["the P1-05b reopening invariant, applied after the given events with tentative revisions continuing from t.Revision"]
     examples:
-      - {given: {events: "DependencyAdded making a closed work's support unmet"}, then: {appended: ["WorkReopened for that work and each closed ancestor that no longer qualifies"]}}
+      - {given: {events: "DependencyAdded from a closed leaf to an open sibling, under a root accepted with any coverage; the dependency reducer itself moves the leaf to stale and clears its closure"}, then: {appended: ["WorkReopened for each work still closed that no longer qualifies (here the root, to open)", "CommitmentReopened when the satisfied commitment's root no longer closes"]}}
   - name: work.accept
     pre: ["binding role principal with no assignment", "id is the commitment's root, else forbidden"]
     post:

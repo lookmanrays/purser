@@ -31,17 +31,23 @@ var _ gate.PriorAccess = operator{}
 
 type operator struct{ name, event, fields, roles string }
 
-var operators = []operator{
-	{OpWorkCreate, "WorkCreated", "parent title", "principal planner executor"},
-	{OpWorkCoverage, "CoverageSet", "kind k", "principal planner"},
-	{OpWorkAssign, "WorkAssigned", "work executor", "principal planner"},
-	{OpResultSubmit, "ResultSubmitted", "assignment candidate", "executor"},
-	{OpObligationSet, "ObligationSet", "work version title observer verifier definition_sha256 environment_sha256", "principal verifier"},
-	{OpRunOpen, "RunOpened", "obligation result", "principal planner"},
-	{OpObservationRecord, "ObservationRecorded", "run", "observer"},
-	{OpEvidenceRecord, "EvidenceRecorded", "run observation verdict", "verifier"},
-	{OpObligationWaive, "ObligationWaived", "obligation version result reason", "principal"},
-	{OpWorkSpec, "WorkSpecSet", "spec", "principal planner"},
+// OpAssignmentDispatch names the receipt-only local assignment cutoff.
+const OpAssignmentDispatch = "assignment.dispatch"
+
+var operators = []workOperator{
+	operator{OpWorkCreate, "WorkCreated", "parent title", "principal planner executor"},
+	operator{OpWorkCoverage, "CoverageSet", "kind k", "principal planner"},
+	operator{OpWorkAssign, "WorkAssigned", "work executor", "principal planner"},
+	operator{OpAssignmentDispatch, "", "", "executor"},
+	operator{OpResultSubmit, "ResultSubmitted", "assignment candidate", "executor"},
+	operator{OpObligationSet, "ObligationSet", "work version title observer verifier definition_sha256 environment_sha256", "principal verifier"},
+	operator{OpRunOpen, "RunOpened", "obligation result", "principal planner"},
+	operator{OpObservationRecord, "ObservationRecorded", "run", "observer"},
+	operator{OpEvidenceRecord, "EvidenceRecorded", "run observation verdict", "verifier"},
+	operator{OpObligationWaive, "ObligationWaived", "obligation version result reason", "principal"},
+	operator{OpWorkSpec, "WorkSpecSet", "spec", "principal planner"},
+	closureOperator{operator{OpWorkClose, "WorkClosed", "", "closure"}},
+	closureOperator{operator{OpWorkAccept, "WorkClosed", "outcome", "principal"}},
 }
 
 // Register installs the work operators and their event reducers.
@@ -53,7 +59,7 @@ func Register(g *gate.Gate, reg *projection.Registry) error {
 		return err
 	}
 	for _, op := range operators {
-		if err := g.Register(op); err != nil {
+		if err := g.Register(settlingOperator{workOperator: op, reg: reg}); err != nil {
 			return err
 		}
 	}
@@ -97,7 +103,7 @@ func (o operator) bound(op map[string]any, b gate.Binding) bool {
 	if !slices.Contains(strings.Fields(o.roles), b.Role) {
 		return false
 	}
-	if b.Role == "principal" || b.Role == "planner" {
+	if b.Role == "principal" || b.Role == "planner" || b.Role == "closure" {
 		return b.Assignment == nil
 	}
 	if b.Assignment == nil {
@@ -108,6 +114,8 @@ func (o operator) bound(op map[string]any, b gate.Binding) bool {
 		return true
 	case OpObligationSet:
 		return *b.Assignment == op["id"] && b.ActorID == op["verifier"] && b.Criterion != nil
+	case OpAssignmentDispatch:
+		return *b.Assignment == op["id"]
 	case OpResultSubmit:
 		return *b.Assignment == op["assignment"]
 	default:
