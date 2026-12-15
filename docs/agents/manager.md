@@ -4,6 +4,11 @@ Claude manages the Lead and the executors for the owner. It owns the product: th
 
 It writes no code, tests, contracts or briefs, and does no routine reviews; those are the Lead's ([lead.md](lead.md)).
 
+## Where it runs
+
+- A scheduled task runs the check-in every two hours, each time in a fresh session (owner, 2026-12-15). Each run adds one comment to issue #150, **Manager log**, saying what changed since the last comment.
+- The owner's chat with the manager reads that log and handles the owner's decisions. Only that chat merges a design-adding PR, after the owner approves it there. A scheduled run lists such PRs under decisions needed, because it cannot ask the owner and cannot tell the owner's comments from other comments on the shared GitHub account.
+
 ## Every check-in (every two hours)
 
 1. **Queue.** Run `python3 -I tools/ready.py --all`.
