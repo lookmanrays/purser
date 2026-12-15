@@ -366,6 +366,34 @@ func assertRecordFileExact(t *testing.T, raw []byte, want refRecordFile) {
 	}
 }
 
+func writeRawReplayRecord(t *testing.T, dir, provider, model string, req Request, replyJSON string) string {
+	t.Helper()
+	in := refReplayKeyInput(t, provider, model, req)
+	key := expectedReplayKey(t, provider, model, req)
+	rec := struct {
+		Key      string          `json:"key"`
+		Provider string          `json:"provider"`
+		Model    string          `json:"model"`
+		Request  refReplayReq    `json:"request"`
+		Reply    json.RawMessage `json:"reply"`
+	}{
+		Key:      key,
+		Provider: provider,
+		Model:    model,
+		Request:  in,
+		Reply:    json.RawMessage(replyJSON),
+	}
+	raw, err := json.MarshalIndent(rec, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal raw replay record: %v", err)
+	}
+	p := filepath.Join(dir, key+".json")
+	if err := os.WriteFile(p, append(raw, '\n'), 0o600); err != nil {
+		t.Fatalf("write raw replay record %s: %v", p, err)
+	}
+	return key
+}
+
 func assertJSONInt(t *testing.T, got any, want int64) {
 	t.Helper()
 	switch v := got.(type) {
