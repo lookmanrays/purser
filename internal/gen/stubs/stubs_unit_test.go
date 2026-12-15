@@ -5,10 +5,19 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func execCommandGo(t *testing.T, dir string, args ...string) *exec.Cmd {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "go", args...)
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(), "GO111MODULE=on", "GOFLAGS=", "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off")
+	return cmd
+}
 
 func writeTempContract(t *testing.T, yamlBody string) string {
 	t.Helper()
@@ -353,5 +362,186 @@ interface:
 				t.Fatalf("got (%v, %#v), want code %q", files, err, tc.wantCode)
 			}
 		})
+	}
+}
+
+func TestCodexReviewFindingsCompileAndBehave(t *testing.T) {
+	// Finding 1a: empty and multi-receiver declarations fail cleanly without panicking.
+	for _, tc := range []struct {
+		name, decl string
+	}{
+		{"empty_receiver", "func () F()"},
+		{"grouped_receiver", "func (a, b T) M()"},
+		{"multi_receiver", "func (a T, b U) M()"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := writeTempContract(t, "contract: rev.recv\nkind: module\nversion: 1\nstatus: draft\npackage: internal/rev\nlayer: adapter\nallowed_imports: []\nowner: P9-01\nsummary: Invalid receiver.\ninterface:\n  go: |\n    type T struct{}\n    type U struct{}\n    "+tc.decl+"\n")
+			files, err := Generate(p, Options{ModulePath: "example.com/rev"})
+			ge, ok := errors.AsType[*Error](err)
+			if !ok || ge.Code != "parse_error" || len(files) != 0 {
+				t.Fatalf("got (%v, %#v), want parse_error and no files", files, err)
+			}
+		})
+	}
+
+	// Findings 1b, 2, 3, 4: parenthesized receiver, multiline trailing block comments,
+	// shadowed predeclared types (type param, receiver type param, forward package type),
+	// and testing import alias collisions — all must generate, go vet, and compile with go test -run '^$'.
+	yamlBody := `contract: rev.all
+kind: module
+version: 1
+status: draft
+package: internal/rev
+layer: adapter
+allowed_imports: []
+owner: P9-01
+summary: Covers all four review findings and their sibling cases.
+interface:
+  go: |
+    import testing "io"
+
+    type T struct{} /* first line
+    second line */
+    // U doc must stay attached to U.
+    type U struct{} /* a */ // b
+
+    func (p (T)) M()
+    func (p (*T)) PtrM()
+    func F[error any]() error
+    func Forward() int
+    type int struct{}
+    type Box[string any] struct{ V string }
+    func (b *Box[string]) Get() string
+    func ReadAll(r testing.Reader)
+functions:
+  - name: T.M
+    examples:
+      - {given: {}, then: {}}
+  - name: T.PtrM
+    examples:
+      - {given: {}, then: {}}
+  - name: F
+    examples:
+      - {given: {}, then: {}}
+  - name: ReadAll
+    examples:
+      - {given: {}, then: {}}
+`
+	p := writeTempContract(t, yamlBody)
+	files, err := Generate(p, Options{ModulePath: "example.com/rev"})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	testSrc := string(files[1].Data)
+	stubSrc := string(files[2].Data)
+
+	for _, want := range []string{
+		"/* first line\nsecond line */",
+		"// U doc must stay attached to U.",
+		"/* a */ // b",
+		"func F[error any]() error {\n\tunimplementedAll()\n\treturn *new(error)\n}",
+		"func Forward() int {\n\tunimplementedAll()\n\treturn *new(int)\n}",
+		"func (*Box[string]) Get() string {\n\tunimplementedAll()\n\treturn *new(string)\n}",
+	} {
+		if !strings.Contains(stubSrc, want) {
+			t.Errorf("stub missing %q\n%s", want, stubSrc)
+		}
+	}
+	for _, want := range []string{
+		`testing "io"`,
+		`testing1 "testing"`,
+		`func TestT_M(t *testing1.T)`,
+		`t.Run(ex.name, func(t *testing1.T)`,
+		`recv.M()`,
+		`func TestT_PtrM(t *testing1.T)`,
+		`recv.PtrM()`,
+		`func TestReadAll(t *testing1.T)`,
+		`a0 testing.Reader`,
+		`ReadAll(a0)`,
+	} {
+		if !strings.Contains(testSrc, want) {
+			t.Errorf("test skeleton missing %q\n%s", want, testSrc)
+		}
+	}
+	if strings.Contains(testSrc, "TestTM(") {
+		t.Errorf("parenthesized receiver misnamed as TestTM:\n%s", testSrc)
+	}
+
+	// Also verify declared-type shadowing of `testing` and allowed_imports `testing`.
+	p2 := writeTempContract(t, `contract: rev.decltest
+kind: module
+version: 1
+status: draft
+package: internal/rev2
+layer: adapter
+allowed_imports: []
+owner: P9-01
+summary: Package declares a type named testing.
+interface:
+  go: |
+    type testing struct{}
+    func Use(x testing)
+functions:
+  - name: Use
+    examples:
+      - {given: {}, then: {}}
+`)
+	files2, err := Generate(p2, Options{ModulePath: "example.com/rev"})
+	if err != nil {
+		t.Fatalf("Generate decltest: %v", err)
+	}
+	p3 := writeTempContract(t, `contract: rev.aliasreuse
+kind: module
+version: 1
+status: draft
+package: internal/rev3
+layer: adapter
+allowed_imports: []
+owner: P9-01
+summary: Reuses aliased testing import and skips occupied testing1 alias.
+interface:
+  go: |
+    import (
+        myt "testing"
+        testing1 "fmt"
+    )
+    func Help(t *myt.T, s testing1.Stringer)
+functions:
+  - name: Help
+    examples:
+      - {given: {}, then: {}}
+`)
+	files3, err := Generate(p3, Options{ModulePath: "example.com/rev"})
+	if err != nil {
+		t.Fatalf("Generate aliasreuse: %v", err)
+	}
+	if !strings.Contains(string(files3[1].Data), "func TestHelp(t *myt.T)") {
+		t.Errorf("expected reuse of myt alias:\n%s", files3[1].Data)
+	}
+
+	// Compile all three generated packages in a temporary module using go vet and go test -run '^$'.
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/rev\n\ngo 1.24\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, set := range [][]File{files, files2, files3} {
+		for _, f := range set {
+			if filepath.Ext(f.Path) != ".go" {
+				continue
+			}
+			dst := filepath.Join(root, filepath.FromSlash(f.Path))
+			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dst, f.Data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, args := range [][]string{{"vet", "./..."}, {"test", "-run", "^$", "./..."}} {
+		cmd := execCommandGo(t, root, args...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("go %v failed: %v\n%s", args, err, out)
+		}
 	}
 }

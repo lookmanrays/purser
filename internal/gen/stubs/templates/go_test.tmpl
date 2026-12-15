@@ -2,14 +2,13 @@
 // The test author owns this file: complete it, then freeze it.
 
 package {{.PackageName}}
-{{.ImportBlock}}
-{{range .Tests}}
+{{.ImportBlock}}{{range .Tests}}
 
-func {{.Name}}(t *testing.T) {
+func {{.Name}}(t *{{$.TestPkg}}.T) {
 	examples := []struct{ name string; given any; then any; vector string }{ {{- range .Rows}}
 		{{.}},{{- end}}
 	}
-	for _, ex := range examples { t.Run(ex.name, func(t *testing.T) {
+	for _, ex := range examples { t.Run(ex.name, func(t *{{$.TestPkg}}.T) {
 		// TODO(test author): build the inputs from ex.given or ex.vector and assert ex.then.
 		{{.Body}}
 	}) } }{{end}}

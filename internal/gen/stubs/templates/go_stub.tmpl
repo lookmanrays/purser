@@ -4,8 +4,6 @@
 package {{.PackageName}}
 {{.ImportBlock}}
 
-var unimplemented{{.Pascal}} = func() { panic({{.PanicLit}}) }
-{{range .Decls}}
+var unimplemented{{.Pascal}} = func() { panic({{.PanicLit}}) }{{range .Decls}}
 
-{{.}}
-{{end}}
+{{.}}{{end}}

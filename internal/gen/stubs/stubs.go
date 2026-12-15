@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/lookmanrays/purser/internal/contract"
 )
@@ -48,6 +47,13 @@ func (e *Error) Error() string { return e.Code + ": " + e.Contract + ": " + e.De
 
 func genErr(code, id, detail string) error { return &Error{Code: code, Contract: id, Detail: detail} }
 
+func pick[T any](cond bool, a, b T) T {
+	if cond {
+		return a
+	}
+	return b
+}
+
 var reAcronym, reCamel = regexp.MustCompile(`(\p{Lu}+)(\p{Lu}\p{Ll})`), regexp.MustCompile(`([\p{Ll}\p{Nd}])(\p{Lu})`)
 
 // Generate reads one contract file and returns its generated files.
@@ -68,11 +74,8 @@ func Generate(contractPath string, opts Options) ([]File, error) {
 		return nil, genErr("unsupported_declaration", c.ID, "only Go interfaces are supported")
 	}
 	files, err := generateGo(c, digest, goSrc, opts)
-	if err != nil {
-		return nil, err
-	}
 	slices.SortFunc(files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
-	return files, nil
+	return files, err
 }
 
 func contractBase(id string) string { return id[strings.LastIndexByte(id, '.')+1:] }
@@ -89,7 +92,7 @@ func toPascal(s string) string {
 	words := nameWords(s)
 	for i, w := range words {
 		r := []rune(w)
-		words[i] = string(unicode.ToUpper(r[0])) + string(r[1:])
+		words[i] = strings.ToUpper(string(r[0])) + string(r[1:])
 	}
 	return strings.Join(words, "")
 }
