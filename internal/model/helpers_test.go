@@ -301,18 +301,28 @@ func assertExactObjectKeys(t *testing.T, label string, obj map[string]any, want 
 	}
 }
 
-func assertRecordFileExact(t *testing.T, raw []byte, want refRecordFile) {
+func decodeStrictJSONTree(t *testing.T, raw []byte) any {
 	t.Helper()
-
-	var top map[string]any
+	var tree any
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	if err := dec.Decode(&top); err != nil {
-		t.Fatalf("decode record JSON object: %v", err)
+	if err := dec.Decode(&tree); err != nil {
+		t.Fatalf("decode record JSON: %v", err)
 	}
 	var trailing any
 	if err := dec.Decode(&trailing); err != io.EOF {
 		t.Fatalf("unexpected trailing JSON after record object: err=%v val=%v", err, trailing)
+	}
+	return tree
+}
+
+func assertRecordFileExact(t *testing.T, raw []byte, want refRecordFile) {
+	t.Helper()
+
+	gotTree := decodeStrictJSONTree(t, raw)
+	top, ok := gotTree.(map[string]any)
+	if !ok {
+		t.Fatalf("record root is %T, want JSON object", gotTree)
 	}
 
 	assertExactObjectKeys(t, "record", top, []string{"key", "provider", "model", "request", "reply"})
@@ -346,14 +356,13 @@ func assertRecordFileExact(t *testing.T, raw []byte, want refRecordFile) {
 		"text", "input_tokens", "cache_write_tokens", "cached_tokens", "output_tokens",
 	})
 
-	var parsed refRecordFile
-	strictDec := json.NewDecoder(bytes.NewReader(raw))
-	strictDec.DisallowUnknownFields()
-	if err := strictDec.Decode(&parsed); err != nil {
-		t.Fatalf("strict decode record file: %v", err)
+	wantRaw, err := json.Marshal(want)
+	if err != nil {
+		t.Fatalf("marshal expected record file: %v", err)
 	}
-	if !reflect.DeepEqual(parsed, want) {
-		t.Fatalf("record file mismatch:\ngot:  %+v\nwant: %+v", parsed, want)
+	wantTree := decodeStrictJSONTree(t, wantRaw)
+	if !reflect.DeepEqual(gotTree, wantTree) {
+		t.Fatalf("record JSON tree mismatch:\ngot:  %#v\nwant: %#v", gotTree, wantTree)
 	}
 }
 
