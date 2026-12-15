@@ -3,10 +3,12 @@ package model
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1140,6 +1142,145 @@ roles:
 			t.Fatalf("unexpected replay repair usage: %+v (rec: %+v)", repResp.Usage, recResp.Usage)
 		}
 	})
+
+	t.Run("rejected_initial_reply_writes_no_record_file", func(t *testing.T) {
+		defer guard(t)
+		cases := []struct {
+			name   string
+			prices Prices
+			reply  Reply
+		}{
+			{
+				name:   "negative_token_count",
+				prices: Prices{Input: 3000000, Output: 15000000},
+				reply:  Reply{Text: "ok", InputTokens: -1, OutputTokens: 1},
+			},
+			{
+				name:   "unrepresentable_charge",
+				prices: Prices{Input: 1000000000000, Output: 0},
+				reply:  Reply{Text: "ok", InputTokens: 9223372036855, OutputTokens: 1},
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				defer guard(t)
+				recordDir := t.TempDir()
+				clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+				sr := &sleepRecorder{clock: clk}
+				prov := &fakeProvider{
+					clock: clk,
+					steps: []scriptedStep{
+						{reply: tc.reply, advance: 19 * time.Millisecond},
+						{reply: Reply{Text: "should not retry", InputTokens: 1, OutputTokens: 1}},
+					},
+				}
+				gw, err := New(singleModelConfig(tc.prices), map[string]Factory{
+					"fake": func(_ string, _ ProviderConfig) (Provider, error) { return prov, nil },
+				}, Options{
+					RecordDir: recordDir,
+					Sleep:     sr.sleep,
+					Jitter:    func() float64 { return 0.5 },
+					Now:       clk.now,
+				})
+				if err != nil {
+					t.Fatalf("New: %v", err)
+				}
+
+				_, err = gw.Complete(context.Background(), simpleRequest())
+				me := requireErrorCode(t, err, "bad_reply")
+				if prov.callCount() != 1 || len(sr.recorded()) != 0 {
+					t.Fatalf("expected 1 call and 0 sleeps on bad_reply, got calls=%d sleeps=%v", prov.callCount(), sr.recorded())
+				}
+				wantUsage := Usage{
+					Provider: "fakeprov",
+					Model:    "fake-model-v1",
+					Latency:  19 * time.Millisecond,
+					Calls:    1,
+				}
+				if me.Usage != wantUsage {
+					t.Fatalf("bad_reply Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+				}
+				entries, err := os.ReadDir(recordDir)
+				if err != nil {
+					t.Fatalf("ReadDir: %v", err)
+				}
+				if len(entries) != 0 {
+					t.Fatalf("expected 0 record files for rejected initial reply, got %d", len(entries))
+				}
+			})
+		}
+	})
+
+	t.Run("rejected_repair_reply_keeps_only_accepted_initial_record", func(t *testing.T) {
+		defer guard(t)
+		recordDir := t.TempDir()
+		clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+		prov := &fakeProvider{
+			clock: clk,
+			steps: []scriptedStep{
+				{reply: Reply{Text: `{}`, InputTokens: math.MaxInt64, OutputTokens: 1}, advance: 15 * time.Millisecond},
+				{reply: Reply{Text: `{"a":1}`, InputTokens: 1, OutputTokens: 1}, advance: 25 * time.Millisecond},
+			},
+		}
+		gw, err := New(singleModelConfig(Prices{}), map[string]Factory{
+			"fake": func(_ string, _ ProviderConfig) (Provider, error) { return prov, nil },
+		}, Options{
+			RecordDir: recordDir,
+			Now:       clk.now,
+		})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+
+		req := simpleRequest()
+		req.Schema = []byte(`{"type":"object","required":["a"]}`)
+		_, err = gw.Complete(context.Background(), req)
+		me := requireErrorCode(t, err, "bad_reply")
+
+		wantUsage := Usage{
+			Provider:     "fakeprov",
+			Model:        "fake-model-v1",
+			InputTokens:  math.MaxInt64,
+			OutputTokens: 1,
+			USDMicros:    0,
+			Latency:      40 * time.Millisecond,
+			Calls:        2,
+		}
+		if me.Usage != wantUsage {
+			t.Fatalf("bad_reply Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+		}
+
+		entries, err := os.ReadDir(recordDir)
+		if err != nil {
+			t.Fatalf("ReadDir: %v", err)
+		}
+		firstKey := ReplayKey("fakeprov", "fake-model-v1", prov.callAt(0).req)
+		if len(entries) != 1 || entries[0].Name() != firstKey+".json" {
+			names := make([]string, len(entries))
+			for i, e := range entries {
+				names[i] = e.Name()
+			}
+			t.Fatalf("RecordDir files = %v, want only accepted initial record [%s.json]", names, firstKey)
+		}
+		recBytes, err := os.ReadFile(filepath.Join(recordDir, firstKey+".json"))
+		if err != nil {
+			t.Fatalf("ReadFile initial record: %v", err)
+		}
+		assertRecordFileExact(t, recBytes, refRecordFile{
+			Key:      firstKey,
+			Provider: "fakeprov",
+			Model:    "fake-model-v1",
+			Request:  refReplayKeyInput(t, "fakeprov", "fake-model-v1", prov.callAt(0).req),
+			Reply: refRecordReply{
+				Text:             `{}`,
+				InputTokens:      math.MaxInt64,
+				CacheWriteTokens: 0,
+				CachedTokens:     0,
+				OutputTokens:     1,
+			},
+		})
+	})
 }
 
 func TestAC4_StructuredOutputValidBareAndFenced(t *testing.T) {
@@ -1840,6 +1981,18 @@ func TestAC6_PricingAndUsage(t *testing.T) {
 				reply:     Reply{Text: "ok", InputTokens: 3000000, CacheWriteTokens: 3000000, CachedTokens: 3000000, OutputTokens: 3000000},
 				wantMicro: 12000000000000,
 			},
+			{
+				name:      "largest_representable_charge_at_max_price",
+				prices:    Prices{Input: 1000000000000, Output: 0},
+				reply:     Reply{Text: "ok", InputTokens: 9223372036854, OutputTokens: 1},
+				wantMicro: 9223372036854000000,
+			},
+			{
+				name:      "exact_max_int64_charge",
+				prices:    Prices{Input: 1000000000000, Output: 775807000000},
+				reply:     Reply{Text: "ok", InputTokens: 9223372036854, OutputTokens: 1},
+				wantMicro: math.MaxInt64,
+			},
 		}
 
 		for _, tc := range cases {
@@ -1860,14 +2013,19 @@ func TestAC6_PricingAndUsage(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Complete: %v", err)
 				}
-				if resp.Usage.USDMicros != tc.wantMicro {
-					t.Fatalf("got USDMicros=%d, want %d", resp.Usage.USDMicros, tc.wantMicro)
+				wantUsage := Usage{
+					Provider:         "fakeprov",
+					Model:            "fake-model-v1",
+					InputTokens:      tc.reply.InputTokens,
+					CacheWriteTokens: tc.reply.CacheWriteTokens,
+					CachedTokens:     tc.reply.CachedTokens,
+					OutputTokens:     tc.reply.OutputTokens,
+					USDMicros:        tc.wantMicro,
+					Latency:          37 * time.Millisecond,
+					Calls:            1,
 				}
-				if resp.Usage.Calls != 1 {
-					t.Fatalf("got Calls=%d, want 1", resp.Usage.Calls)
-				}
-				if resp.Usage.Latency != 37*time.Millisecond {
-					t.Fatalf("got Latency=%v, want 37ms", resp.Usage.Latency)
+				if resp.Usage != wantUsage {
+					t.Fatalf("Usage mismatch:\ngot:  %+v\nwant: %+v", resp.Usage, wantUsage)
 				}
 			})
 		}
@@ -1924,6 +2082,456 @@ func TestAC6_PricingAndUsage(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+func TestAC6_UsageRepresentabilityAndReplay(t *testing.T) {
+	defer guard(t)
+
+	const maxPrice = int64(1000000000000)
+	overMaxInt64 := strconv.FormatUint(uint64(math.MaxInt64)+1, 10)
+
+	t.Run("first_unrepresentable_charge_at_max_price", func(t *testing.T) {
+		defer guard(t)
+		recordDir := t.TempDir()
+		clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+		sr := &sleepRecorder{clock: clk}
+		prov := &fakeProvider{
+			clock: clk,
+			steps: []scriptedStep{
+				{reply: Reply{Text: "ok", InputTokens: 9223372036855, OutputTokens: 1}, advance: 23 * time.Millisecond},
+				{reply: Reply{Text: "should not retry", InputTokens: 1, OutputTokens: 1}},
+			},
+		}
+		gw, err := New(singleModelConfig(Prices{Input: maxPrice, Output: 0}), map[string]Factory{
+			"fake": func(_ string, _ ProviderConfig) (Provider, error) { return prov, nil },
+		}, Options{
+			RecordDir: recordDir,
+			Sleep:     sr.sleep,
+			Jitter:    func() float64 { return 0.5 },
+			Now:       clk.now,
+		})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+
+		_, err = gw.Complete(context.Background(), simpleRequest())
+		me := requireErrorCode(t, err, "bad_reply")
+		if prov.callCount() != 1 || len(sr.recorded()) != 0 {
+			t.Fatalf("expected 1 call and 0 sleeps, got calls=%d sleeps=%v", prov.callCount(), sr.recorded())
+		}
+		wantUsage := Usage{
+			Provider: "fakeprov",
+			Model:    "fake-model-v1",
+			Latency:  23 * time.Millisecond,
+			Calls:    1,
+		}
+		if me.Usage != wantUsage {
+			t.Fatalf("Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+		}
+		entries, err := os.ReadDir(recordDir)
+		if err != nil {
+			t.Fatalf("ReadDir: %v", err)
+		}
+		if len(entries) != 0 {
+			t.Fatalf("expected 0 record files on bad_reply, got %d", len(entries))
+		}
+	})
+
+	t.Run("rounding_over_max_int64_is_bad_reply", func(t *testing.T) {
+		defer guard(t)
+		recordDir := t.TempDir()
+		clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+		prov := &fakeProvider{
+			clock: clk,
+			steps: []scriptedStep{
+				{
+					reply:   Reply{Text: "ok", InputTokens: 9223372036854, CacheWriteTokens: 1, OutputTokens: 1},
+					advance: 11 * time.Millisecond,
+				},
+			},
+		}
+		gw, err := New(singleModelConfig(Prices{Input: maxPrice, CacheWrite: 500000, Output: 775807000000}), map[string]Factory{
+			"fake": func(_ string, _ ProviderConfig) (Provider, error) { return prov, nil },
+		}, Options{RecordDir: recordDir, Now: clk.now})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+
+		_, err = gw.Complete(context.Background(), simpleRequest())
+		me := requireErrorCode(t, err, "bad_reply")
+		wantUsage := Usage{
+			Provider: "fakeprov",
+			Model:    "fake-model-v1",
+			Latency:  11 * time.Millisecond,
+			Calls:    1,
+		}
+		if me.Usage != wantUsage {
+			t.Fatalf("Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+		}
+		entries, err := os.ReadDir(recordDir)
+		if err != nil {
+			t.Fatalf("ReadDir: %v", err)
+		}
+		if len(entries) != 0 {
+			t.Fatalf("expected 0 record files, got %d", len(entries))
+		}
+	})
+
+	t.Run("negative_or_unrepresentable_initial_reply_rejected_before_schema_validation", func(t *testing.T) {
+		defer guard(t)
+		cases := []struct {
+			name   string
+			prices Prices
+			reply  Reply
+		}{
+			{
+				name:   "negative_input",
+				prices: Prices{Input: 3000000},
+				reply:  Reply{Text: `{}`, InputTokens: -1, OutputTokens: 1},
+			},
+			{
+				name:   "negative_cache_write",
+				prices: Prices{CacheWrite: 3000000},
+				reply:  Reply{Text: `{}`, InputTokens: 1, CacheWriteTokens: -1, OutputTokens: 1},
+			},
+			{
+				name:   "negative_cached",
+				prices: Prices{Cached: 3000000},
+				reply:  Reply{Text: `{}`, InputTokens: 1, CachedTokens: -1, OutputTokens: 1},
+			},
+			{
+				name:   "negative_output",
+				prices: Prices{Output: 3000000},
+				reply:  Reply{Text: `{}`, InputTokens: 1, OutputTokens: -1},
+			},
+			{
+				name:   "unrepresentable_charge_with_invalid_schema_reply",
+				prices: Prices{Input: maxPrice},
+				reply:  Reply{Text: `{}`, InputTokens: 9223372036855, OutputTokens: 1},
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				defer guard(t)
+				recordDir := t.TempDir()
+				clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+				sr := &sleepRecorder{clock: clk}
+				prov := &fakeProvider{
+					clock: clk,
+					steps: []scriptedStep{
+						{reply: tc.reply, advance: 13 * time.Millisecond},
+						{reply: Reply{Text: `{"a":1}`, InputTokens: 1, OutputTokens: 1}},
+					},
+				}
+				gw, err := New(singleModelConfig(tc.prices), map[string]Factory{
+					"fake": func(_ string, _ ProviderConfig) (Provider, error) { return prov, nil },
+				}, Options{
+					RecordDir: recordDir,
+					Sleep:     sr.sleep,
+					Jitter:    func() float64 { return 0.5 },
+					Now:       clk.now,
+				})
+				if err != nil {
+					t.Fatalf("New: %v", err)
+				}
+
+				req := simpleRequest()
+				req.Schema = []byte(`{"type":"object","required":["a"]}`)
+				_, err = gw.Complete(context.Background(), req)
+				me := requireErrorCode(t, err, "bad_reply")
+				if prov.callCount() != 1 || len(sr.recorded()) != 0 {
+					t.Fatalf("expected no retry or repair on bad_reply, got calls=%d sleeps=%v", prov.callCount(), sr.recorded())
+				}
+				wantUsage := Usage{
+					Provider: "fakeprov",
+					Model:    "fake-model-v1",
+					Latency:  13 * time.Millisecond,
+					Calls:    1,
+				}
+				if me.Usage != wantUsage {
+					t.Fatalf("Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+				}
+				entries, err := os.ReadDir(recordDir)
+				if err != nil {
+					t.Fatalf("ReadDir: %v", err)
+				}
+				if len(entries) != 0 {
+					t.Fatalf("expected 0 record files, got %d", len(entries))
+				}
+			})
+		}
+	})
+
+	t.Run("repair_rejection_preserves_prior_accepted_usage_and_record", func(t *testing.T) {
+		defer guard(t)
+		cases := []struct {
+			name      string
+			prices    Prices
+			first     Reply
+			repair    Reply
+			wantMicro int64
+		}{
+			{
+				name:      "token_sum_overflow_contract_example",
+				prices:    Prices{Input: 0, Output: 0},
+				first:     Reply{Text: `{}`, InputTokens: math.MaxInt64, OutputTokens: 1},
+				repair:    Reply{Text: `{"a":1}`, InputTokens: 1, OutputTokens: 1},
+				wantMicro: 0,
+			},
+			{
+				name:      "charge_overflow_on_repair",
+				prices:    Prices{Input: maxPrice, Output: 0},
+				first:     Reply{Text: `{}`, InputTokens: 9223372036854, OutputTokens: 1},
+				repair:    Reply{Text: `{"a":1}`, InputTokens: 1, OutputTokens: 1},
+				wantMicro: 9223372036854000000,
+			},
+			{
+				name:      "negative_repair_tokens",
+				prices:    Prices{Input: 3000000, Output: 15000000},
+				first:     Reply{Text: `{}`, InputTokens: 1000, OutputTokens: 100},
+				repair:    Reply{Text: `{"a":1}`, InputTokens: 100, OutputTokens: -1},
+				wantMicro: 4500,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				defer guard(t)
+				recordDir := t.TempDir()
+				clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+				sr := &sleepRecorder{clock: clk}
+				prov := &fakeProvider{
+					clock: clk,
+					steps: []scriptedStep{
+						{reply: tc.first, advance: 15 * time.Millisecond},
+						{reply: tc.repair, advance: 25 * time.Millisecond},
+						{reply: Reply{Text: `{"a":1}`, InputTokens: 1, OutputTokens: 1}},
+					},
+				}
+				gw, err := New(singleModelConfig(tc.prices), map[string]Factory{
+					"fake": func(_ string, _ ProviderConfig) (Provider, error) { return prov, nil },
+				}, Options{
+					RecordDir: recordDir,
+					Sleep:     sr.sleep,
+					Jitter:    func() float64 { return 0.5 },
+					Now:       clk.now,
+				})
+				if err != nil {
+					t.Fatalf("New: %v", err)
+				}
+
+				req := simpleRequest()
+				req.Schema = []byte(`{"type":"object","required":["a"]}`)
+				_, err = gw.Complete(context.Background(), req)
+				me := requireErrorCode(t, err, "bad_reply")
+				if prov.callCount() != 2 || len(sr.recorded()) != 0 {
+					t.Fatalf("expected 2 calls and 0 sleeps, got calls=%d sleeps=%v", prov.callCount(), sr.recorded())
+				}
+				wantUsage := Usage{
+					Provider:         "fakeprov",
+					Model:            "fake-model-v1",
+					InputTokens:      tc.first.InputTokens,
+					CacheWriteTokens: tc.first.CacheWriteTokens,
+					CachedTokens:     tc.first.CachedTokens,
+					OutputTokens:     tc.first.OutputTokens,
+					USDMicros:        tc.wantMicro,
+					Latency:          40 * time.Millisecond,
+					Calls:            2,
+				}
+				if me.Usage != wantUsage {
+					t.Fatalf("Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+				}
+				entries, err := os.ReadDir(recordDir)
+				if err != nil {
+					t.Fatalf("ReadDir: %v", err)
+				}
+				firstKey := ReplayKey("fakeprov", "fake-model-v1", prov.callAt(0).req)
+				if len(entries) != 1 || entries[0].Name() != firstKey+".json" {
+					t.Fatalf("expected exactly 1 record file (%s.json), got %d files", firstKey, len(entries))
+				}
+			})
+		}
+	})
+
+	t.Run("replay_numeric_validation", func(t *testing.T) {
+		defer guard(t)
+		poison := map[string]Factory{
+			"fake": func(_ string, _ ProviderConfig) (Provider, error) {
+				t.Fatal("provider factory must never be called in replay mode")
+				return nil, nil
+			},
+		}
+
+		t.Run("largest_representable_charge_succeeds", func(t *testing.T) {
+			defer guard(t)
+			replayDir := t.TempDir()
+			req := simpleRequest()
+			writeRawReplayRecord(t, replayDir, "fakeprov", "fake-model-v1", req,
+				`{"text":"ok","input_tokens":9223372036854,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":1}`)
+			clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+			gw, err := New(singleModelConfig(Prices{Input: maxPrice}), poison, Options{ReplayDir: replayDir, Now: clk.now})
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			resp, err := gw.Complete(context.Background(), req)
+			if err != nil {
+				t.Fatalf("Complete: %v", err)
+			}
+			wantUsage := Usage{
+				Provider:     "fakeprov",
+				Model:        "fake-model-v1",
+				InputTokens:  9223372036854,
+				OutputTokens: 1,
+				USDMicros:    9223372036854000000,
+				Latency:      0,
+				Calls:        1,
+			}
+			if resp.Text != "ok" || resp.Usage != wantUsage {
+				t.Fatalf("unexpected replay response:\ngot:  %+v\nwant: text=ok usage=%+v", resp, wantUsage)
+			}
+		})
+
+		initialBadCases := []struct {
+			name      string
+			prices    Prices
+			replyJSON string
+		}{
+			{
+				name:      "unrepresentable_charge",
+				prices:    Prices{Input: maxPrice},
+				replyJSON: `{"text":"ok","input_tokens":9223372036855,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":1}`,
+			},
+			{
+				name:      "token_count_outside_int64",
+				prices:    Prices{},
+				replyJSON: fmt.Sprintf(`{"text":"ok","input_tokens":%s,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":1}`, overMaxInt64),
+			},
+			{
+				name:      "negative_token_count",
+				prices:    Prices{Output: 15000000},
+				replyJSON: `{"text":"ok","input_tokens":10,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":-1}`,
+			},
+		}
+
+		for _, tc := range initialBadCases {
+			t.Run("initial_"+tc.name, func(t *testing.T) {
+				defer guard(t)
+				replayDir := t.TempDir()
+				req := simpleRequest()
+				writeRawReplayRecord(t, replayDir, "fakeprov", "fake-model-v1", req, tc.replyJSON)
+				clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+				gw, err := New(singleModelConfig(tc.prices), poison, Options{ReplayDir: replayDir, Now: clk.now})
+				if err != nil {
+					t.Fatalf("New: %v", err)
+				}
+				_, err = gw.Complete(context.Background(), req)
+				me := requireErrorCode(t, err, "bad_reply")
+				wantUsage := Usage{
+					Provider: "fakeprov",
+					Model:    "fake-model-v1",
+					Latency:  0,
+					Calls:    1,
+				}
+				if me.Usage != wantUsage {
+					t.Fatalf("replay bad_reply Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+				}
+			})
+		}
+
+		repairReplayCases := []struct {
+			name            string
+			prices          Prices
+			firstReply      Reply
+			repairReplyJSON string
+			wantMicro       int64
+		}{
+			{
+				name:            "repair_token_sum_overflow",
+				prices:          Prices{},
+				firstReply:      Reply{Text: `{}`, InputTokens: math.MaxInt64, OutputTokens: 1},
+				repairReplyJSON: `{"text":"{\"a\":1}","input_tokens":1,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":1}`,
+				wantMicro:       0,
+			},
+			{
+				name:            "repair_charge_overflow",
+				prices:          Prices{Input: maxPrice},
+				firstReply:      Reply{Text: `{}`, InputTokens: 9223372036854, OutputTokens: 1},
+				repairReplyJSON: `{"text":"{\"a\":1}","input_tokens":1,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":1}`,
+				wantMicro:       9223372036854000000,
+			},
+			{
+				name:            "repair_token_outside_int64",
+				prices:          Prices{Input: 3000000, Output: 15000000},
+				firstReply:      Reply{Text: `{}`, InputTokens: 1000, OutputTokens: 100},
+				repairReplyJSON: fmt.Sprintf(`{"text":"{\"a\":1}","input_tokens":%s,"cache_write_tokens":0,"cached_tokens":0,"output_tokens":1}`, overMaxInt64),
+				wantMicro:       4500,
+			},
+		}
+
+		for _, tc := range repairReplayCases {
+			t.Run(tc.name, func(t *testing.T) {
+				defer guard(t)
+				// Seed the initial and repair replay keys using record mode with a valid repair reply,
+				// then replace the repair record with the unrepresentable reply to test replay validation.
+				seedDir := t.TempDir()
+				seedProv := &fakeProvider{
+					steps: []scriptedStep{
+						{reply: tc.firstReply},
+						{reply: Reply{Text: `{"a":1}`, InputTokens: 0, OutputTokens: 1}},
+					},
+				}
+				recGW, err := New(singleModelConfig(tc.prices), map[string]Factory{
+					"fake": func(_ string, _ ProviderConfig) (Provider, error) { return seedProv, nil },
+				}, Options{RecordDir: seedDir})
+				if err != nil {
+					t.Fatalf("New seed gateway: %v", err)
+				}
+				req := simpleRequest()
+				req.Schema = []byte(`{"type":"object","required":["a"]}`)
+				if _, err := recGW.Complete(context.Background(), req); err != nil {
+					t.Fatalf("seed Complete: %v", err)
+				}
+				if seedProv.callCount() != 2 {
+					t.Fatalf("expected 2 seed calls, got %d", seedProv.callCount())
+				}
+
+				writeRawReplayRecord(t, seedDir, "fakeprov", "fake-model-v1", seedProv.callAt(1).req, tc.repairReplyJSON)
+
+				clk := newFakeClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+				repGW, err := New(singleModelConfig(tc.prices), poison, Options{ReplayDir: seedDir, Now: clk.now})
+				if err != nil {
+					t.Fatalf("New replay gateway: %v", err)
+				}
+				_, err = repGW.Complete(context.Background(), req)
+				me := requireErrorCode(t, err, "bad_reply")
+				wantUsage := Usage{
+					Provider:         "fakeprov",
+					Model:            "fake-model-v1",
+					InputTokens:      tc.firstReply.InputTokens,
+					CacheWriteTokens: tc.firstReply.CacheWriteTokens,
+					CachedTokens:     tc.firstReply.CachedTokens,
+					OutputTokens:     tc.firstReply.OutputTokens,
+					USDMicros:        tc.wantMicro,
+					Latency:          0,
+					Calls:            2,
+				}
+				if me.Usage != wantUsage {
+					t.Fatalf("replay repair bad_reply Usage mismatch:\ngot:  %+v\nwant: %+v", me.Usage, wantUsage)
+				}
+			})
+		}
+
+		t.Run("missing_record_remains_replay_missing", func(t *testing.T) {
+			defer guard(t)
+			gw, err := New(singleModelConfig(Prices{Input: maxPrice}), poison, Options{ReplayDir: t.TempDir()})
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			_, err = gw.Complete(context.Background(), simpleRequest())
+			assertErrorCode(t, err, "replay_missing")
+		})
 	})
 }
 
