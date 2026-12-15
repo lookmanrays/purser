@@ -69,6 +69,17 @@ def gh(path):
     return json.loads(run("gh", "api", "-H", "Accept: application/vnd.github+json", path))
 
 
+def gh_all(path):
+    """Every item of a paged list endpoint (100 per page)."""
+    items, page = [], 1
+    while True:
+        batch = gh(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+        items += batch
+        if len(batch) < 100:
+            return items
+        page += 1
+
+
 def repo_name(arg):
     if arg:
         return arg
@@ -125,8 +136,8 @@ def owner_of(value):
 
 def verdicts(repo, number, default_role):
     """Latest verdict per role: role -> (time, "APPROVE" | "REQUEST CHANGES")."""
-    items = [(c["created_at"], c["body"] or "") for c in gh(f"repos/{repo}/issues/{number}/comments?per_page=100")]
-    items += [(r["submitted_at"], r["body"] or "") for r in gh(f"repos/{repo}/pulls/{number}/reviews?per_page=100")
+    items = [(c["created_at"], c["body"] or "") for c in gh_all(f"repos/{repo}/issues/{number}/comments")]
+    items += [(r["submitted_at"], r["body"] or "") for r in gh_all(f"repos/{repo}/pulls/{number}/reviews")
               if r.get("submitted_at")]
     latest = {}
     for when, body in sorted(items):
@@ -160,7 +171,7 @@ def workflow_state(repo, sha):
 def resolution(repo, number, pid, since):
     """None if the note is unresolved, else the tests commit to re-freeze at ("" for none)."""
     found = None
-    for c in gh(f"repos/{repo}/issues/{number}/comments?per_page=100"):
+    for c in gh_all(f"repos/{repo}/issues/{number}/comments"):
         body = (c["body"] or "").strip()
         signed = re.match(r"RESOLVED \((lead|claude)\)", body)
         if c["created_at"] < since or not signed or (signed.group(1) == "claude" and c["created_at"] >= LEAD_SINCE):
@@ -173,7 +184,7 @@ def resolution(repo, number, pid, since):
 def hold(repo, number):
     """The reason of the manager's active hold on a PR, or None."""
     reason = None
-    for c in sorted(gh(f"repos/{repo}/issues/{number}/comments?per_page=100"), key=lambda c: c["created_at"]):
+    for c in sorted(gh_all(f"repos/{repo}/issues/{number}/comments"), key=lambda c: c["created_at"]):
         first = (c["body"] or "").strip().splitlines()[0] if (c["body"] or "").strip() else ""
         if m := re.match(r"HOLD \(manager\)\W*(.*)", first):
             reason = m.group(1).strip() or "see the PR"
