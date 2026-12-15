@@ -208,7 +208,7 @@ P2 builds the map of the code that every later role reads instead of files. It r
 | P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Codex | Codex (second thread) | M | P2-01 |
 | P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Claude Code | Codex | M | P2-01 |
 | P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Claude Code | Codex | M | P2-01 |
-| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Codex (second thread) | M | P2-01, P2-04a |
+| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Claude Code | Codex | M | P2-01, P2-04a |
 | P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Claude Code | Codex | M | P2-02, P2-03 |
 | P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Claude Code | Codex | M | P2-02 |
 | P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Claude Code | Codex | M | P2-02 |
