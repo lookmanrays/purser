@@ -44,12 +44,13 @@ type fixtureConsumeOp struct {
 
 func (o *fixtureConsumeOp) Name() string { return "fixture.consume" }
 
-func (o *fixtureConsumeOp) Apply(t Tentative, op map[string]any, _ *ReadSet) (Outcome, error) {
+func (o *fixtureConsumeOp) Apply(t Tentative, op map[string]any, reads *ReadSet) (Outcome, error) {
 	o.called = true
 	target, _ := op["target"].(string)
 	id, _ := op["id"].(string)
 	expected, _ := op["expected"].(string)
 
+	reads.Record(target)
 	rec, ok := t.Projection.Record(target)
 	if !ok || rec.Kind != "FixtureMark" || rec.Fields["mark"] != expected {
 		return Outcome{

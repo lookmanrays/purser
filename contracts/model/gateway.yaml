@@ -91,7 +91,8 @@ interface:
 
     type Prices struct{ Input, CacheWrite, Cached, Output int64 } // USD micros per million tokens
 
-    type ModelConfig struct {
+    // Spec is one model entry in Config.Models.
+    type Spec struct {
         Provider string // a key of Config.Providers
         Name     string // the provider's model name
         Prices   Prices
@@ -99,7 +100,7 @@ interface:
 
     type Config struct {
         Providers map[string]ProviderConfig
-        Models    map[string]ModelConfig
+        Models    map[string]Spec
         Roles     map[Role]map[Tier]string // role -> tier -> a key of Models
     }
 
@@ -124,7 +125,8 @@ interface:
 
     func (g *Gateway) Complete(ctx context.Context, r Request) (Response, error)
 
-    type ModelInfo struct {
+    // Info describes one configured role and tier.
+    type Info struct {
         Role     Role
         Tier     Tier
         Provider string
@@ -133,18 +135,31 @@ interface:
     }
 
     // Models lists every configured role and tier, sorted by role then tier.
-    func (g *Gateway) Models(ctx context.Context) []ModelInfo
+    func (g *Gateway) Models(ctx context.Context) []Info
 
     // ReplayKey is the record file name, without .json, for one provider call.
     func ReplayKey(provider, model string, r Request) string
 functions:
   - name: LoadConfig
     post:
-      - "strict YAML: version: 1 and exactly the keys providers, models and roles; unknown keys at any level, a model whose provider is missing, a role outside Role's list, an empty tier name, a role entry naming a missing model, or a negative price or one above 10^12 is config_invalid with the key path in Detail"
+      - "strict YAML: the top-level keys are version (integer 1), providers, models and roles"
+      - "provider entries use kind, base_url, api_key_env, region and profile, corresponding to ProviderConfig.Kind, BaseURL, APIKeyEnv, Region and Profile"
+      - "model entries use provider, name and prices; prices uses input, cache_write, cached and output, corresponding to Prices.Input, CacheWrite, Cached and Output"
+      - "unknown keys at any level, a model whose provider is missing, a role outside Role's list, an empty tier name, a role entry naming a missing model, or a negative price or one above 10^12 is config_invalid with the key path in Detail"
       - "prices are integers: USD micros per million tokens, so $3 per million is 3000000"
     errors: [config_invalid]
     examples:
-      - {given: {yaml: "roles: {implementer: {local: missing}}"}, then: {error: config_invalid, detail: "roles.implementer.local"}}
+      - given:
+          yaml: |
+            version: 1
+            providers:
+              local: {kind: openai, base_url: "http://localhost:11434/v1", api_key_env: ""}
+            models:
+              coder: {provider: local, name: qwen2.5-coder, prices: {input: 0, cache_write: 0, cached: 0, output: 0}}
+            roles:
+              implementer: {local: coder}
+        then: {model: coder, provider: local}
+      - {given: {yaml: "version: 1\nproviders: {}\nmodels: {}\nroles: {implementer: {local: missing}}\n"}, then: {error: config_invalid, detail: "roles.implementer.local"}}
   - name: New
     post:
       - "RecordDir and ReplayDir both set is config_invalid"

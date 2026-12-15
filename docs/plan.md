@@ -185,7 +185,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
 | P1-06 | Support graph | Port of SupportGraph: affected, supports, issues, transitions; below the view | Codex | Antigravity | M | P1-02p |
-| P1-07 | Decision operators | Assumptions, decisions, dependencies, premise observations with local invalidation; collection reads | Antigravity | Codex | M | P1-05b, P1-06 |
+| P1-07a | Gate support for decision reads | Typed premise proof, historical base projection and collection conflicts over verified events | Codex | Codex (second thread) | S | P1-02c, P1-04e |
+| P1-07 | Decision operators | Assumptions, decisions, dependencies and premise observations with local invalidation | Codex | Codex (second thread) | M | P1-07a, P1-05b, P1-06 |
 | P1-08g | Effect gate hooks | Typed Git proofs on bindings, holds and approvals for any operator, redelivery lookup, dispatch cutoff | Codex | Antigravity | M | P1-04a |
 | P1-08a | Effect events and intent rules | Effect reducers, intent digest and validation, observation checks | Codex | Antigravity | M | P1-08g |
 | P1-08c | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Antigravity | M | P1-08a, P1-05q, P1-07 |
@@ -228,8 +229,9 @@ P3 gives Purser its architect and module lead, plus the deterministic validator 
 | P3-03 | Architect session | Plan bundle, `contract.register`, prompt pack and output schemas for decisions, contracts, module work graph, acceptance tests; proposals through the gate | Codex | Antigravity, with golden tasks | L | P1-07, P3-01, P3-02, P0-04 |
 | P3-04 | Module-lead session | Function contracts, unit test specs, leaf nodes | Codex | Antigravity, with golden tasks | M | P3-03 |
 | P3-05 | Validator: graph checks | Checks 1–9, 11 and 12 from the design's definition of done | Antigravity | Codex | M | P0-04, P1-05, P2-07, P3-03 |
-| P3-06 | Stub and test-skeleton generators | Go and TS templates from function and module contracts | Antigravity | Codex | M | P0-04 |
-| P3-07 | Validator: compile check | Check 10: the skeleton builds and its tests fail on the stubs, in a container | Codex | Antigravity | M | P3-06 |
+| P3-06 | Stub and test-skeleton generators (core and Go) | Go stubs, doc comments, test skeletons and depguard fragments from function and module contracts | Antigravity | Codex | M | P0-04 |
+| P3-06b | Stub and test-skeleton generators (TypeScript) | TypeScript stubs, JSDoc, vitest skeletons and dependency-cruiser fragments | Codex | Codex (codex-2) | M | P3-06 |
+| P3-07 | Validator: compile check | Check 10: the skeleton builds and its tests fail on the stubs, in a container | Codex | Antigravity | M | P3-06, P3-06b |
 | P3-08 | Planning CLI | `task new`, `plan`, `validate`, `approve`, `reject`, `graph --test` and `--contracts` | Antigravity | Codex | S | P3-04, P3-05, P3-07 |
 | P3-09 | Planning trial | Five feature-bench tasks planned end to end; you review each plan | Codex | You | S | P3-08 |
 

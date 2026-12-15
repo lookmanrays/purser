@@ -10,12 +10,12 @@ Repeat every 30 minutes, and right after any worker reports:
 
 1. `git fetch origin --prune --tags --force`, then `python3 -I tools/ready.py --json`. It prints every package's next step and its owner. It is the source of truth; the queue mirrors it.
 2. For each step owned by `codex`, `codex-2`, `claude-code` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
-3. For `freeze` and `merge`, act yourself (see Freeze and Merge).
-4. For steps owned by `claude`, make sure the queue has a row for Claude with the PR link. Claude works through them on its own schedule.
+3. For `freeze` and `merge`, act yourself (see Freeze and Merge). A `hold` step means the manager has stopped that PR: freeze, merge, re-freeze and resume nothing for it, and start no worker on it, until `ready.py` lists another step.
+4. For steps owned by `lead`, make sure the queue has a row for the Lead with the PR link. The Lead works through them on its own cycle ([lead.md](lead.md)); you never take a `lead` step. Claude, the manager, watches those rows.
 5. Check every running worker (see Stalls).
 6. Update the queue (see Queue). Then schedule the next cycle.
 
-At most four workers run at once, and of those at most one Antigravity worker and one Claude Code worker, because their plans are limited (see Capacity in `docs/agents/README.md`). If one of them stops on a quota or rate limit, leave its step waiting, note it in the queue for Claude, and resume the same session once the limit resets. When more steps are open, start them in this order: fix build, fix tests, review build, build, write tests. Fixes first, because they finish packages.
+At most four workers run at once, and of those at most one Antigravity worker and one Claude Code worker, because their plans are limited (see Capacity in `docs/agents/README.md`). If one of them stops on a quota or rate limit, leave its step waiting, note it in the queue for the Lead, and resume the same session once the limit resets. When more steps are open, start them in this order: fix build, fix tests, review build, build, write tests. Fixes first, because they finish packages.
 
 ## Dispatch
 
@@ -61,7 +61,7 @@ Delegation sentence for Codex builds: `Delegation to Antigravity is allowed for 
 
 ## Freeze
 
-When `ready.py` says `freeze`, Claude has approved the tests at that commit. Then:
+When `ready.py` says `freeze`, the Lead has approved the tests at that commit. Then:
 
 ```bash
 git tag frozen/<ID> <sha>
@@ -69,17 +69,17 @@ git push origin frozen/<ID>
 gh pr close <N> --comment "Frozen at frozen/<ID> (<short sha>)."
 ```
 
-Re-freezing moves the tag: `git tag -f frozen/<ID> <sha>` and `git push -f origin refs/tags/frozen/<ID>`. Do it only when `ready.py` says re-freeze, which means Claude's `RESOLVED (claude)` comment names the commit; then send the builder the resume prompt.
+Re-freezing moves the tag: `git tag -f frozen/<ID> <sha>` and `git push -f origin refs/tags/frozen/<ID>`. Do it only when `ready.py` says re-freeze, which means the Lead's `RESOLVED (lead)` comment names the commit; then send the builder the resume prompt.
 
 ## Merge
 
-When `ready.py` says `merge`, every required approval is on the head commit and CI is green. Required means the brief's reviewer, plus Claude for every kernel (P1) build. Then merge it:
+When `ready.py` says `merge`, every required approval is on the head commit and CI is green. Required means the brief's reviewer, plus the Lead for every kernel (P1) build. Then merge it:
 
 ```bash
 gh pr merge <N> --merge --admin
 ```
 
-Don't wait for the human: a brief's `merge: human` only means the reviews above are required. Merge nothing else: process, contract and brief PRs belong to Claude, and anything that needs a human decision goes to the queue as a row owned by `you`.
+Don't wait for the human: a brief's `merge: human` only means the reviews above are required. Merge nothing else: process, contract and brief PRs are the Lead's and Claude merges them, and anything that needs a human decision goes to the queue as a row owned by `you`.
 
 ## Stalls
 
@@ -88,7 +88,7 @@ A worker is stalled when its thread or run has ended without a push or a PR, whe
 1. Ask it once what it is waiting for, and pass on anything it needs that you can give.
 2. If it is still stalled an hour later, start a new worker for the same package and step, with the original prompt plus one line summarizing where the old one stopped. Record both in the queue.
 
-Never resolve a worker's question about the specification yourself. A real gap is an escalation: the worker writes a contradiction note, and `ready.py` routes it to Claude.
+Never resolve a worker's question about the specification yourself. A real gap is an escalation: the worker writes a contradiction note, and `ready.py` routes it to the Lead.
 
 ## Queue
 
@@ -97,7 +97,7 @@ The Notion database **Purser queue** ([link](https://app.notion.com/p/42dc223f17
 - Create a row when a step appears. Set status `In progress` when a worker starts and `Review` when its PR waits for a verdict.
 - When a worker finishes, write its report into the row in three lines: what changed, the evidence (PR, commit, CI run), and the budget count for builds.
 - Set `Done` only when `ready.py` has moved past that step. The evidence is on GitHub, never only in Notion.
-- Rows owned by `claude` are Claude's to close. Rows owned by `you` are decisions only the human can make.
+- Rows owned by `lead` are the Lead's to close, and rows owned by `claude` are the manager's. Rows owned by `you` are decisions only the human can make.
 - A `codex-2` step's row has owner `codex`, with the thread name (for example `P1-05 write tests`) in its worker field.
 - A `claude-code` step's row has owner `claude-code`, with the session ID in its worker field.
 
