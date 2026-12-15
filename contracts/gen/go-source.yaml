@@ -1,0 +1,74 @@
+contract: gen.go-source
+kind: module
+version: 1
+status: draft
+package: internal/gen/stubs
+layer: plan
+allowed_imports: []
+owner: P3-06d
+summary: Parses the Go declaration block once and records source spans and bindings for the stub and skeleton renderers.
+spec_refs: [contracts/gen/stubs.yaml]
+interface:
+  go: |
+    type goSource struct {
+        Text string
+        Set *token.FileSet
+        File *ast.File
+        Declared map[string]bool
+        Functions map[string]*ast.FuncDecl
+    }
+
+    type goSourceImport struct {
+        Name string
+        Path string
+    }
+
+    type goSourceError struct {
+        Code string
+        Detail string
+    }
+    func (e *goSourceError) Error() string
+
+    func parseGoSource(packageName, declarations string) (goSource, error)
+    func (s goSource) declarationText(d *ast.GenDecl) string
+    func (s goSource) trailingText(d ast.Decl) string
+    func (s goSource) collision(helperName string, tests []string, imports []goSourceImport) string
+functions:
+  - name: parseGoSource
+    pre: ["packageName is a valid Go package name"]
+    post:
+      - "replace CRLF with LF before prepending the package clause or parsing. Text is that wrapped source. File offsets index exactly Text. Keep comments. A syntax error is parse_error"
+      - "valid forms are imports, types, constants, variables, and function and method signatures. A function or method body or top-level init is unsupported_declaration. An invalid receiver is parse_error"
+      - "Declared holds package-scope type, const, var and top-level function names. Functions maps a top-level function to its name and a method to receiver-base-name plus dot plus method name. Strip parentheses, a receiver pointer and receiver type arguments when finding the base name"
+    errors: [parse_error, unsupported_declaration]
+    examples:
+      - {given: {declarations: "var X = 1 /* first\r\nsecond */\r\nfunc F() int\r\n"}, then: {declared: [F, X], functions: [F]}}
+  - name: goSource.declarationText
+    pre: ["d is a non-import type, const or var declaration from this Source"]
+    post:
+      - "return its normalized text with leading doc comments and its same-line trailing comments. Trim surrounding whitespace. Text of the next declaration and its doc comments are excluded"
+    examples:
+      - {given: {declaration: "var X = 1 /* first\r\nsecond */"}, then: {text: "var X = 1 /* first\nsecond */"}}
+  - name: goSource.trailingText
+    pre: ["d is a declaration from this Source"]
+    post:
+      - "take the comments immediately after d.End, starting on the same line. A block comment may span lines. Continue through following comments that start on the prior comment's end line. Stop before the next declaration or its doc comments. Return their source text from first start to last end, or an empty string"
+    examples:
+      - {given: {declaration: "func F() int // authored note", next: "func G() int"}, then: {text: "// authored note"}}
+  - name: goSource.collision
+    pre: ["tests lists emitted test function names after suffixing, imports lists bindings retained in either Go output, and helperName is the generated unimplemented helper"]
+    post:
+      - "the stub reserves the helper name and panic, nil, false and new in the package and retained file imports"
+      - "when tests is nonempty, also reserve true, string, any, testing, t, examples, ex, recv, a followed by one or more ASCII digits, and every name in tests in the package and retained file imports. The canonical binding testing for import path testing is allowed"
+      - "top-level method names, ordinary function parameter names, struct field names, selector members and blank imports are outside these checks. Check function and receiver type parameters for shadowing the helper, nil, false or new"
+      - "return the lexicographically first conflicting binding by UTF-8 bytes, or the empty string. Order and duplication of inputs have no effect"
+    examples:
+      - {given: {declarations: "var unimplementedCart = 1", helper: unimplementedCart}, then: {conflict: unimplementedCart}}
+      - {given: {declarations: "func F[new any]() new", helper: unimplementedCart}, then: {conflict: new}}
+      - {given: {retained_imports: [{Name: a0, Path: io}], emitted_tests: [TestF]}, then: {conflict: a0}}
+      - {given: {declarations: "func F(t int) int", emitted_tests: [TestF]}, then: {conflict: ""}}
+errors:
+  parse_error: "the Go block does not parse or contains an invalid receiver"
+  unsupported_declaration: "the declaration is a function or method with a body, or a top-level init"
+invariants:
+  - "parsing and checking source uses the Go AST and the source bytes only. No package is imported or loaded"
