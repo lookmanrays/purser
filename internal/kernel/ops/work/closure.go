@@ -56,7 +56,7 @@ func (o closureOperator) Apply(t gate.Tentative, op map[string]any, reads *gate.
 		return gate.Outcome{}, err
 	}
 	if outcome == "" || root && !accept {
-		return blockedClosure(id, v.Reasons(id, t.At)), nil
+		return gate.Outcome{Rejection: workRejection("closure_blocked", id, v.Reasons(id, t.At))}, nil
 	}
 	if v.Closed(id) {
 		return reject("already_decided")
@@ -83,7 +83,7 @@ func (o closureOperator) Apply(t gate.Tentative, op map[string]any, reads *gate.
 	}}, nil
 }
 
-func blockedClosure(id string, reasons []view.Reason) gate.Outcome {
+func workRejection(code, id string, reasons []view.Reason) *gate.Rejection {
 	details := make([]any, len(reasons))
 	for i, reason := range reasons {
 		refs := make([]any, len(reason.Refs))
@@ -92,7 +92,5 @@ func blockedClosure(id string, reasons []view.Reason) gate.Outcome {
 		}
 		details[i] = map[string]any{"code": reason.Code, "refs": refs}
 	}
-	return gate.Outcome{Rejection: &gate.Rejection{
-		Code: "closure_blocked", Details: map[string]any{"work": id, "reasons": details},
-	}}
+	return &gate.Rejection{Code: code, Details: map[string]any{"work": id, "reasons": details}}
 }

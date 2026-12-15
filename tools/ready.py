@@ -23,7 +23,9 @@ Steps and owners:
     escalation    claude        a contradiction note on the branch
     resume        worker        Claude resolved the escalation; the note's author continues
     contract      claude        draft brief: contract still to be designed
-    blocked       -             waiting for dependencies
+    blocked       -             waiting for dependencies. A resolution can add one, so build
+                                and resume wait too: a build for every dependency to be done,
+                                tests for each to be done or frozen
 
 A verdict is a comment (or review) whose first line starts with APPROVE or
 REQUEST CHANGES and names its author in parentheses, for example
@@ -186,6 +188,8 @@ def assess(repo, briefs, pulls, tags):
         builder, author = owner_of(b.get("builder")), owner_of(b.get("test_author"))
         reviewer = owner_of(b.get("reviewer"))
         build_pr, tests_pr = open_by.get((pid, "build")), open_by.get((pid, "tests"))
+        unmet = [d for d in b["depends_on"] if d not in done]
+        waiting = {"step": "blocked", "owner": "-", "detail": "waiting for " + ", ".join(unmet)}
         if build_pr:
             sha, num = build_pr["head"]["sha"], build_pr["number"]
             row.update(pr=num, sha=sha)
@@ -196,6 +200,8 @@ def assess(repo, briefs, pulls, tags):
                 elif res and tags.get(pid) != res:
                     rows.append({**row, "step": "re-freeze", "owner": "orchestrator",
                                  "detail": f"move frozen/{pid} to {res[:7]}, then resume the builder"})
+                elif unmet:
+                    rows.append({**row, **waiting, "detail": waiting["detail"] + "; escalation resolved by claude"})
                 else:
                     rows.append({**row, "step": "resume", "owner": builder, "detail": "escalation resolved by claude"})
                 continue
@@ -218,7 +224,10 @@ def assess(repo, briefs, pulls, tags):
                 rows.append({**row, "step": "review build", "owner": missing[0], "detail": detail + "needs " + ", ".join(missing)})
             continue
         if pid in tags:
-            rows.append({**row, "sha": tags[pid], "step": "build", "owner": builder, "detail": f"from frozen/{pid}"})
+            if unmet:
+                rows.append({**row, **waiting, "sha": tags[pid]})
+            else:
+                rows.append({**row, "sha": tags[pid], "step": "build", "owner": builder, "detail": f"from frozen/{pid}"})
             continue
         if tests_pr:
             sha, num = tests_pr["head"]["sha"], tests_pr["number"]
@@ -226,6 +235,9 @@ def assess(repo, briefs, pulls, tags):
             if has_contradiction(repo, num, pid):
                 if resolution(repo, num, pid, head_time(repo, sha)) is None:
                     rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the tests branch"})
+                elif unfrozen := [d for d in unmet if d not in tags]:
+                    rows.append({**row, "step": "blocked", "owner": "-",
+                                 "detail": "waiting for frozen/" + ", frozen/".join(unfrozen) + "; escalation resolved by claude"})
                 else:
                     rows.append({**row, "step": "resume", "owner": author, "detail": "escalation resolved by claude"})
                 continue
@@ -241,14 +253,13 @@ def assess(repo, briefs, pulls, tags):
             else:
                 rows.append({**row, "step": "review tests", "owner": "claude", "detail": "verdict missing or older than the head commit"})
             continue
-        missing = [d for d in b["depends_on"] if d not in done]
         if b.get("status") == "draft":
             rows.append({**row, "step": "contract", "owner": "claude", "detail": "draft brief"})
         elif not b.get("audited") and all(d in done or d in in_flight for d in b["depends_on"]):
             rows.append({**row, "step": "audit", "owner": "claude",
-                         "detail": "deps done" if not missing else "deps in flight: " + ", ".join(missing)})
-        elif missing:
-            rows.append({**row, "step": "blocked", "owner": "-", "detail": "waiting for " + ", ".join(missing)})
+                         "detail": "deps done" if not unmet else "deps in flight: " + ", ".join(unmet)})
+        elif unmet:
+            rows.append({**row, "step": "blocked", "owner": "-", "detail": "waiting for " + ", ".join(unmet)})
         else:
             rows.append({**row, "step": "write tests", "owner": author, "detail": "deps done, audited"})
     return rows, done

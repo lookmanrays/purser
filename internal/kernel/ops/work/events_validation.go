@@ -40,7 +40,7 @@ func RegisterEvents(reg *projection.Registry) error {
 			return err
 		}
 	}
-	return nil
+	return reg.Register("WorkSupportUpdated", 1, reduceWorkSupportUpdated)
 }
 
 func validateWorkEvent(p projection.Projection, keys []string, data map[string]any, revision int64) error {
