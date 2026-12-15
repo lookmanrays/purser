@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -206,7 +207,7 @@ func TestAC3_DecisionCollectionReadFindsTransientCommittedMembership(t *testing.
 	// The reference trace removes W3 -> D-old after adding it. Running the
 	// same two ops in one Python proposal still reports the removal revision.
 	// Use a fixture event and an earlier record update to exercise the gate's
-	// predicate and combined ordering independently of the decision operators.
+	// extractor and combined ordering independently of the decision operators.
 	f := newStartFixture(t, registerDecisionGateReducers)
 	history := f.register(t, startOperator{name: "test.decision-history", apply: func(state gate.Tentative, fields map[string]any, _ *gate.ReadSet) gate.Outcome {
 		record := codec.EventSpec{Type: startSetEvent, EventVersion: 1, Data: map[string]any{
@@ -232,13 +233,19 @@ func TestAC3_DecisionCollectionReadFindsTransientCommittedMembership(t *testing.
 	}
 
 	const collection = "depends_on:incoming:" + decisionFixtureSupport
+	extractions := 0
+	family := gate.NewCollectionFamily(func(event codec.Event) []string {
+		extractions++
+		if event.Type == decisionMembershipEvent && event.Data["support"] == decisionFixtureSupport {
+			return []string{collection}
+		}
+		return nil
+	})
 	payload := []byte("Observed the exponential retry requirement via the approved fixture input.")
 	staged := 0
 	probe := f.register(t, startOperator{name: "test.decision-collection", apply: func(state gate.Tentative, _ map[string]any, reads *gate.ReadSet) gate.Outcome {
 		reads.Record(decisionFixtureRecord)
-		reads.Collection(collection, func(event codec.Event) bool {
-			return event.Type == decisionMembershipEvent && event.Data["support"] == decisionFixtureSupport
-		})
+		reads.Collection(family, collection)
 		digest, err := state.Artifacts.Put(payload)
 		if err != nil {
 			t.Fatalf("stage collection probe artifact: %v", err)
@@ -267,11 +274,92 @@ func TestAC3_DecisionCollectionReadFindsTransientCommittedMembership(t *testing.
 		t.Error("stale proposal applied its fixture event")
 	}
 
+	beforeFresh := extractions
 	fresh := f.send(t, f.owner, probe)
+	if extractions != beforeFresh {
+		t.Errorf("current-head proposal invoked the collection extractor %d times, want zero", extractions-beforeFresh)
+	}
 	f.events(t, afterRefusal.Revision, fresh, startSetEvent, "ProposalReceipted")
 	wantDecisionArtifact(t, f, payload)
 	result, ok := f.snapshot(t).Projection.Record(decisionFixtureResult)
 	if !ok || result.Changed != afterRefusal.Revision+1 || result.Fields["target"] != artifacts.Digest(payload) {
 		t.Errorf("fresh proposal projected %+v, want the published artifact reference", result)
+	}
+}
+
+func TestAC3_DecisionCollectionFamilyVisitsCommittedSuffixOnce(t *testing.T) {
+	defer guardReadOrder(t)
+
+	for _, keyCount := range []int{128, 256} {
+		t.Run(fmt.Sprintf("%d_keys", keyCount), func(t *testing.T) {
+			defer guardReadOrder(t)
+
+			f := newStartFixture(t, registerStartReducer)
+			writeHistory := f.register(t, startOperator{name: "test.decision-collection-history", apply: func(state gate.Tentative, _ map[string]any, _ *gate.ReadSet) gate.Outcome {
+				events := make([]codec.EventSpec, keyCount)
+				for i := range events {
+					events[i] = codec.EventSpec{Type: startSetEvent, EventVersion: 1, Data: map[string]any{
+						"id": decisionFixtureRecord, "commitment": state.Commitment, "target": int64(i),
+					}}
+				}
+				return gate.Outcome{Events: events}
+			}})
+			base := f.snapshot(t).Revision
+			head := f.send(t, f.owner, writeHistory).Revision
+			suffixEvents := int64(keyCount + 1) // Domain events and their proposal receipt.
+			if head != base+suffixEvents {
+				t.Fatalf("committed suffix has %d events, want %d", head-base, suffixEvents)
+			}
+
+			keys := make([]string, keyCount)
+			for i := range keys {
+				keys[i] = fmt.Sprintf("fixture:incoming:%03d", i)
+			}
+			first, shared, last := keys[0], keys[keyCount/2], keys[keyCount-1]
+			var visited []int64
+			family := gate.NewCollectionFamily(func(event codec.Event) []string {
+				visited = append(visited, event.Revision)
+				if event.Type != startSetEvent {
+					return nil
+				}
+				index := event.Data["target"].(int64)
+				unread := fmt.Sprintf("fixture:unread:%03d", index)
+				switch index {
+				case 0:
+					return []string{last, unread, shared, first, shared}
+				case int64(keyCount - 1):
+					return []string{unread, first, first, unread}
+				default:
+					return []string{unread}
+				}
+			})
+
+			registerReader := func(name string, declared []string) map[string]any {
+				return f.register(t, startOperator{name: name, apply: func(_ gate.Tentative, _ map[string]any, reads *gate.ReadSet) gate.Outcome {
+					reads.Collection(family, declared...)
+					reads.Collection(family, declared[0], shared)
+					return gate.Outcome{}
+				}})
+			}
+			left := registerReader("test.decision-collection-left", keys[:keyCount/2])
+			right := registerReader("test.decision-collection-right", keys[keyCount/2:])
+
+			refusal := f.admit(t, f.owner, f.proposal(t, base, left, right))
+			wantReadOrderRejection(t, refusal, "stale_base", map[string]any{"conflicts": []any{
+				map[string]any{"key": first, "changed": head - 1},
+				map[string]any{"key": shared, "changed": base + 1},
+				map[string]any{"key": last, "changed": base + 1},
+			}})
+			f.events(t, head, refusal, "ProposalReceipted")
+
+			if int64(len(visited)) != suffixEvents {
+				t.Fatalf("family extractor ran %d times for %d keys, want %d", len(visited), keyCount, suffixEvents)
+			}
+			for i, revision := range visited {
+				if want := base + int64(i) + 1; revision != want {
+					t.Fatalf("extraction %d saw revision %d, want %d", i+1, revision, want)
+				}
+			}
+		})
 	}
 }

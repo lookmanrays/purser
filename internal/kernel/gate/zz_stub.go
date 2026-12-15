@@ -9,7 +9,16 @@ type Premise struct {
 	Artifact []byte
 }
 
-// Collection records a set read whose predicate matches a membership change.
-func (*ReadSet) Collection(_ string, _ func(e codec.Event) bool) {
+// CollectionFamily identifies a shared mapping from committed events to collection keys.
+type CollectionFamily struct{}
+
+// NewCollectionFamily constructs a family to share across its declarations.
+func NewCollectionFamily(_ func(e codec.Event) []string) *CollectionFamily {
+	unimplementedDecisionGate()
+	return nil
+}
+
+// Collection declares full keys in a collection family.
+func (*ReadSet) Collection(_ *CollectionFamily, _ ...string) {
 	unimplementedDecisionGate()
 }
