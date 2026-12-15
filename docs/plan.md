@@ -10,7 +10,7 @@ Everything in the design ships in eight slices, P0 to P7, as 66 small work packa
 
 - **You** are the architect and approver: contracts, designs, phase gates and merges of anything that changes a contract.
 - **Codex** builds the hard core (kernel, store, scheduler, planner, Git effects, model gateway) and reviews Antigravity's work.
-- **Antigravity on Gemini 3.8 Flash** writes tests from contracts, builds well-specified plumbing (CLI, codegen wrappers, indexing, observers, MCP, tam) and reviews Codex's work. Google positions 3.8 Flash for long-horizon software engineering, and it is now the Antigravity agent's default model. [source](https://ai.google.dev/gemini-api/docs/latest-model)
+- **Antigravity** (on Gemini 4 Neon since 2026-12-15) writes tests from contracts, builds well-specified plumbing (CLI, codegen wrappers, indexing, observers, MCP, tam) and reviews Codex's work.
 - **One rule above all:** the agent that implements a package never writes the tests that close it and never reviews it. This is the design's "evidence closes work" principle, applied to building Purser itself.
 
 Order of work: contracts first, then the kernel and the system graph in parallel, then planning, execution, routing and autonomy. Purser tracks its own build from the end of P1, plans its own packages from P3, runs them from P4 and builds a whole milestone by itself at P7.
@@ -42,6 +42,8 @@ flowchart LR
 | Codex | Antigravity, from the contract | Antigravity, against the contract | Size S: automatically, on green CI and the reviewer's approval. M and L: you |
 | Antigravity | Codex, from the contract | Codex, against the contract | Size S: automatically, on green CI and the reviewer's approval. M and L: you |
 | Either, when it changes a contract | Both re-check affected tests | Both | You, always |
+
+Since this table was written, the split follows capacity as well. `codex-2`, a second Codex thread, writes the kernel tests. Claude Code builds part of the plumbing, and Antigravity's share is limited by its plan. Each brief names its roles; Capacity in `docs/agents/README.md` holds the current rule.
 
 Why this split: Codex goes where reasoning density is highest and mistakes are costliest, the kernel and the scheduler. Antigravity goes where breadth and speed pay: tests, wrappers, fixtures and plumbing, often several agents at once in its Agent Manager. Each reviews the other, so neither grades its own work.
 
@@ -155,7 +157,7 @@ P0 turns the design into machine-checkable contracts and a repository that enfor
 | P0-02 | Scope and frozen-test checks | `briefcheck`: brief validation, scope, frozen tests, the `red` check and the auto-freeze tag for size S | Antigravity | Codex | M | P0-01 |
 | P0-03 | Record schemas | JSON Schemas and Go envelope types for every wire shape, the sixteen v1 record kinds, the v2 kinds and the graph node and edge | Codex | Antigravity | M | P0-01, P0-06 |
 | P0-04 | Contract schema v1 | `contract.v1` for data types, functions, modules, endpoints, events and UI components, plus a validator | Codex | Antigravity, from the design's examples | M | P0-03 |
-| P0-05 | Tool and CLI schemas | Tool contract schema; JSON output schema for every CLI command; exit codes | Antigravity | Codex | S | P0-03 |
+| P0-05 | Tool and CLI schemas | Tool contract schema; JSON output schema for every CLI command; exit codes | Claude Code | Codex | S | P0-03 |
 | P0-06 | Conformance vectors and golden logs | purser-main vectors copied byte for byte, plus golden event logs recorded from its own test scenarios | Antigravity | Codex, checked against purser-main's own checker | M | P0-01 |
 | P0-07 | Quality harness: coverage and fuzzing | Coverage floors and per-target fuzzing in CI and nightly | Antigravity | Antigravity | M | P0-01 |
 | P0-07b | Quality harness: benchmark ratios | Benchmark-ratio rules checked by `make bench` | Antigravity | Antigravity | M | P0-01 |
@@ -178,7 +180,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-04b | Work events | Reducers for every work event; golden work replay | Codex | Antigravity | M | P1-02p |
 | P1-04c | Work operators | Work, result, obligation, run, observation and evidence operators (producer is never observer); `work.spec` | Codex | Antigravity | M | P1-04a, P1-04b |
 | P1-04d | Read conflicts before lifecycle rejections | A registered operator's rejection after it recorded reads yields to read conflicts, as in the reference | Codex | Codex (second thread) | S | P1-08g, P1-04c |
-| P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-06 |
+| P1-04e | Admission phases on the committed start | Validate every op on the committed start, check conflicts, then apply, as the reference's gate.decide does | Codex | Codex (second thread) | S | P1-04d, P1-05 |
+| P1-05 | Closure and work view | Outcome digests, closure on the exact candidate, typed reasons and reads; `work.close` and `work.accept` | Codex | Antigravity | M | P1-04c, P1-04d, P1-06 |
 | P1-05q | Status answers and frontier | q01–q10 answers, frontier, capabilities; effect authority predicates in the view | Codex | Antigravity | M | P1-05 |
 | P1-05b | Reopening and support checks | Lost closures reopen; support transitions; invalidated_support in work ops; `Settle` for other operators | Codex | Antigravity | M | P1-05, P1-06 |
 | P1-06 | Support graph | Port of SupportGraph: affected, supports, issues, transitions; below the view | Codex | Antigravity | M | P1-02p |
@@ -189,8 +192,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-08b | Git repository store | Private reftable repository, saved binding, fenced leases and native reads | Codex | Antigravity | M | P1-01 |
 | P1-08d | Git broker and observer | Guarded reftable transaction with protected receipt; independent observer | Codex | Antigravity | M | P1-08b |
 | P1-08f | Effect runner and local step | Launcher calls joining the gate and Git: request, dispatch, reconcile; `purser step`, the reference's `run` | Codex | Codex (second thread) | M | P1-08c, P1-08d, P1-09 |
-| P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Antigravity | Codex, with golden files | M | P1-05q, P0-05 |
-| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Antigravity | Codex | S | P1-07, P1-08f, P1-09, P0-07 |
+| P1-09 | Kernel CLI | `init`, `propose`, `status`, `why`, `replay`, `frontier`, `context`, `graph --work`, all with `--json` | Claude Code | Codex, with golden files | M | P1-05q, P0-05 |
+| P1-10 | Hardening | Fuzz targets, crash-and-replay suite, end-to-end lifecycle through the CLI, race runs | Claude Code | Codex | S | P1-04e, P1-07, P1-08f, P1-09, P0-07 |
 
 **Gate:** all conformance vectors pass, the suite is race-clean, one hour of fuzzing finds nothing, reads stay flat to 100,000 events, and `status` and `why` answer with every model off. From here, every package is also recorded as a work item in Purser's own kernel.
 
@@ -201,13 +204,14 @@ P2 builds the map of the code that every later role reads instead of files. It r
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
 | P2-01 | Graph store and query API | Derived index of symbols and edges with a deterministic digest | Codex | Antigravity | M | P0-03 |
-| P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Antigravity | Codex | M | P2-01 |
-| P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Antigravity | Codex | M | P2-01 |
-| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Codex | Antigravity | M | P2-01 |
-| P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Codex | Antigravity | M | P2-02, P2-03 |
-| P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Antigravity | Codex | M | P2-02 |
-| P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Codex | Antigravity | M | P2-02 |
-| P2-08 | Index CLI, snapshot record and benchmark | `purser index`, graph queries, `graph.snapshot` recorded in the kernel; runs on one of your own Go projects and one of your own TypeScript projects | Antigravity | Codex | M | P2-04 to P2-07, P1-09 |
+| P2-02 | SCIP ingestion | scip-go and scip-typescript run as tools; definitions, references and relationships loaded | Claude Code | Codex | M | P2-01 |
+| P2-03 | Syntax fallback | Files, declarations and imports for Go (`go/parser`) and TS (TypeScript compiler API) when no index exists; replaces tree-sitter, whose Go bindings need cgo | Claude Code | Codex | M | P2-01 |
+| P2-04a | LSP positions and wire decoding | Contract types, UTF-16 and URI conversion, LSP response decoding | Claude Code | Codex | M | P2-01 |
+| P2-04 | Language-server client | gopls and the TypeScript server: references, signatures, rename previews | Claude Code | Codex | M | P2-01, P2-04a |
+| P2-05 | Incremental update | Re-index changed files after a merge; digest equal to a full index | Claude Code | Codex | M | P2-02, P2-03 |
+| P2-06 | Test coverage edges | covered-by edges from Go and vitest coverage per test | Claude Code | Codex | M | P2-02 |
+| P2-07 | Reuse finder | Equivalent symbols by name, signature and text; sqlite-vec later | Claude Code | Codex | M | P2-02 |
+| P2-08 | Index CLI, snapshot record and benchmark | `purser index`, graph queries, `graph.snapshot` recorded in the kernel; runs on one of your own Go projects and one of your own TypeScript projects | Claude Code | Codex | M | P2-04 to P2-07, P1-09 |
 
 **Gate:** both benchmark repositories index cleanly, the reuse finder catches deliberately seeded duplicates, and an incremental update is clearly faster than a full index.
 
@@ -217,7 +221,9 @@ P3 gives Purser its architect and module lead, plus the deterministic validator 
 
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
-| P3-01 | Model gateway | Provider interface; Bedrock for Anthropic models; OpenAI-compatible endpoints; caching, retries, metering, structured output | Codex | Antigravity, with recorded fixtures | M | P0-03 |
+| P3-01 | Model gateway core | Role and tier config, structured output with one repair call, retries, pricing, record and replay | Codex | Antigravity, with recorded fixtures | M | P0-03 |
+| P3-01a | OpenAI-compatible provider | Ollama, llama.cpp, LM Studio and hosted compatible endpoints over net/http | Antigravity | Codex | S | P3-01 |
+| P3-01b | Bedrock provider | Anthropic models through Converse, cache points, forced-tool structured output; waits for the owner's confirmation | Codex | Antigravity | S | P3-01 |
 | P3-02 | Context pack builder | Contract, neighbours' interfaces, decisions, reuse targets, tests, budget; size limits | Codex | Antigravity | M | P1-05, P2-07, P0-04 |
 | P3-03 | Architect session | Plan bundle, `contract.register`, prompt pack and output schemas for decisions, contracts, module work graph, acceptance tests; proposals through the gate | Codex | Antigravity, with golden tasks | L | P1-07, P3-01, P3-02, P0-04 |
 | P3-04 | Module-lead session | Function contracts, unit test specs, leaf nodes | Codex | Antigravity, with golden tasks | M | P3-03 |

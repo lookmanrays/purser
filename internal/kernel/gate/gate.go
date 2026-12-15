@@ -221,12 +221,11 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 	var result Outcome
 	var failure error
 	for i, impl := range ops {
-		// Custom Apply declares its reads and returns its syntax and authorization
-		// decision together. Inspect those before making any lifecycle result durable.
+		// M1 declares its reads during validation. Custom operators declare them in Apply.
+		before := reads.recorded
 		out, err := impl.Apply(t, p.Ops[i].(map[string]any), &reads)
-		if out.Rejection != nil {
-			switch out.Rejection.Code {
-			case "invalid_op", "forbidden", "unknown_op":
+		if out.Rejection != nil && reads.recorded == before {
+			if _, m1 := impl.(m1Operator); !m1 {
 				return out, nil
 			}
 		}

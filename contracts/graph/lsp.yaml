@@ -22,9 +22,20 @@ interface:
 
     type Symbol struct {
         Name     string
-        Kind     string
+        Kind     string // see SymbolKind
         Location Location
     }
+
+    // Error is every error the client returns; callers use errors.As.
+    type Error struct {
+        Code    string // timeout, server_crashed, server_error or rename_rejected
+        RPCCode int    // server_error: the JSON-RPC error code; 0 otherwise
+        Message string // server_error: the JSON-RPC message; otherwise a description
+    }
+    func (e *Error) Error() string
+
+    // SymbolKind maps an LSP SymbolKind number to Symbol.Kind.
+    func SymbolKind(n int) string
 
     type Config struct {
         Command []string // e.g. ["gopls"] or ["typescript-language-server", "--stdio"]
@@ -42,6 +53,21 @@ interface:
     func (c *Client) Rename(ctx context.Context, path string, line, col int, newName string) ([]Edit, error)
     func (c *Client) Close() error
 functions:
+  - name: SymbolKind
+    post:
+      - "the store's spellings where it has one: 5 class, 6 method, 9 method, 10 enum, 11 interface, 12 function, 13 var, 14 const, 8 field, 7 field, 22 const, 23 type"
+      - "other LSP kinds: 1 file, 2 module, 3 namespace, 4 package, 15 string, 16 number, 17 boolean, 18 array, 19 object, 20 key, 21 null, 24 event, 25 operator, 26 type_parameter; any other number is unknown"
+    examples:
+      - {given: {n: 12}, then: function}
+      - {given: {n: 99}, then: unknown}
+  - name: Hover
+    post:
+      - "a null result is \"\" with no error"
+      - "MarkupContent returns its value verbatim; a MarkedString string returns itself; a MarkedString object {language, value} becomes \"```\" + language + \"\\n\" + value + \"\\n```\"; an array projects each entry so and joins them with \"\\n\\n\""
+    errors: [timeout, server_crashed, server_error]
+    examples:
+      - {given: {contents: {kind: markdown, value: "```go\nfunc ApplyCredit(inv Invoice) Invoice\n```\n\nApplyCredit applies a credit."}}, then: "```go\nfunc ApplyCredit(inv Invoice) Invoice\n```\n\nApplyCredit applies a credit."}
+      - {given: {contents: [{language: go, value: "func F()"}, "F does it."]}, then: "```go\nfunc F()\n```\n\nF does it."}
   - name: References
     post: ["positions in and out use 1-based lines and 0-based byte columns, as store.Range; the client converts to LSP's 0-based lines and UTF-16 columns exactly"]
     errors: [timeout, server_crashed, server_error]
@@ -55,7 +81,7 @@ functions:
 errors:
   timeout: "a call exceeded Config.Timeout; the client stays usable"
   server_crashed: "the server exited twice"
-  server_error: "a JSON-RPC error response; details carry code and message"
+  server_error: "a JSON-RPC error response; Error.RPCCode and Error.Message carry its code and message"
   rename_rejected: "prepareRename refused the position"
 non_goals:
   - "No diagnostics, completion or code actions"
