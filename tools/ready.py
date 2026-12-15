@@ -23,6 +23,7 @@ Steps and owners:
     escalation    lead          a contradiction note on the branch
     resume        worker        the Lead resolved the escalation; the note's author continues
     contract      lead          draft brief: contract still to be designed
+    hold          lead          the manager holds the PR: no freeze, merge or resume until released
     blocked       -             waiting for dependencies. A resolution can add one, so build
                                 and resume wait too: a build for every dependency to be done,
                                 tests for each to be done or frozen
@@ -35,8 +36,11 @@ approve a build whose reviewer is codex-2.
 "(claude-code)" counts only for claude-code, which reviews nothing, so a Claude
 Code builder can never pass for the Lead.
 The Lead is the Codex chat that owns contracts and reviews (docs/agents/lead.md).
-Verdicts and resolutions signed "(claude)" were that role's before 2026-12-15
-and still count as the Lead's.
+Verdicts and resolutions signed "(claude)" before LEAD_SINCE were that role's
+and still count as the Lead's; later "(claude)" lines are the manager's and
+approve or resolve nothing.
+A comment whose first line starts with "HOLD (manager)" holds the PR until a
+later "RELEASE (manager)": the step is "hold" and nothing else is listed for it.
 A comment whose first line starts with "RESOLVED (lead)", newer than the head
 commit, resolves a contradiction note. If its body says "re-freeze frozen/<ID> at
 <sha>", the tag moves there before the worker resumes.
@@ -52,6 +56,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "docs" / "packages"
+LEAD_SINCE = "2026-12-15T09:04:43Z"  # the Lead took over Claude's role (#143)
+
 ROLES = ("lead", "codex", "codex-2", "antigravity", "claude-code")
 
 
@@ -61,6 +67,17 @@ def run(*args):
 
 def gh(path):
     return json.loads(run("gh", "api", "-H", "Accept: application/vnd.github+json", path))
+
+
+def gh_all(path):
+    """Every item of a paged list endpoint (100 per page)."""
+    items, page = [], 1
+    while True:
+        batch = gh(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+        items += batch
+        if len(batch) < 100:
+            return items
+        page += 1
 
 
 def repo_name(arg):
@@ -119,8 +136,8 @@ def owner_of(value):
 
 def verdicts(repo, number, default_role):
     """Latest verdict per role: role -> (time, "APPROVE" | "REQUEST CHANGES")."""
-    items = [(c["created_at"], c["body"] or "") for c in gh(f"repos/{repo}/issues/{number}/comments?per_page=100")]
-    items += [(r["submitted_at"], r["body"] or "") for r in gh(f"repos/{repo}/pulls/{number}/reviews?per_page=100")
+    items = [(c["created_at"], c["body"] or "") for c in gh_all(f"repos/{repo}/issues/{number}/comments")]
+    items += [(r["submitted_at"], r["body"] or "") for r in gh_all(f"repos/{repo}/pulls/{number}/reviews")
               if r.get("submitted_at")]
     latest = {}
     for when, body in sorted(items):
@@ -130,7 +147,10 @@ def verdicts(repo, number, default_role):
             continue
         r = re.search(r"\b(claude-code|claude|lead|codex-2|codex|antigravity)\b", first, re.I)
         role = r.group(1).lower() if r else default_role
-        role = "lead" if role == "claude" else role
+        if role == "claude":
+            if when >= LEAD_SINCE:
+                continue
+            role = "lead"
         latest[role] = (when, m.group(1))
     return latest
 
@@ -151,13 +171,26 @@ def workflow_state(repo, sha):
 def resolution(repo, number, pid, since):
     """None if the note is unresolved, else the tests commit to re-freeze at ("" for none)."""
     found = None
-    for c in gh(f"repos/{repo}/issues/{number}/comments?per_page=100"):
+    for c in gh_all(f"repos/{repo}/issues/{number}/comments"):
         body = (c["body"] or "").strip()
-        if c["created_at"] < since or not re.match(r"RESOLVED \((?:lead|claude)\)", body):
+        signed = re.match(r"RESOLVED \((lead|claude)\)", body)
+        if c["created_at"] < since or not signed or (signed.group(1) == "claude" and c["created_at"] >= LEAD_SINCE):
             continue
         m = re.search(rf"re-freeze frozen/{re.escape(pid)} at ([0-9a-f]{{40}})", body)
         found = m.group(1) if m else ""
     return found
+
+
+def hold(repo, number):
+    """The reason of the manager's active hold on a PR, or None."""
+    reason = None
+    for c in sorted(gh_all(f"repos/{repo}/issues/{number}/comments"), key=lambda c: c["created_at"]):
+        first = (c["body"] or "").strip().splitlines()[0] if (c["body"] or "").strip() else ""
+        if m := re.match(r"HOLD \(manager\)\W*(.*)", first):
+            reason = m.group(1).strip() or "see the PR"
+        elif re.match(r"RELEASE \(manager\)", first):
+            reason = None
+    return reason
 
 
 def has_contradiction(repo, number, pid):
@@ -197,6 +230,9 @@ def assess(repo, briefs, pulls, tags):
         if build_pr:
             sha, num = build_pr["head"]["sha"], build_pr["number"]
             row.update(pr=num, sha=sha)
+            if (why := hold(repo, num)) is not None:
+                rows.append({**row, "step": "hold", "owner": "lead", "detail": "manager hold: " + why})
+                continue
             if has_contradiction(repo, num, pid):
                 res = resolution(repo, num, pid, head_time(repo, sha))
                 if res is None:
@@ -236,6 +272,9 @@ def assess(repo, briefs, pulls, tags):
         if tests_pr:
             sha, num = tests_pr["head"]["sha"], tests_pr["number"]
             row.update(pr=num, sha=sha)
+            if (why := hold(repo, num)) is not None:
+                rows.append({**row, "step": "hold", "owner": "lead", "detail": "manager hold: " + why})
+                continue
             if has_contradiction(repo, num, pid):
                 if resolution(repo, num, pid, head_time(repo, sha)) is None:
                     rows.append({**row, "step": "escalation", "owner": "lead", "detail": "contradiction note on the tests branch"})
@@ -283,7 +322,7 @@ def main():
     if args.json:
         print(json.dumps({"done": sorted(done), "next": rows}, indent=2))
         return
-    order = ["merge", "freeze", "re-freeze", "resume", "escalation", "fix build", "fix tests", "review build", "review tests",
+    order = ["hold", "merge", "freeze", "re-freeze", "resume", "escalation", "fix build", "fix tests", "review build", "review tests",
              "build", "write tests", "audit", "contract", "blocked"]
     rows.sort(key=lambda r: (order.index(r["step"]), r["id"]))
     print(f"done: {len(done)} of {len(briefs)}")

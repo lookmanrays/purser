@@ -10,7 +10,7 @@ Repeat every 30 minutes, and right after any worker reports:
 
 1. `git fetch origin --prune --tags --force`, then `python3 -I tools/ready.py --json`. It prints every package's next step and its owner. It is the source of truth; the queue mirrors it.
 2. For each step owned by `codex`, `codex-2`, `claude-code` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
-3. For `freeze` and `merge`, act yourself (see Freeze and Merge).
+3. For `freeze` and `merge`, act yourself (see Freeze and Merge). A `hold` step means the manager has stopped that PR: freeze, merge, re-freeze and resume nothing for it, and start no worker on it, until `ready.py` lists another step.
 4. For steps owned by `lead`, make sure the queue has a row for the Lead with the PR link. The Lead works through them on its own cycle ([lead.md](lead.md)); you never take a `lead` step. Claude, the manager, watches those rows.
 5. Check every running worker (see Stalls).
 6. Update the queue (see Queue). Then schedule the next cycle.
