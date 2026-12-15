@@ -1,0 +1,45 @@
+contract: graph.lsp.project
+kind: module
+version: 1
+status: draft
+package: internal/graph/lsp/internal/project
+layer: graph
+allowed_imports: []
+owner: P2-04c
+summary: Resolves the owned source files of one supported Go or TypeScript workspace before an LSP query.
+interface:
+  go: |
+    const MaxProjects = 64
+    const MaxFiles = 1024
+    const MaxResolverBytes = 4 * 1024 * 1024
+    const MaxSourceBytes = 16 * 1024 * 1024
+
+    type File struct {
+        Path string // absolute, canonical and inside the canonical workspace root
+        Text []byte
+    }
+
+    // root is the canonical workspace root. typescriptPath is the trusted
+    // TypeScript lib directory used to initialize the same language server.
+    func Capture(ctx context.Context, root, language, typescriptPath string) ([]File, error)
+functions:
+  - name: Capture
+    pre: ["language is go or typescript"]
+    post:
+      - "returns one immutable source snapshot, sorted by canonical absolute path, without duplicates. Files have paths in the workspace and contain the bytes that will be sent to the server"
+      - "Go v1 supports one root go.mod without go.work. Use go list -find -json ./... from the root, with GOWORK=off, GOTOOLCHAIN=local, GOPROXY=off, GOSUMDB=off and -mod=readonly. Capture GoFiles, CgoFiles, TestGoFiles and XTestGoFiles for root-module packages. Reject local module replacements. Honor the same active build constraints as the language server"
+      - "TypeScript v1 requires a root tsconfig.json or jsconfig.json, but not both. Follow its configured references recursively, including explicitly named JSON files, and use the same trusted TypeScript compiler as the language server to resolve each program. Honor files, include, exclude, extends and imports as the compiler applies them. No inferred loose-file projects, repository directory glob fallback or separate projects outside this reference closure"
+      - "do not open external libraries as workspace documents. Exclude dependency trees and compiler libraries from the returned inventory. A configured source or referenced project that escapes the canonical workspace root fails before its bytes can be captured or opened as workspace source. Unresolved or cyclic project references, unsupported layouts, missing toolchains, membership errors and exceeded limits fail without returning a partial inventory"
+      - "observe ctx across compiler discovery, inventory and reads. Bound project and file counts by MaxProjects and MaxFiles, resolver output by MaxResolverBytes, and aggregate captured source by MaxSourceBytes. Stop the resolver on expiration or excess, without parallel searches that survive the call"
+    errors: [workspace_layout, timeout]
+    examples:
+      - given: {root_config: tsconfig.json, referenced_config: config/feature.project.json, included: src/member.ts, excluded_unimported: src/scratch.ts}
+        then: {paths_in_snapshot: [src/member.ts]}
+      - {given: {go_mod: missing}, then: {error: workspace_layout}}
+      - {given: {eligible_files: 1025}, then: {error: workspace_layout, partial_inventory: false}}
+errors:
+  workspace_layout: "the project has no supported, complete and bounded inventory"
+  timeout: "the inventory context ended"
+invariants:
+  - "resolvers use trusted installed tools, read project configuration as data, and perform no package installs, network downloads or workspace writes"
+  - "project inventory has no language-server process or session ownership"
