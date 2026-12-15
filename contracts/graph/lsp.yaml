@@ -57,7 +57,7 @@ functions:
     post:
       - "validates the client configuration and constructs a lazy client. It starts no process until the first query. Invalid local configuration is server_error with RPCCode zero"
       - "supported project discovery comes from graph.lsp.project. The client recognizes gopls and typescript-language-server by the configured executable basename. Other commands use explicitly open documents with no claim of complete project membership"
-      - "for TypeScript resolve PURSER_TYPESCRIPT to an installed package root or lib directory. If unset, resolve typescript/lib/typescript.js with Node from the real installed server package directory, outside the workspace and without NODE_PATH or NODE_OPTIONS. Use that lib directory for Capture and pass its tsserver.js to initializationOptions.tsserver.path. Failure to resolve the library is workspace_layout on the query"
+      - "for TypeScript resolve PURSER_TYPESCRIPT to an installed package root or lib directory. If unset, resolve typescript/lib/typescript.js with Node from the real installed server package directory, outside the workspace and without NODE_PATH or NODE_OPTIONS. Use that lib directory for Capture and pass its tsserver.js to initializationOptions.tsserver.path with automatic type acquisition disabled. Failure to resolve the library is workspace_layout on the query"
     errors: [server_error]
     examples:
       - {given: {command: [gopls], workspace: "supported Go module"}, then: {server_processes_started: 0}}
@@ -66,7 +66,7 @@ functions:
       - "Definition, References, Hover, WorkspaceSymbols and Rename share a single context budget from public entry through initialization, inventory, synchronization, RPCs, retry and conversion. Use the earlier context deadline and positive Config.Timeout. A nonpositive Config.Timeout uses 30 seconds"
       - "one ordered query at a time per generation observes one immutable snapshot for synchronization, request positions and result positions. Open entering documents, update changed documents with monotonic versions, close departed documents, and retain the same source snapshot through a replay"
       - "an unexpected peer loss may replace the generation once per client. All calls observing the same failed generation share that replacement, and an eligible query retries only once. If a timeout corrupted transport framing, retire that generation without charging the peer-loss allowance. A later call can start a replacement"
-      - "an incomplete or unsupported project inventory fails before sending document or query messages, with workspace_layout. Results outside snapshotted documents use the existing disk-based coordinate fallback for external libraries, preserving unknown-file decoding"
+      - "an incomplete or unsupported project inventory, or a requested source path outside a recognized project's captured membership, fails before sending document or query messages, with workspace_layout. Results outside snapshotted documents use the existing disk-based coordinate fallback for external libraries, preserving unknown-file decoding"
     errors: [timeout, server_crashed, server_error, workspace_layout]
     examples:
       - {given: {workspace: supported, open_file_edited: true, method: workspace/symbol}, then: {query_uses: synchronized_revision}}
