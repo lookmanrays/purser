@@ -48,7 +48,7 @@ functions:
   - name: collections
     post:
       - "with a base that is neither 0 nor the head, the incoming IDs are those computed on the current state and on Tentative.Base (gate.decide)"
-      - "a collection key is depends_on:incoming:<id>; its changed function is decisionops.incoming_conflicts for that ID: DependencyAdded or DependencyRemoved whose support is the ID, or DecisionRecorded whose support, id or supersedes includes it"
+      - "one shared gate.CollectionFamily emits full depends_on:incoming:<id> keys. DependencyAdded and DependencyRemoved emit the support key. DecisionRecorded emits the decision ID, each support ID and the non-null predecessor ID as incoming keys. Other events emit none. This is the target set of decisionops.incoming_conflicts before intersection with declared keys"
     examples:
       - {given: {read: "depends_on:incoming:A-1 at base 10", events_after_base: "DependencyAdded support A-1 at 12, DependencyRemoved support A-1 at 13"}, then: {conflict: {key: "depends_on:incoming:A-1", changed: 13}}}
 invariants:
