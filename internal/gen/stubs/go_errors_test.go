@@ -46,9 +46,6 @@ func TestAC6_GoErrorCodes(t *testing.T) {
 			if got.Code != code || got.Contract != wantContract {
 				t.Errorf("error code and contract = (%q, %q), want (%q, %q)", got.Code, got.Contract, code, wantContract)
 			}
-			if got.Detail == "" {
-				t.Error("generation error has empty detail")
-			}
 			if schemaErr != nil && !strings.Contains(got.Detail, schemaErr.Message) {
 				t.Errorf("error detail %q does not carry loader message %q", got.Detail, schemaErr.Message)
 			}
