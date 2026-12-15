@@ -103,7 +103,15 @@ type Approver interface {
 	Approve(t Tentative, request map[string]any) (Outcome, error)
 }
 
-// Operator is implemented by kernel admission operators.
+// Operator evaluates an admission operation.
+//
+// Apply checks the op's syntax and authorization before recording any read,
+// and records every read before any state-dependent check: the reference's
+// validate, read_set and apply phases, in that order. Apply is pure apart
+// from artifact writes: the gate calls it once on the committed start for
+// validation and reads, and once on the tentative state for its outcome
+// (P1-04e). A state check that the reference makes in apply, such as a
+// missing record an earlier op creates, records its reads first.
 type Operator interface {
 	Name() string
 	Apply(t Tentative, op map[string]any, reads *ReadSet) (Outcome, error)

@@ -10,7 +10,7 @@ Everything in the design ships in eight slices, P0 to P7, as 66 small work packa
 
 - **You** are the architect and approver: contracts, designs, phase gates and merges of anything that changes a contract.
 - **Codex** builds the hard core (kernel, store, scheduler, planner, Git effects, model gateway) and reviews Antigravity's work.
-- **Antigravity on Gemini 3.8 Flash** writes tests from contracts, builds well-specified plumbing (CLI, codegen wrappers, indexing, observers, MCP, tam) and reviews Codex's work. Google positions 3.8 Flash for long-horizon software engineering, and it is now the Antigravity agent's default model. [source](https://ai.google.dev/gemini-api/docs/latest-model)
+- **Antigravity** (on Gemini 4 Neon since 2026-12-15) writes tests from contracts, builds well-specified plumbing (CLI, codegen wrappers, indexing, observers, MCP, tam) and reviews Codex's work.
 - **One rule above all:** the agent that implements a package never writes the tests that close it and never reviews it. This is the design's "evidence closes work" principle, applied to building Purser itself.
 
 Order of work: contracts first, then the kernel and the system graph in parallel, then planning, execution, routing and autonomy. Purser tracks its own build from the end of P1, plans its own packages from P3, runs them from P4 and builds a whole milestone by itself at P7.
@@ -42,6 +42,8 @@ flowchart LR
 | Codex | Antigravity, from the contract | Antigravity, against the contract | Size S: automatically, on green CI and the reviewer's approval. M and L: you |
 | Antigravity | Codex, from the contract | Codex, against the contract | Size S: automatically, on green CI and the reviewer's approval. M and L: you |
 | Either, when it changes a contract | Both re-check affected tests | Both | You, always |
+
+Since this table was written, the split follows capacity as well. `codex-2`, a second Codex thread, writes the kernel tests. Claude Code builds part of the plumbing, and Antigravity's share is limited by its plan. Each brief names its roles; Capacity in `docs/agents/README.md` holds the current rule.
 
 Why this split: Codex goes where reasoning density is highest and mistakes are costliest, the kernel and the scheduler. Antigravity goes where breadth and speed pay: tests, wrappers, fixtures and plumbing, often several agents at once in its Agent Manager. Each reviews the other, so neither grades its own work.
 
@@ -219,7 +221,9 @@ P3 gives Purser its architect and module lead, plus the deterministic validator 
 
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
-| P3-01 | Model gateway | Provider interface; Bedrock for Anthropic models; OpenAI-compatible endpoints; caching, retries, metering, structured output | Codex | Antigravity, with recorded fixtures | M | P0-03 |
+| P3-01 | Model gateway core | Role and tier config, structured output with one repair call, retries, pricing, record and replay | Codex | Antigravity, with recorded fixtures | M | P0-03 |
+| P3-01a | OpenAI-compatible provider | Ollama, llama.cpp, LM Studio and hosted compatible endpoints over net/http | Antigravity | Codex | S | P3-01 |
+| P3-01b | Bedrock provider | Anthropic models through Converse, cache points, forced-tool structured output; waits for the owner's confirmation | Codex | Antigravity | S | P3-01 |
 | P3-02 | Context pack builder | Contract, neighbours' interfaces, decisions, reuse targets, tests, budget; size limits | Codex | Antigravity | M | P1-05, P2-07, P0-04 |
 | P3-03 | Architect session | Plan bundle, `contract.register`, prompt pack and output schemas for decisions, contracts, module work graph, acceptance tests; proposals through the gate | Codex | Antigravity, with golden tasks | L | P1-07, P3-01, P3-02, P0-04 |
 | P3-04 | Module-lead session | Function contracts, unit test specs, leaf nodes | Codex | Antigravity, with golden tasks | M | P3-03 |
