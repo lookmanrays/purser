@@ -25,7 +25,7 @@ Do not read or write any implementation of this package. If you find one, ignore
 ## 3. Write
 
 - Write only paths matching `tests_frozen`, plus `zz_stub.go` files in the package directories of `scope.write`.
-- A stub holds exactly the contract's Go declarations, with blank parameter names (`_`) and a doc comment on every exported identifier. Bodies call a panicking function variable and then return zero values, so staticcheck does not treat the stubs as never returning (it would flag the test code after each call as dead):
+- A stub holds exactly the contract's Go declarations, plus any listed in the brief's `## Declarations` section (internal helpers of a package whose contract is shared), with blank parameter names (`_`) and a doc comment on every exported identifier. Bodies call a panicking function variable and then return zero values, so staticcheck does not treat the stubs as never returning (it would flag the test code after each call as dead):
 
   ```go
   var unimplemented = func() { panic("unimplemented: <ID>") }

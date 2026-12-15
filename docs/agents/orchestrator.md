@@ -9,13 +9,13 @@ Run as one long-lived Codex thread in the desktop app, at medium effort, in the 
 Repeat every 30 minutes, and right after any worker reports:
 
 1. `git fetch origin --prune --tags --force`, then `python3 -I tools/ready.py --json`. It prints every package's next step and its owner. It is the source of truth; the queue mirrors it.
-2. For each step owned by `codex`, `codex-2` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
-3. For `freeze` and `merge`, act yourself (see Freeze and Merge).
-4. For steps owned by `claude`, make sure the queue has a row for Claude with the PR link. Claude works through them on its own schedule.
+2. For each step owned by `codex`, `codex-2`, `claude-code` or `antigravity`, make sure exactly one worker is on it (see Dispatch). Never start a second worker on the same package and step.
+3. For `freeze` and `merge`, act yourself (see Freeze and Merge). A `hold` step means the manager has stopped that PR: freeze, merge, re-freeze and resume nothing for it, and start no worker on it, until `ready.py` lists another step.
+4. For steps owned by `lead`, make sure the queue has a row for the Lead with the PR link. The Lead works through them on its own cycle ([lead.md](lead.md)); you never take a `lead` step. Claude, the manager, watches those rows.
 5. Check every running worker (see Stalls).
 6. Update the queue (see Queue). Then schedule the next cycle.
 
-At most four workers run at once. When more steps are open, start them in this order: fix build, fix tests, review build, build, write tests. Fixes first, because they finish packages.
+At most four workers run at once, and of those at most one Antigravity worker and one Claude Code worker, because their plans are limited (see Capacity in `docs/agents/README.md`). If one of them stops on a quota or rate limit, leave its step waiting, note it in the queue for the Lead, and resume the same session once the limit resets. When more steps are open, start them in this order: fix build, fix tests, review build, build, write tests. Fixes first, because they finish packages.
 
 ## Dispatch
 
@@ -36,18 +36,32 @@ One package and one role per worker. Every worker starts from the main checkout 
 **Antigravity workers.** Run the CLI from the main checkout, with no time limit, and save the session ID from the JSON output:
 
 ```bash
-agy -p "<prompt>" --model gemini-4-hydrogen-high --disable-slash-commands \
+agy -p "<prompt>" --model gemini-4-neon-high --disable-slash-commands \
   --output-format json --print-timeout 0 --dangerously-skip-permissions \
   > .orchestrator/<ID>-<role>.json 2> .orchestrator/<ID>-<role>.err
 ```
 
 Antigravity commits, pushes and opens the PR itself, so it needs full permissions. Run it only with the human's standing approval of `--dangerously-skip-permissions` for full-role runs. Without that approval, use the grants in `delegation.md` and do the git steps yourself from its summary. For a fix round, resume the same session with `--conversation <id>`. Treat any status other than `SUCCESS` as a stalled worker.
 
+**Claude Code workers** (`claude-code`, builds only). Run the CLI from the main checkout and save the JSON result, which holds the session ID:
+
+```bash
+claude -p "<prompt>" --model opus --effort high --output-format json \
+  --permission-mode acceptEdits \
+  --allowedTools "Bash(git *)" "Bash(gh *)" "Bash(go *)" "Bash(gofmt *)" \
+    "Bash(golangci-lint *)" "Bash(make *)" "Bash(python3 *)" \
+  > .orchestrator/<ID>-<role>.json 2> .orchestrator/<ID>-<role>.err
+```
+
+It commits, pushes and opens the PR itself within those grants; anything outside them is refused rather than prompted, so it needs no skip-permissions approval. For a fix or resume round, rerun the same command with `--resume <session_id>` and the fix or resume prompt. Treat `"is_error": true` or a `subtype` other than `success` as a stalled worker.
+
+**A step whose owner changed tools.** When a brief's builder moved to `claude-code` while its PR was open (P0-05 and P2-04 on 2026-12-09), start a new Claude Code worker with the step's prompt plus: `PR #<N> on branch <branch> was opened by an earlier builder; continue on that branch.` Stop any old worker on that package first.
+
 Delegation sentence for Codex builds: `Delegation to Antigravity is allowed for this build, following docs/agents/delegation.md.`
 
 ## Freeze
 
-When `ready.py` says `freeze`, Claude has approved the tests at that commit. Then:
+When `ready.py` says `freeze`, the Lead has approved the tests at that commit. Then:
 
 ```bash
 git tag frozen/<ID> <sha>
@@ -55,17 +69,17 @@ git push origin frozen/<ID>
 gh pr close <N> --comment "Frozen at frozen/<ID> (<short sha>)."
 ```
 
-Re-freezing moves the tag: `git tag -f frozen/<ID> <sha>` and `git push -f origin refs/tags/frozen/<ID>`. Do it only when `ready.py` says re-freeze, which means Claude's `RESOLVED (claude)` comment names the commit; then send the builder the resume prompt.
+Re-freezing moves the tag: `git tag -f frozen/<ID> <sha>` and `git push -f origin refs/tags/frozen/<ID>`. Do it only when `ready.py` says re-freeze, which means the Lead's `RESOLVED (lead)` comment names the commit; then send the builder the resume prompt.
 
 ## Merge
 
-When `ready.py` says `merge`, every required approval is on the head commit and CI is green. Required means the brief's reviewer, plus Claude for every kernel (P1) build. Then merge it:
+When `ready.py` says `merge`, every required approval is on the head commit and CI is green. Required means the brief's reviewer, plus the Lead for every kernel (P1) build. Then merge it:
 
 ```bash
 gh pr merge <N> --merge --admin
 ```
 
-Don't wait for the human: a brief's `merge: human` only means the reviews above are required. Merge nothing else: process, contract and brief PRs belong to Claude, and anything that needs a human decision goes to the queue as a row owned by `you`.
+Don't wait for the human: a brief's `merge: human` only means the reviews above are required. Merge nothing else: process, contract and brief PRs are the Lead's and Claude merges them, and anything that needs a human decision goes to the queue as a row owned by `you`.
 
 ## Stalls
 
@@ -74,7 +88,7 @@ A worker is stalled when its thread or run has ended without a push or a PR, whe
 1. Ask it once what it is waiting for, and pass on anything it needs that you can give.
 2. If it is still stalled an hour later, start a new worker for the same package and step, with the original prompt plus one line summarizing where the old one stopped. Record both in the queue.
 
-Never resolve a worker's question about the specification yourself. A real gap is an escalation: the worker writes a contradiction note, and `ready.py` routes it to Claude.
+Never resolve a worker's question about the specification yourself. A real gap is an escalation: the worker writes a contradiction note, and `ready.py` routes it to the Lead.
 
 ## Queue
 
@@ -83,8 +97,9 @@ The Notion database **Purser queue** ([link](https://app.notion.com/p/42dc223f17
 - Create a row when a step appears. Set status `In progress` when a worker starts and `Review` when its PR waits for a verdict.
 - When a worker finishes, write its report into the row in three lines: what changed, the evidence (PR, commit, CI run), and the budget count for builds.
 - Set `Done` only when `ready.py` has moved past that step. The evidence is on GitHub, never only in Notion.
-- Rows owned by `claude` are Claude's to close. Rows owned by `you` are decisions only the human can make.
+- Rows owned by `lead` are the Lead's to close, and rows owned by `claude` are the manager's. Rows owned by `you` are decisions only the human can make.
 - A `codex-2` step's row has owner `codex`, with the thread name (for example `P1-05 write tests`) in its worker field.
+- A `claude-code` step's row has owner `claude-code`, with the session ID in its worker field.
 
 ## Never
 

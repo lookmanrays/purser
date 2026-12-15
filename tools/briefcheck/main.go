@@ -89,10 +89,14 @@ func ValidateBrief(path string, allIDs []string) ([]string, error) {
 		chk(b.Size != "L" || b.Status == "draft", "size L is allowed only in draft; split before ready")
 		chk(b.Budget.ChangedLines <= lim, "budget %d exceeds %d for size %s", b.Budget.ChangedLines, lim, b.Size)
 	}
-	chk(strings.Contains(" codex antigravity purser you claude ", " "+b.Builder+" "), "bad builder %s", b.Builder)
+	chk(strings.Contains(" codex antigravity claude-code purser you claude ", " "+b.Builder+" "), "bad builder %s", b.Builder)
 	chk(strings.Contains(" codex codex-2 antigravity antigravity-2 claude purser none ", " "+b.TestAuthor+" "), "bad test_author %s", b.TestAuthor)
 	chk(b.Builder != b.TestAuthor || b.Builder == "purser", "builder and test_author are the same agent")
 	chk(b.Reviewer == b.TestAuthor || b.Reviewer == "you", "reviewer %s must be the test author or you", b.Reviewer)
+	// claude-code builds only: Claude reviews every test suite and kernel build,
+	// so a Claude Code build keeps a non-Claude test author and reviewer.
+	chk(b.Builder != "claude-code" || (b.TestAuthor != "claude" && b.TestAuthor != "none" && b.Reviewer != "you"),
+		"a claude-code build needs a non-Claude test author and reviewer")
 	chk(b.Merge == "auto" || b.Merge == "human", "bad merge %s", b.Merge)
 	chk(b.Merge != "auto" || (b.Size == "S" && !b.ContractChange && b.TestAuthor != "none"), "merge auto requires size S, no contract change and an independent test author")
 	for _, p := range b.Scope.Write {
@@ -286,6 +290,17 @@ func mainRef(dir string) string {
 	return "main"
 }
 
+// branchBase is the merge base of main and HEAD: the main a branch last took.
+// Changes main made after that are not the branch's, so comparisons that ask
+// "did this branch change p" use this base rather than main's tip; otherwise a
+// docs-only advance of main shows up as an out-of-scope change on every branch.
+func branchBase(dir string) string {
+	if base, _ := runGitInDir(dir, "merge-base", mainRef(dir), "HEAD"); base != "" {
+		return base
+	}
+	return mainRef(dir)
+}
+
 func matchesAny(path string, patterns []string) bool {
 	for _, p := range patterns {
 		if m, _ := doublestar.Match(p, path); m {
@@ -354,15 +369,13 @@ func Scope(repoRoot, id, branch string) (violations []string, err error) {
 	}
 	base := "frozen/" + id
 	if !strings.HasPrefix(branch, "build/") {
-		if base, _ = runGitInDir(repoRoot, "merge-base", mainRef(repoRoot), "HEAD"); base == "" {
-			base = mainRef(repoRoot)
-		}
+		base = branchBase(repoRoot)
 	}
 	out, err := runGitInDir(repoRoot, "diff", "--name-status", "-M", base, "HEAD")
 	if err != nil {
 		return nil, err
 	}
-	mainChanged := diffPaths(repoRoot, mainRef(repoRoot))
+	mainChanged := diffPaths(repoRoot, branchBase(repoRoot))
 	isBuild := strings.HasPrefix(branch, "build/")
 	for _, line := range strings.Split(out, "\n") {
 		parts := strings.Split(strings.TrimSpace(line), "\t")
@@ -400,8 +413,8 @@ func Frozen(repoRoot, id string) (v []string, err error) {
 			v = append(v, "frozen test modified relative to frozen/"+id+": "+p)
 		}
 	}
-	mainDiff := diffPaths(repoRoot, mainRef(repoRoot))
-	added := addedPaths(repoRoot, mainRef(repoRoot))
+	mainDiff := diffPaths(repoRoot, branchBase(repoRoot))
+	added := addedPaths(repoRoot, branchBase(repoRoot))
 	for _, d := range []string{"docs/packages", "tools/briefcheck/testdata/fixtures/repo/docs/packages"} {
 		entries, _ := os.ReadDir(filepath.Join(repoRoot, d))
 		for _, e := range entries {
@@ -411,8 +424,10 @@ func Frozen(repoRoot, id string) (v []string, err error) {
 					for _, p := range mainDiff {
 						// A new file under this package's own tests_frozen was compared
 						// with frozen/<id> above; another brief's broad glob does not
-						// claim it. Files that already exist on main stay protected.
-						if added[p] && matchesAny(p, b.TestsFrozen) {
+						// claim it. Files that already exist on main stay protected,
+						// unless this brief names the exact path in tests_frozen: an
+						// explicit, reviewed amendment that this package now freezes.
+						if added[p] && matchesAny(p, b.TestsFrozen) || slices.Contains(b.TestsFrozen, p) {
 							continue
 						}
 						if matchesAny(p, ob.TestsFrozen) {
@@ -432,19 +447,20 @@ func Contracts(repoRoot, id, branch string) (violations []string, err error) {
 	if err != nil || b.ContractChange {
 		return nil, err
 	}
-	base := mainRef(repoRoot)
+	base := branchBase(repoRoot)
 	if strings.HasPrefix(branch, "build/") {
 		base = "frozen/" + id
 	}
 	out, err := runGitInDir(repoRoot, "diff", "--name-only", base, "HEAD", "--", "contracts/")
 	if err != nil {
-		out, err = runGitInDir(repoRoot, "diff", "--name-only", mainRef(repoRoot), "HEAD", "--", "contracts/")
+		out, err = runGitInDir(repoRoot, "diff", "--name-only", branchBase(repoRoot), "HEAD", "--", "contracts/")
 	}
 	// A build branch merges main, so it inherits contract changes approved on
-	// main after the freeze. Report only files that also differ from main.
+	// main after the freeze. Report only files the branch itself changed since
+	// the main it last took.
 	var differsFromMain map[string]bool
-	if base != mainRef(repoRoot) {
-		if onMain, mainErr := runGitInDir(repoRoot, "diff", "--name-only", mainRef(repoRoot), "HEAD", "--", "contracts/"); mainErr == nil {
+	if strings.HasPrefix(branch, "build/") {
+		if onMain, mainErr := runGitInDir(repoRoot, "diff", "--name-only", branchBase(repoRoot), "HEAD", "--", "contracts/"); mainErr == nil {
 			differsFromMain = make(map[string]bool)
 			for _, f := range strings.Fields(onMain) {
 				differsFromMain[f] = true
@@ -484,6 +500,11 @@ func Red(repoRoot, id string) error {
 	}
 	testACMap := make(map[string]bool)
 	testsByDir := make(map[string]map[string]string)
+	// A file named by exact path in tests_frozen may be another package's,
+	// amended here. Its tests that already exist at the merge base are that
+	// package's: they cover none of this brief's ACs and must still pass.
+	base := branchBase(repoRoot)
+	inherited := make(map[string]bool)
 	_ = filepath.Walk(repoRoot, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(path, "_test.go") {
 			return nil
@@ -492,13 +513,26 @@ func Red(repoRoot, id string) error {
 		if !matchesAny(rel, b.TestsFrozen) || slices.Contains(strings.Split(filepath.ToSlash(rel), "/"), "testdata") {
 			return nil
 		}
+		prior := make(map[string]bool)
+		if slices.Contains(b.TestsFrozen, filepath.ToSlash(rel)) {
+			if old, err := runGitInDir(repoRoot, "show", base+":"+filepath.ToSlash(rel)); err == nil {
+				for _, m := range reTestName.FindAllStringSubmatch(old, -1) {
+					prior[m[1]] = true
+				}
+			}
+		}
 		data, _ := os.ReadFile(path)
 		for _, m := range reTestName.FindAllStringSubmatch(string(data), -1) {
 			dir := filepath.Dir(path)
 			if testsByDir[dir] == nil {
 				testsByDir[dir] = make(map[string]string)
 			}
-			testsByDir[dir][m[1]], testACMap[m[2]] = m[2], true
+			testsByDir[dir][m[1]] = m[2]
+			if prior[m[1]] {
+				inherited[dir+"\x00"+m[1]] = true
+				continue
+			}
+			testACMap[m[2]] = true
 		}
 		return nil
 	})
@@ -531,9 +565,13 @@ func Red(repoRoot, id string) error {
 		}
 		for _, name := range names {
 			act, ac := topLevel[name], tests[name]
+			old := inherited[pkgDir+"\x00"+name]
 			switch {
 			case act == "":
 				return fmt.Errorf("test %s did not run", name)
+			case old && act != "pass":
+				return fmt.Errorf("inherited test %s in an amended file must still pass before the build (action: %s)", name, act)
+			case old:
 			case baseline[ac] && act != "pass":
 				return fmt.Errorf("test %s for baseline AC-%s must pass before the build (action: %s)", name, ac, act)
 			case !baseline[ac] && act != "fail":

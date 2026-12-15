@@ -23,7 +23,9 @@ SECTIONS = ["Goal", "Context", "Design", "Out of scope", "Test plan", "Acceptanc
             "Definition of done", "Escalate if"]
 # antigravity-2 and codex-2 are second, independent agents of the same tool: their own chat,
 # never the builder's.
-BUILDERS = {"codex", "antigravity", "purser", "you", "claude"}
+# claude-code is the Claude Code CLI as a builder only. Claude reviews every test suite and
+# every kernel build, so a Claude Code build needs a non-Claude test author and reviewer.
+BUILDERS = {"codex", "antigravity", "claude-code", "purser", "you", "claude"}
 AUTHORS = {"codex", "codex-2", "antigravity", "antigravity-2", "claude", "purser", "none"}
 BUDGET = {"S": 200, "M": 600, "L": 600}
 CONTRACT_KEYS = ["contract", "kind", "version", "status", "owner", "summary"]
@@ -98,6 +100,8 @@ def check_brief(pid, fm, body, ids, rep):
         rep.err(w, "builder and test_author are the same agent")
     if r not in (t, "you"):
         rep.err(w, f"reviewer {r} must be the test author or you")
+    if b == "claude-code" and (t in ("claude", "none") or r == "you"):
+        rep.err(w, "a claude-code build needs a non-Claude test author and reviewer")
     if fm["merge"] not in ("auto", "human"):
         rep.err(w, f"bad merge {fm['merge']}")
     if fm["merge"] == "auto" and (fm["size"] != "S" or fm["contract_change"] or t == "none"):

@@ -185,7 +185,7 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 	}
 	reads := ReadSet{base: p.BaseRevision}
 	ops := make([]Operator, len(p.Ops))
-	hasCustom := false
+	// Validate and collect reads on the same committed snapshot for every op.
 	for i, entry := range p.Ops {
 		op, _ := entry.(map[string]any)
 		name, ok := op["op"].(string)
@@ -206,63 +206,54 @@ func (g *Gate) evaluate(t Tentative, a *admission) (Outcome, error) {
 			m.request = a
 			impl = m
 		} else {
-			hasCustom = true
+			start := t
+			if t.Artifacts != nil {
+				start.Artifacts = &validationArtifacts{store: t.Artifacts}
+			}
+			before := reads.recorded
+			// This call collects reads. Apply results and errors belong to the
+			// last phase, except for rejections before the operator reads.
+			out, _ := impl.Apply(start, op, &reads)
+			if out.Rejection != nil && reads.recorded == before {
+				return Outcome{Rejection: out.Rejection}, nil
+			}
+			if out.Hold != nil {
+				for _, id := range out.Hold.Reads {
+					reads.Record(id)
+				}
+			}
 		}
 		ops[i] = impl
 	}
 
-	start := t.Projection
 	maskForeign := t.Binding.Role != "principal" || ops[0].Name() == answerApproval
-	if !hasCustom {
-		if rejection := reads.rejection(start, t.Commitment, maskForeign); rejection != nil {
-			return Outcome{Rejection: rejection}, nil
-		}
+	if rejection := reads.rejection(t.Projection, t.Commitment, maskForeign); rejection != nil {
+		return Outcome{Rejection: rejection}, nil
 	}
+
+	// Apply in order after conflicts, without adding tentative reads to the proposal.
 	var result Outcome
-	var failure error
+	var scratch ReadSet
 	for i, impl := range ops {
-		// Custom Apply declares its reads and returns its syntax and authorization
-		// decision together. Inspect those before making any lifecycle result durable.
-		out, err := impl.Apply(t, p.Ops[i].(map[string]any), &reads)
-		if out.Rejection != nil {
-			switch out.Rejection.Code {
-			case "invalid_op", "forbidden", "unknown_op":
-				return out, nil
-			}
-		}
-		if result.Rejection != nil || failure != nil {
-			continue
-		}
+		out, err := impl.Apply(t, p.Ops[i].(map[string]any), &scratch)
 		if err != nil || out.Rejection != nil {
-			result, failure = out, err
-			continue
+			return out, err
 		}
 		if (out.Pending != nil || out.Hold != nil) && t.OpCount != 1 {
 			return reject("invalid_op"), nil
 		}
 		if out.Hold != nil {
-			for _, id := range out.Hold.Reads {
-				reads.Record(id)
-			}
-			result = a.hold(t, *out.Hold)
-			break
+			return a.hold(t, *out.Hold), nil
 		}
 		result.Pending = out.Pending
 		result.Events = append(result.Events, out.Events...)
 		if i+1 < len(ops) {
-			next := t
-			failure = g.preview(&next, out.Events)
-			if failure == nil {
-				t = next
+			if err := g.preview(&t, out.Events); err != nil {
+				return Outcome{}, err
 			}
 		}
 	}
-	if hasCustom {
-		if rejection := reads.rejection(start, t.Commitment, maskForeign); rejection != nil {
-			return Outcome{Rejection: rejection}, nil
-		}
-	}
-	return result, failure
+	return result, nil
 }
 
 func (g *Gate) preview(t *Tentative, events []codec.EventSpec) error {
