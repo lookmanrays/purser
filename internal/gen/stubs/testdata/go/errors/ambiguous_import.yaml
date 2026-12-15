@@ -1,0 +1,12 @@
+contract: shop.ambiguousImport
+kind: module
+version: 1
+status: draft
+package: internal/shop/cart
+layer: adapter
+allowed_imports: [internal/shop/money, internal/billing/money]
+owner: P9-03
+summary: Two allowed imports match the money qualifier.
+interface:
+  go: |
+    func Total() money.Amount
