@@ -11,7 +11,7 @@ The experiment runs on **P1-03 and P1-04** (now split into P1-04a, P1-04b and P1
 - Good tasks: one operator, one validation table ported from a named reference function, one helper type. Each names its files, the reference to port and the tests that prove it.
 - Never delegate frozen tests, contracts, briefs or the pull request. Never push an `agy/*` branch.
 - Review every delegated diff line by line against the reference before you take it. You answer for it as if you wrote it.
-- Frozen tests, scope, budget and CI are unchanged. A package Antigravity helped build is not reviewed by Antigravity: its brief's `reviewer` becomes `you`, which means Claude's reference-parity review plus the human's approval.
+- Frozen tests, scope, budget and CI are unchanged. A package Antigravity helped build is not reviewed by Antigravity: its brief's `reviewer` becomes `you`, which means the Lead's reference-parity review plus the human's approval.
 
 ## Set up once
 

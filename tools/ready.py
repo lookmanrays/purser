@@ -10,31 +10,34 @@ Python 3.9+, PyYAML, an authenticated gh and network access.
     python3 -I tools/ready.py --json    # machine-readable, for the orchestrator
 
 Steps and owners:
-    audit         claude        contract audit before any tests are written
+    audit         lead          contract audit before any tests are written
     write tests   test author   tests from the contract, opened as a tests PR
-    review tests  claude        tests PR checked against contract and reference
+    review tests  lead          tests PR checked against contract and reference
     fix tests     test author   a REQUEST CHANGES verdict or a failing briefcheck
     freeze        orchestrator  push frozen/<ID> at the approved commit, close the PR
-    re-freeze     orchestrator  move frozen/<ID> to the tests commit Claude's resolution names
+    re-freeze     orchestrator  move frozen/<ID> to the tests commit the Lead's resolution names
     build         builder       build PR from the frozen tag
     fix build     builder       a REQUEST CHANGES verdict or failing CI
-    review build  reviewer      formal review; kernel builds also need claude
+    review build  reviewer      formal review; kernel builds also need lead
     merge         orchestrator  all approvals on the head commit and CI green
-    escalation    claude        a contradiction note on the branch
-    resume        worker        Claude resolved the escalation; the note's author continues
-    contract      claude        draft brief: contract still to be designed
+    escalation    lead          a contradiction note on the branch
+    resume        worker        the Lead resolved the escalation; the note's author continues
+    contract      lead          draft brief: contract still to be designed
     blocked       -             waiting for dependencies. A resolution can add one, so build
                                 and resume wait too: a build for every dependency to be done,
                                 tests for each to be done or frozen
 
 A verdict is a comment (or review) whose first line starts with APPROVE or
 REQUEST CHANGES and names its author in parentheses, for example
-"APPROVE (claude)". A verdict older than the head commit does not count.
+"APPROVE (lead)". A verdict older than the head commit does not count.
 "(codex-2)" counts only for codex-2, never for codex, so a builder cannot
 approve a build whose reviewer is codex-2.
 "(claude-code)" counts only for claude-code, which reviews nothing, so a Claude
-Code builder can never pass for Claude.
-A comment whose first line starts with "RESOLVED (claude)", newer than the head
+Code builder can never pass for the Lead.
+The Lead is the Codex chat that owns contracts and reviews (docs/agents/lead.md).
+Verdicts and resolutions signed "(claude)" were that role's before 2026-12-15
+and still count as the Lead's.
+A comment whose first line starts with "RESOLVED (lead)", newer than the head
 commit, resolves a contradiction note. If its body says "re-freeze frozen/<ID> at
 <sha>", the tag moves there before the worker resumes.
 """
@@ -49,7 +52,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "docs" / "packages"
-ROLES = ("claude", "codex", "codex-2", "antigravity", "claude-code")
+ROLES = ("lead", "codex", "codex-2", "antigravity", "claude-code")
 
 
 def run(*args):
@@ -111,7 +114,7 @@ def frozen_tags():
 
 def owner_of(value):
     value = str(value or "")
-    return {"antigravity-2": "antigravity", "you": "claude"}.get(value, value)
+    return {"antigravity-2": "antigravity", "you": "lead"}.get(value, value)
 
 
 def verdicts(repo, number, default_role):
@@ -125,8 +128,9 @@ def verdicts(repo, number, default_role):
         m = re.match(r"(APPROVE|REQUEST CHANGES)\b", first)
         if not m:
             continue
-        r = re.search(r"\b(claude-code|claude|codex-2|codex|antigravity)\b", first, re.I)
+        r = re.search(r"\b(claude-code|claude|lead|codex-2|codex|antigravity)\b", first, re.I)
         role = r.group(1).lower() if r else default_role
+        role = "lead" if role == "claude" else role
         latest[role] = (when, m.group(1))
     return latest
 
@@ -149,7 +153,7 @@ def resolution(repo, number, pid, since):
     found = None
     for c in gh(f"repos/{repo}/issues/{number}/comments?per_page=100"):
         body = (c["body"] or "").strip()
-        if c["created_at"] < since or not re.match(r"RESOLVED \(claude\)", body):
+        if c["created_at"] < since or not re.match(r"RESOLVED \((?:lead|claude)\)", body):
             continue
         m = re.search(rf"re-freeze frozen/{re.escape(pid)} at ([0-9a-f]{{40}})", body)
         found = m.group(1) if m else ""
@@ -196,16 +200,16 @@ def assess(repo, briefs, pulls, tags):
             if has_contradiction(repo, num, pid):
                 res = resolution(repo, num, pid, head_time(repo, sha))
                 if res is None:
-                    rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the build branch"})
+                    rows.append({**row, "step": "escalation", "owner": "lead", "detail": "contradiction note on the build branch"})
                 elif res and tags.get(pid) != res:
                     rows.append({**row, "step": "re-freeze", "owner": "orchestrator",
                                  "detail": f"move frozen/{pid} to {res[:7]}, then resume the builder"})
                 elif unmet:
-                    rows.append({**row, **waiting, "detail": waiting["detail"] + "; escalation resolved by claude"})
+                    rows.append({**row, **waiting, "detail": waiting["detail"] + "; escalation resolved by the lead"})
                 else:
-                    rows.append({**row, "step": "resume", "owner": builder, "detail": "escalation resolved by claude"})
+                    rows.append({**row, "step": "resume", "owner": builder, "detail": "escalation resolved by the lead"})
                 continue
-            needed = {reviewer} | ({"claude"} if pid.startswith("P1-") else set())
+            needed = {reviewer} | ({"lead"} if pid.startswith("P1-") else set())
             latest, since = verdicts(repo, num, reviewer), head_time(repo, sha)
             fresh = {role: v for role, (when, v) in latest.items() if when >= since}
             ci = workflow_state(repo, sha)
@@ -234,29 +238,29 @@ def assess(repo, briefs, pulls, tags):
             row.update(pr=num, sha=sha)
             if has_contradiction(repo, num, pid):
                 if resolution(repo, num, pid, head_time(repo, sha)) is None:
-                    rows.append({**row, "step": "escalation", "owner": "claude", "detail": "contradiction note on the tests branch"})
+                    rows.append({**row, "step": "escalation", "owner": "lead", "detail": "contradiction note on the tests branch"})
                 elif unfrozen := [d for d in unmet if d not in tags]:
                     rows.append({**row, "step": "blocked", "owner": "-",
-                                 "detail": "waiting for frozen/" + ", frozen/".join(unfrozen) + "; escalation resolved by claude"})
+                                 "detail": "waiting for frozen/" + ", frozen/".join(unfrozen) + "; escalation resolved by the lead"})
                 else:
-                    rows.append({**row, "step": "resume", "owner": author, "detail": "escalation resolved by claude"})
+                    rows.append({**row, "step": "resume", "owner": author, "detail": "escalation resolved by the lead"})
                 continue
-            latest, since = verdicts(repo, num, "claude"), head_time(repo, sha)
-            when, v = latest.get("claude", ("", None))
+            latest, since = verdicts(repo, num, "lead"), head_time(repo, sha)
+            when, v = latest.get("lead", ("", None))
             ci = workflow_state(repo, sha)
             if ci.get("briefcheck") in ("failure", "cancelled", "timed_out"):
                 rows.append({**row, "step": "fix tests", "owner": author, "detail": "briefcheck failing"})
             elif v == "REQUEST CHANGES" and when >= since:
-                rows.append({**row, "step": "fix tests", "owner": author, "detail": "REQUEST CHANGES from claude"})
+                rows.append({**row, "step": "fix tests", "owner": author, "detail": "REQUEST CHANGES from lead"})
             elif v == "APPROVE" and when >= since:
                 rows.append({**row, "step": "freeze", "owner": "orchestrator", "detail": f"tag frozen/{pid} at {sha[:7]}, close #{num}"})
             else:
-                rows.append({**row, "step": "review tests", "owner": "claude", "detail": "verdict missing or older than the head commit"})
+                rows.append({**row, "step": "review tests", "owner": "lead", "detail": "verdict missing or older than the head commit"})
             continue
         if b.get("status") == "draft":
-            rows.append({**row, "step": "contract", "owner": "claude", "detail": "draft brief"})
+            rows.append({**row, "step": "contract", "owner": "lead", "detail": "draft brief"})
         elif not b.get("audited") and all(d in done or d in in_flight for d in b["depends_on"]):
-            rows.append({**row, "step": "audit", "owner": "claude",
+            rows.append({**row, "step": "audit", "owner": "lead",
                          "detail": "deps done" if not unmet else "deps in flight: " + ", ".join(unmet)})
         elif unmet:
             rows.append({**row, "step": "blocked", "owner": "-", "detail": "waiting for " + ", ".join(unmet)})
