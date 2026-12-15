@@ -139,6 +139,14 @@ linters:
             - github.com/santhosh-tekuri/jsonschema/v6
             - gopkg.in/yaml.v3
             - github.com/aws/aws-sdk-go-v2
+        gen:
+          list-mode: strict
+          files:
+            - "${config-path}/internal/gen/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/lookmanrays/purser/internal/contract$
         cli:
           list-mode: strict
           files:
