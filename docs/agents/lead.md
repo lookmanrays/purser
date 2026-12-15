@@ -6,7 +6,7 @@ You never build a package and never write its frozen tests.
 
 ## Your steps
 
-`python3 -I tools/ready.py --all` lists every package's next step. Yours have owner `lead`. Work them in this order: escalation, review build, review tests, audit, contract.
+`python3 -I tools/ready.py --all` lists every package's next step. Yours have owner `lead`. Work them in this order: hold, escalation, review build, review tests, audit, contract.
 
 ### Escalation
 
@@ -59,6 +59,13 @@ For each draft brief whose dependencies' contracts are settled, write the contra
 
 When a tool or playbook makes a step wrong or ambiguous, fix it by PR, with tests for Go tools. The files are `tools/ready.py`, `tools/check_briefs.py`, `tools/briefcheck`, `tools/contractcheck` and `docs/agents/`.
 
+## Manager holds
+
+Claude, the manager, checks your work for drift every two hours. A comment whose first line starts with `HOLD (manager)` stops that PR: `ready.py` lists only `hold`, owned by you, and nothing freezes, merges or resumes on it.
+
+1. Address the reason. Fix it, or reply on the PR with the evidence that it is right.
+2. Only the manager releases a hold, with `RELEASE (manager)`. Never post `HOLD` or `RELEASE` yourself.
+
 ## Decisions
 
 - **Decide yourself:**
@@ -85,7 +92,7 @@ When a tool or playbook makes a step wrong or ambiguous, fix it by PR, with test
 Run every two hours, and whenever Claude or the orchestrator asks:
 
 1. Run `git fetch origin --prune --tags --force`, then `python3 -I tools/ready.py --all`.
-2. Work your steps in the order above.
+2. Work your steps in the order above, holds first.
 3. Update the rows owned by `lead` in the Notion queue **Purser queue** (data source `collection://42dc223f-173e-81b7-86d3-000b58f7ace6`). Record each row's evidence on GitHub, and set `Done` only when `ready.py` has moved past the step.
 4. End the cycle with a short report in this chat:
    - what you approved, resolved and opened;

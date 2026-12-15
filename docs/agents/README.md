@@ -33,7 +33,7 @@ Start every agent in the main checkout (the repository root). It creates its wor
 | Antigravity | Gemini 4 Neon at High (`gemini-4-neon-high` in the CLI; `agy models` lists the ids) for full-role workers, since 2026-12-15. Delegated sub-tasks stay on Gemini 4 Hydrogen at High. |
 | Claude Code | The `claude` CLI with `--model opus --effort high`: builds only, as `claude-code` (since 2026-12-09). |
 | Codex (Lead) | GPT-6.2 Sol at Extra High, in one long-lived chat of its own (since 2026-12-15). |
-| Claude (Manager) | Manages the Lead and the executors; writes and reviews nothing (since 2026-12-15). |
+| Claude (Manager) | Owns the product: controls and corrects the Lead and the executors every two hours, and writes nothing (since 2026-12-15). |
 
 Codex writes the tests for, and reviews, the packages Antigravity builds, as the role table in `docs/plan.md` says. `antigravity-2` (a second Antigravity agent in its own chat, which never sees the builder's chat or branch) is still a valid brief value, but no open brief uses it: its test reviews kept finding tests that a correct implementation could not pass.
 
@@ -59,5 +59,6 @@ The agent needs network access for `git push` and `gh`. If its sandbox blocks th
 - The orchestrator freezes tests after the Lead's `APPROVE (lead)`, and merges a build when `tools/ready.py` lists it as `merge`: the brief's reviewer approved the head commit (and the Lead did too, for every kernel build), and CI is green.
 - A brief's `merge: human` predates the orchestrator. It means a build needs its reviews before merging, not that the human merges by hand. `reviewer: you` means the Lead reviews.
 - The Lead writes process, brief and contract PRs; Claude, as manager, merges them. A change that adds design, rather than restoring reference behaviour or narrowing scope, goes to the human first, and Claude merges it after approval.
+- Claude, the manager, can stop any tests or build PR with a comment starting `HOLD (manager)`. Nothing freezes, merges or resumes on it until `RELEASE (manager)`. It controls the Lead's drift ([manager.md](manager.md)).
 - The human approves designs and makes the decisions only a human can make. The orchestrator lists them in the queue as rows owned by `you`.
 - Removing finished worktrees: `git worktree remove .worktrees/<name>`.
