@@ -1,0 +1,13 @@
+{
+  "_comment": "Top-level declarations and imports transcribed from the frozen Go sources. The method receiver is included in the symbol ID.",
+  "files": ["counter.go", "counter_test.go"],
+  "package_id": "pkg:example.com/counter",
+  "declarations": [
+    {"file": "counter.go", "name": "Reader", "kinds": ["interface", "type"], "exported": true, "line": 4, "doc": "Reader reads the count."},
+    {"file": "counter.go", "name": "Counter", "kinds": ["type"], "exported": true, "line": 10, "doc": "Counter stores a count."},
+    {"file": "counter.go", "name": "Counter.Value", "kinds": ["method"], "exported": true, "line": 16, "signature": "Value() int", "doc": "Value returns the count."},
+    {"file": "counter.go", "name": "Pair", "kinds": ["function"], "exported": true, "line": 19, "signature": "Pair[T any](value T) (T, T)", "doc": "Pair returns two copies of value."},
+    {"file": "counter_test.go", "name": "TestPair", "kinds": ["function"], "exported": true, "line": 6, "signature": "TestPair(t *testing.T)", "doc": "TestPair checks two calls to Pair."}
+  ],
+  "imports": [{"from": "file:counter_test.go", "to": "pkg:testing"}]
+}

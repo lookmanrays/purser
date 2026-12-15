@@ -1,0 +1,10 @@
+{
+  "_comment": "Top-level declarations from measure/values.go. The Go module path and source directory determine the package ID.",
+  "files": ["measure/values.go"],
+  "package_id": "pkg:example.com/metrics/measure",
+  "declarations": [
+    {"file": "measure/values.go", "name": "Units", "kinds": ["const"], "exported": true, "line": 4, "doc": "Units gives the count per measure."},
+    {"file": "measure/values.go", "name": "current", "kinds": ["var"], "exported": false, "line": 7, "doc": "current holds the last measure."}
+  ],
+  "imports": []
+}

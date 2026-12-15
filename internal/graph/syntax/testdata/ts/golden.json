@@ -1,0 +1,11 @@
+{
+  "_comment": "Top-level declarations and imports transcribed from the frozen TypeScript sources. The relative import corresponds to the same file edge as in the SCIP golden.",
+  "files": ["index.ts", "lib.ts"],
+  "package_id": "pkg:scip-counter",
+  "declarations": [
+    {"file": "lib.ts", "name": "pair", "kinds": ["function"], "exported": true, "line": 2, "signature": "pair<T>(value: T): [T, T]", "range_start_tokens": ["export", "function", "pair"]},
+    {"file": "lib.ts", "name": "internal", "kinds": ["function"], "exported": false, "line": 5, "signature": "internal(): number"},
+    {"file": "lib.ts", "name": "Counter", "kinds": ["class"], "exported": true, "line": 9, "signature": "class Counter"}
+  ],
+  "imports": [{"from": "file:index.ts", "to": "file:lib.ts"}]
+}

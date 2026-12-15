@@ -1,0 +1,9 @@
+{
+  "_comment": "Symbol IDs from frozen/P2-02 (bf349ec04083eba4a4ee090b9d887b831288a5a8), internal/graph/scip/testdata/ts/golden.json, filtered by kind == symbol.",
+  "ids": [
+    "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/Counter#",
+    "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/Counter#value().",
+    "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/internal().",
+    "sym:scip-typescript npm scip-counter 1.0.0 `lib.ts`/pair()."
+  ]
+}

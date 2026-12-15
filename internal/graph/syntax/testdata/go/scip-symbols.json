@@ -1,0 +1,11 @@
+{
+  "_comment": "Symbol IDs from frozen/P2-02 (bf349ec04083eba4a4ee090b9d887b831288a5a8), internal/graph/scip/testdata/go/golden.json, filtered by kind == symbol.",
+  "ids": [
+    "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#",
+    "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Count.",
+    "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Counter#Value().",
+    "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Pair().",
+    "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#",
+    "sym:scip-go gomod example.com/counter v1.0.0 `example.com/counter`/Reader#Value."
+  ]
+}
