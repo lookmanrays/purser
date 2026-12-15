@@ -10,6 +10,11 @@ summary: Parses the Go declaration block once and records source spans and bindi
 spec_refs: [contracts/gen/stubs.yaml]
 interface:
   go: |
+    import (
+        "go/ast"
+        "go/token"
+    )
+
     type goSource struct {
         Text string
         Set *token.FileSet
