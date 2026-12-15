@@ -15,7 +15,7 @@ Repeat every 30 minutes, and right after any worker reports:
 5. Check every running worker (see Stalls).
 6. Update the queue (see Queue). Then schedule the next cycle.
 
-At most four workers run at once. When more steps are open, start them in this order: fix build, fix tests, review build, build, write tests. Fixes first, because they finish packages.
+At most four workers run at once, and of those at most one Antigravity worker and one Claude Code worker, because their plans are limited (see Capacity in `docs/agents/README.md`). If one of them stops on a quota or rate limit, leave its step waiting, note it in the queue for Claude, and resume the same session once the limit resets. When more steps are open, start them in this order: fix build, fix tests, review build, build, write tests. Fixes first, because they finish packages.
 
 ## Dispatch
 
@@ -36,7 +36,7 @@ One package and one role per worker. Every worker starts from the main checkout 
 **Antigravity workers.** Run the CLI from the main checkout, with no time limit, and save the session ID from the JSON output:
 
 ```bash
-agy -p "<prompt>" --model gemini-4-hydrogen-high --disable-slash-commands \
+agy -p "<prompt>" --model gemini-4-neon-high --disable-slash-commands \
   --output-format json --print-timeout 0 --dangerously-skip-permissions \
   > .orchestrator/<ID>-<role>.json 2> .orchestrator/<ID>-<role>.err
 ```
