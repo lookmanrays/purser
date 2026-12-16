@@ -251,7 +251,8 @@ P4 is where Purser starts doing the work: tools generate the skeleton, workers f
 | P4-03a | Observers: scope, build, tests | Scope check, build and type checks, node tests plus regression tests from covered-by edges | Antigravity | Codex | M | P2-06, P4-02 |
 | P4-03b | Observers: conformance, reuse | Signatures and types against the contract; examples; no duplicate symbols | Codex | Antigravity | M | P2-07, P4-02, P3-06 |
 | P4-03c | Observers: lint and architecture | golangci-lint with depguard; eslint and dependency-cruiser; layer rules from module contracts | Antigravity | Codex | S | P4-02 |
-| P4-04 | Scheduler | Frontier, waves with non-overlapping scopes, budgets, parallelism limits | Codex | Antigravity | M | P1-06, P1-07 |
+| P4-04a | Scheduler wave selection | Deterministic non-overlapping waves under capacity and budget limits | Codex | Codex (second thread) | M | P1-06, P1-07 |
+| P4-04 | Scheduler | Frontier, waves with non-overlapping scopes, budgets, parallelism limits | Codex | Antigravity | M | P4-04a |
 | P4-05 | Leaf loop | Structured output, apply, compile and test, retry within budget, submit | Codex | Antigravity | M | P3-01, P3-02, P4-02 |
 | P4-06 | Test-author role | Tests from contracts only, frozen by digest | Codex | Antigravity | M | P4-05, P3-06 |
 | P4-07 | Integrator, review package, reviewer | Bottom-up integration; compact review package; evidence report | Codex | Antigravity | M | P4-03a to P4-03c, P4-04, P3-01 |
