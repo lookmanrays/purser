@@ -1,0 +1,1901 @@
+{
+  "authorization": {
+    "checklist_sha256": "c120b9d0293f4a40cdd8d9da9d861770186471842342d2987ab14f67af5c507c",
+    "pull_request": "https://github.com/lookmanrays/purser/pull/184",
+    "record": "https://github.com/lookmanrays/purser/pull/184#issuecomment-7778811124"
+  },
+  "batches": {
+    "P5-05a": [
+      {
+        "id": "a01",
+        "target": {
+          "line": 204,
+          "path": "internal/acceptance/acceptance.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Report.computeVerdict"
+        },
+        "test_reference": {
+          "line": 28,
+          "path": "internal/acceptance/acceptance_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a02",
+        "target": {
+          "line": 22,
+          "path": "internal/adapters/claude/normalize.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "NormalizeCore"
+        },
+        "test_reference": {
+          "line": 81,
+          "path": "internal/adapters/claude/normalize_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a03",
+        "target": {
+          "line": 89,
+          "path": "internal/adapters/claude/normalize.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "parseClaudeResultFromStdout"
+        },
+        "test_reference": {
+          "line": 42,
+          "path": "internal/adapters/claude/normalize_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a04",
+        "target": {
+          "line": 111,
+          "path": "internal/adapters/claude/normalize.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "mapClaudeResult"
+        },
+        "test_reference": {
+          "line": 66,
+          "path": "internal/adapters/claude/normalize_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a05",
+        "target": {
+          "line": 25,
+          "path": "internal/adapters/claude/prompt.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "buildPrompt"
+        },
+        "test_reference": {
+          "line": 28,
+          "path": "internal/adapters/claude/prompt_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a06",
+        "target": {
+          "line": 109,
+          "path": "internal/adapters/common/artifacts.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "NormalizeStandardResult"
+        },
+        "test_reference": {
+          "line": 143,
+          "path": "internal/adapters/common/process_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a07",
+        "target": {
+          "line": 84,
+          "path": "internal/app/config.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Config.Validate"
+        },
+        "test_reference": {
+          "line": 51,
+          "path": "internal/app/config_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a08",
+        "target": {
+          "line": 91,
+          "path": "internal/cliui/cliui.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "IsInteractive"
+        },
+        "test_reference": {
+          "line": 11,
+          "path": "internal/cliui/cliui_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a09",
+        "target": {
+          "line": 350,
+          "path": "internal/cliui/cliui.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "MarkFrame"
+        },
+        "test_reference": {
+          "line": 33,
+          "path": "internal/cliui/cliui_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a10",
+        "target": {
+          "line": 383,
+          "path": "internal/cliui/cliui.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "RenderWorkingFrame"
+        },
+        "test_reference": {
+          "line": 67,
+          "path": "internal/cliui/cliui_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a11",
+        "target": {
+          "line": 416,
+          "path": "internal/cliui/cliui.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "RenderStatusFrame"
+        },
+        "test_reference": {
+          "line": 87,
+          "path": "internal/cliui/cliui_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a12",
+        "target": {
+          "line": 435,
+          "path": "internal/cliui/cliui.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "FormatElapsed"
+        },
+        "test_reference": {
+          "line": 112,
+          "path": "internal/cliui/cliui_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a13",
+        "target": {
+          "line": 15,
+          "path": "internal/connector/backoff.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Backoff.Next"
+        },
+        "test_reference": {
+          "line": 8,
+          "path": "internal/connector/backoff_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a14",
+        "target": {
+          "line": 80,
+          "path": "internal/manifest/manifest.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Parse"
+        },
+        "test_reference": {
+          "line": 43,
+          "path": "internal/manifest/manifest_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a15",
+        "target": {
+          "line": 154,
+          "path": "internal/manifest/manifest.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "ProjectID"
+        },
+        "test_reference": {
+          "line": 70,
+          "path": "internal/manifest/manifest_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a16",
+        "target": {
+          "line": 178,
+          "path": "internal/manifest/manifest.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "TimeoutSeconds"
+        },
+        "test_reference": {
+          "line": 5,
+          "path": "internal/manifest/manifest_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a17",
+        "target": {
+          "line": 16,
+          "path": "internal/mcpconfig/mcpconfig.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Generate"
+        },
+        "test_reference": {
+          "line": 21,
+          "path": "internal/mcpconfig/mcpconfig_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a18",
+        "target": {
+          "line": 130,
+          "path": "internal/profile/profile.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Resolve"
+        },
+        "test_reference": {
+          "line": 15,
+          "path": "internal/profile/profile_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a19",
+        "target": {
+          "line": 124,
+          "path": "internal/projectconfig/config.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Default"
+        },
+        "test_reference": {
+          "line": 10,
+          "path": "internal/projectconfig/config_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a20",
+        "target": {
+          "line": 189,
+          "path": "internal/projectconfig/config.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "ValidateWithRaw"
+        },
+        "test_reference": {
+          "line": 20,
+          "path": "internal/projectconfig/config_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a21",
+        "target": {
+          "line": 549,
+          "path": "internal/release/release.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "parseTargets"
+        },
+        "test_reference": {
+          "line": 32,
+          "path": "internal/release/release_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a22",
+        "target": {
+          "line": 577,
+          "path": "internal/release/release.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "parseRequiredTargets"
+        },
+        "test_reference": {
+          "line": 32,
+          "path": "internal/release/release_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a23",
+        "target": {
+          "line": 652,
+          "path": "internal/release/release.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "reportOK"
+        },
+        "test_reference": {
+          "line": 71,
+          "path": "internal/release/release_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a24",
+        "target": {
+          "line": 48,
+          "path": "internal/state/machine.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "CheckRunTransition"
+        },
+        "test_reference": {
+          "line": 8,
+          "path": "internal/state/machine_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "a25",
+        "target": {
+          "line": 58,
+          "path": "internal/state/machine.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "CheckStepTransition"
+        },
+        "test_reference": {
+          "line": 36,
+          "path": "internal/state/machine_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      }
+    ],
+    "P5-05b": [
+      {
+        "id": "b01",
+        "target": {
+          "line": 19,
+          "path": "internal/adapters/common/artifacts.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "CollectStandardArtifacts"
+        },
+        "test_reference": {
+          "line": 143,
+          "path": "internal/adapters/common/process_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b02",
+        "target": {
+          "line": 78,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleRuns"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b03",
+        "target": {
+          "line": 136,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleRunByID"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b04",
+        "target": {
+          "line": 366,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleArtifactByID"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b05",
+        "target": {
+          "line": 411,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleGateByID"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b06",
+        "target": {
+          "line": 482,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleBenchmarks"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b07",
+        "target": {
+          "line": 499,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleRouting"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b08",
+        "target": {
+          "line": 509,
+          "path": "internal/app/routes.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "APIHandler.handleInstance"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "internal/app/api_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b09",
+        "target": {
+          "line": 65,
+          "path": "internal/connector/codencer_client.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "CodencerClient.Proxy"
+        },
+        "test_reference": {
+          "line": 15,
+          "path": "internal/connector/codencer_client_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b10",
+        "target": {
+          "line": 24,
+          "path": "internal/connector/discover.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "DiscoverInstances"
+        },
+        "test_reference": {
+          "line": 13,
+          "path": "internal/connector/discover_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b11",
+        "target": {
+          "line": 42,
+          "path": "internal/connector/status.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "LoadStatus"
+        },
+        "test_reference": {
+          "line": 9,
+          "path": "internal/connector/status_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b12",
+        "target": {
+          "line": 73,
+          "path": "internal/connector/status.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "StatusStore.MarkConnected"
+        },
+        "test_reference": {
+          "line": 9,
+          "path": "internal/connector/status_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b13",
+        "target": {
+          "line": 115,
+          "path": "internal/connector/status.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "StatusStore.MarkDisconnected"
+        },
+        "test_reference": {
+          "line": 9,
+          "path": "internal/connector/status_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b14",
+        "target": {
+          "line": 46,
+          "path": "internal/localexec/client.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Client.StartRun"
+        },
+        "test_reference": {
+          "line": 223,
+          "path": "internal/localexec/service_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b15",
+        "target": {
+          "line": 58,
+          "path": "internal/localexec/client.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Client.ListRuns"
+        },
+        "test_reference": {
+          "line": 223,
+          "path": "internal/localexec/service_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b16",
+        "target": {
+          "line": 199,
+          "path": "internal/localexec/service.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Service.Events"
+        },
+        "test_reference": {
+          "line": 223,
+          "path": "internal/localexec/service_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b17",
+        "target": {
+          "line": 225,
+          "path": "internal/localexec/service.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Service.CancelRun"
+        },
+        "test_reference": {
+          "line": 223,
+          "path": "internal/localexec/service_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b18",
+        "target": {
+          "line": 248,
+          "path": "internal/localexec/service.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Service.ResumeRun"
+        },
+        "test_reference": {
+          "line": 223,
+          "path": "internal/localexec/service_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b19",
+        "target": {
+          "line": 579,
+          "path": "internal/localexec/service.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Service.GetRunPlanReport"
+        },
+        "test_reference": {
+          "line": 405,
+          "path": "internal/localexec/service_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b20",
+        "target": {
+          "line": 63,
+          "path": "internal/relay/hub.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Hub.RemoveConnectorInstances"
+        },
+        "test_reference": {
+          "line": 31,
+          "path": "internal/relay/session_hub_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b21",
+        "target": {
+          "line": 100,
+          "path": "internal/relay/hub.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "Hub.Get"
+        },
+        "test_reference": {
+          "line": 10,
+          "path": "internal/relay/session_hub_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b22",
+        "target": {
+          "line": 32,
+          "path": "internal/storage/sqlite/runs_repo.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "RunsRepo.Get"
+        },
+        "test_reference": {
+          "line": 24,
+          "path": "internal/storage/sqlite/runs_repo_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b23",
+        "target": {
+          "line": 58,
+          "path": "internal/storage/sqlite/runs_repo.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "RunsRepo.UpdateState"
+        },
+        "test_reference": {
+          "line": 58,
+          "path": "internal/storage/sqlite/runs_repo_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b24",
+        "target": {
+          "line": 31,
+          "path": "internal/workspace/provisioner.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "LocalProvisioner.Provision"
+        },
+        "test_reference": {
+          "line": 12,
+          "path": "internal/workspace/provisioner_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "b25",
+        "target": {
+          "line": 413,
+          "path": "internal/release/release.go",
+          "repository": "lookmanrays/codencer",
+          "symbol": "tarGzDir"
+        },
+        "test_reference": {
+          "line": 200,
+          "path": "internal/release/release_test.go",
+          "repository": "lookmanrays/codencer"
+        }
+      }
+    ],
+    "P5-05c": [
+      {
+        "id": "c01",
+        "target": {
+          "line": 3,
+          "path": "web/gateway-console/schemas/collections.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "collectionField"
+        },
+        "test_reference": {
+          "line": 103,
+          "path": "web/gateway-console/tests/schemas.test.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "c02",
+        "target": {
+          "line": 98,
+          "path": "web/gateway-console/schemas/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "executionModeFromPayload"
+        },
+        "test_reference": {
+          "line": 223,
+          "path": "web/gateway-console/tests/schemas.test.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "c03",
+        "target": {
+          "line": 117,
+          "path": "web/gateway-console/schemas/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "extractResultSummary"
+        },
+        "test_reference": {
+          "line": 199,
+          "path": "web/gateway-console/tests/schemas.test.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "c04",
+        "target": {
+          "line": 140,
+          "path": "web/gateway-console/schemas/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "extractResultDetails"
+        }
+      },
+      {
+        "id": "c05",
+        "target": {
+          "line": 157,
+          "path": "web/gateway-console/schemas/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "artifactSummary"
+        }
+      },
+      {
+        "id": "c06",
+        "target": {
+          "line": 19,
+          "path": "web/gateway-console/api/audit.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "auditQuery"
+        }
+      },
+      {
+        "id": "c07",
+        "target": {
+          "line": 31,
+          "path": "web/gateway-console/api/run-history.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "runListQuery"
+        }
+      },
+      {
+        "id": "c08",
+        "target": {
+          "line": 155,
+          "path": "web/gateway-console/api/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "shouldPollRunReport"
+        }
+      },
+      {
+        "id": "c09",
+        "target": {
+          "line": 66,
+          "path": "web/gateway-console/components/console/project-locations-table.tsx",
+          "repository": "lookmanrays/codencer",
+          "symbol": "projectLocationRows"
+        }
+      },
+      {
+        "id": "c10",
+        "target": {
+          "line": 139,
+          "path": "web/gateway-console/components/console/project-locations-table.tsx",
+          "repository": "lookmanrays/codencer",
+          "symbol": "projectRunHref"
+        }
+      },
+      {
+        "id": "c11",
+        "target": {
+          "line": 1,
+          "path": "web/gateway-console/lib/format.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "formatDateTime"
+        }
+      },
+      {
+        "id": "c12",
+        "target": {
+          "line": 24,
+          "path": "web/gateway-console/lib/redaction.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "sanitizeForDisplay"
+        },
+        "test_reference": {
+          "line": 5,
+          "path": "web/gateway-console/tests/redaction.test.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "c13",
+        "target": {
+          "line": 216,
+          "path": "web/gateway-console/features/console/audit-screen.tsx",
+          "repository": "lookmanrays/codencer",
+          "symbol": "filterAuditEvents"
+        }
+      },
+      {
+        "id": "c14",
+        "target": {
+          "line": 258,
+          "path": "web/gateway-console/features/console/audit-screen.tsx",
+          "repository": "lookmanrays/codencer",
+          "symbol": "compactReportReads"
+        }
+      },
+      {
+        "id": "c15",
+        "target": {
+          "line": 3,
+          "path": "web/gateway-console/api/config.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "consoleMode"
+        },
+        "test_reference": {
+          "line": 52,
+          "path": "web/gateway-console/tests/architecture.test.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "c16",
+        "target": {
+          "line": 1,
+          "path": "apps/api/src/common/utils/stable-json.util.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "stableStringify"
+        }
+      },
+      {
+        "id": "c17",
+        "target": {
+          "line": 11,
+          "path": "apps/api/src/common/utils/prisma-json.util.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "toPrismaOptionalJson"
+        }
+      },
+      {
+        "id": "c18",
+        "target": {
+          "line": 41,
+          "path": "apps/api/src/common/utils/domain.mapper.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "toApprovalDecision"
+        }
+      },
+      {
+        "id": "c19",
+        "target": {
+          "line": 56,
+          "path": "apps/api/src/common/utils/domain.mapper.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "toApprovalRequest"
+        },
+        "test_reference": {
+          "line": 65,
+          "path": "apps/api/test/app.e2e-spec.ts",
+          "repository": "lookmanrays/approva"
+        }
+      },
+      {
+        "id": "c20",
+        "target": {
+          "line": 20,
+          "path": "apps/api/src/common/utils/domain.mapper.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "toCapability"
+        },
+        "test_reference": {
+          "line": 81,
+          "path": "apps/api/test/app.e2e-spec.ts",
+          "repository": "lookmanrays/approva"
+        }
+      },
+      {
+        "id": "c21",
+        "target": {
+          "line": 56,
+          "path": "apps/approval-ui/components/console/console-integrations-page.tsx",
+          "repository": "lookmanrays/approva",
+          "symbol": "parseRecipients"
+        }
+      },
+      {
+        "id": "c22",
+        "target": {
+          "line": 54,
+          "path": "apps/approval-ui/components/console/console-approvals-page.tsx",
+          "repository": "lookmanrays/approva",
+          "symbol": "normalizeFilters"
+        }
+      },
+      {
+        "id": "c23",
+        "target": {
+          "line": 10,
+          "path": "apps/approval-ui/components/console/console-ledger-page.tsx",
+          "repository": "lookmanrays/approva",
+          "symbol": "formatRangeLabel"
+        }
+      },
+      {
+        "id": "c24",
+        "target": {
+          "line": 76,
+          "path": "apps/approval-ui/components/console/console-policies-page.tsx",
+          "repository": "lookmanrays/approva",
+          "symbol": "toPolicyInput"
+        }
+      },
+      {
+        "id": "c25",
+        "target": {
+          "line": 115,
+          "path": "packages/email/src/index.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "buildApprovalNotificationEmail"
+        }
+      }
+    ],
+    "P5-05d": [
+      {
+        "id": "d01",
+        "target": {
+          "line": 21,
+          "path": "web/gateway-console/api/http.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "gatewayJSON"
+        }
+      },
+      {
+        "id": "d02",
+        "target": {
+          "line": 33,
+          "path": "web/gateway-console/app/api/gateway/[...path]/route.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "proxyGateway"
+        }
+      },
+      {
+        "id": "d03",
+        "target": {
+          "line": 130,
+          "path": "web/gateway-console/api/audit.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useAuditEvents"
+        },
+        "test_reference": {
+          "line": 214,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d04",
+        "target": {
+          "line": 43,
+          "path": "web/gateway-console/api/projects.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useProject"
+        }
+      },
+      {
+        "id": "d05",
+        "target": {
+          "line": 88,
+          "path": "web/gateway-console/api/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useProjectRunReport"
+        },
+        "test_reference": {
+          "line": 41,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d06",
+        "target": {
+          "line": 82,
+          "path": "web/gateway-console/api/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useSubmitProjectRun"
+        },
+        "test_reference": {
+          "line": 41,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d07",
+        "target": {
+          "line": 153,
+          "path": "web/gateway-console/api/run-history.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useRuns"
+        },
+        "test_reference": {
+          "line": 214,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d08",
+        "target": {
+          "line": 168,
+          "path": "web/gateway-console/api/run-history.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useRunEvents"
+        },
+        "test_reference": {
+          "line": 247,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d09",
+        "target": {
+          "line": 176,
+          "path": "web/gateway-console/api/run-history.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useRespondToHumanInterrupt"
+        },
+        "test_reference": {
+          "line": 281,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d10",
+        "target": {
+          "line": 33,
+          "path": "web/gateway-console/api/relay-health.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useRelayHealth"
+        }
+      },
+      {
+        "id": "d11",
+        "target": {
+          "line": 89,
+          "path": "web/gateway-console/api/relays.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useCreateRelayProfile"
+        }
+      },
+      {
+        "id": "d12",
+        "target": {
+          "line": 27,
+          "path": "web/gateway-console/api/device.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "useDeviceApproval"
+        },
+        "test_reference": {
+          "line": 8,
+          "path": "web/gateway-console/tests/device-panel.test.tsx",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d13",
+        "target": {
+          "line": 86,
+          "path": "web/gateway-console/api/run-history.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "respondToHumanInterrupt"
+        },
+        "test_reference": {
+          "line": 281,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      },
+      {
+        "id": "d14",
+        "target": {
+          "line": 11,
+          "path": "apps/approval-ui/app/api/console/approval-requests/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "GET"
+        }
+      },
+      {
+        "id": "d15",
+        "target": {
+          "line": 14,
+          "path": "apps/approval-ui/app/api/console/approval-requests/[id]/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "GET"
+        }
+      },
+      {
+        "id": "d16",
+        "target": {
+          "line": 10,
+          "path": "apps/approval-ui/app/api/console/ledger/verify/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "POST"
+        }
+      },
+      {
+        "id": "d17",
+        "target": {
+          "line": 29,
+          "path": "apps/approval-ui/app/api/console/policies/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "POST"
+        }
+      },
+      {
+        "id": "d18",
+        "target": {
+          "line": 14,
+          "path": "apps/approval-ui/app/api/console/policies/[id]/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "PUT"
+        }
+      },
+      {
+        "id": "d19",
+        "target": {
+          "line": 11,
+          "path": "apps/approval-ui/app/api/console/integrations/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "GET"
+        }
+      },
+      {
+        "id": "d20",
+        "target": {
+          "line": 29,
+          "path": "apps/approval-ui/app/api/console/integrations/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "POST"
+        }
+      },
+      {
+        "id": "d21",
+        "target": {
+          "line": 14,
+          "path": "apps/approval-ui/app/api/console/integrations/[id]/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "PUT"
+        }
+      },
+      {
+        "id": "d22",
+        "target": {
+          "line": 38,
+          "path": "apps/approval-ui/app/api/console/integrations/[id]/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "DELETE"
+        }
+      },
+      {
+        "id": "d23",
+        "target": {
+          "line": 10,
+          "path": "apps/approval-ui/app/api/console/system/security-events/route.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "GET"
+        }
+      },
+      {
+        "id": "d24",
+        "target": {
+          "line": 85,
+          "path": "apps/approval-ui/lib/console-proxy.ts",
+          "repository": "lookmanrays/approva",
+          "symbol": "proxyApprovaJson"
+        }
+      },
+      {
+        "id": "d25",
+        "target": {
+          "line": 108,
+          "path": "web/gateway-console/api/runs.ts",
+          "repository": "lookmanrays/codencer",
+          "symbol": "getProjectRunReport"
+        },
+        "test_reference": {
+          "line": 41,
+          "path": "web/gateway-console/tests/e2e/console.spec.ts",
+          "repository": "lookmanrays/codencer"
+        }
+      }
+    ]
+  },
+  "repositories": {
+    "lookmanrays/approva": {
+      "commit": "3468997fbd71b6ad3e6669da410855b7057a2fde",
+      "paths": {
+        "LICENSE": {
+          "git_blob": "f4d28de2ee6bb5f50d16df53ac424c091d031250",
+          "roles": [
+            "notice"
+          ]
+        },
+        "apps/api/package.json": {
+          "git_blob": "d09f703fc9f40da55b7c35fc6bc572231bb63aa4",
+          "roles": [
+            "support"
+          ]
+        },
+        "apps/api/src/common/utils/domain.mapper.ts": {
+          "git_blob": "2aae47f557da0ab672466d8d5f8b4e04e5595199",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/api/src/common/utils/prisma-json.util.ts": {
+          "git_blob": "50e5d69f9f3a3256ed531f1f29fc3ef84ce9cf2b",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/api/src/common/utils/stable-json.util.ts": {
+          "git_blob": "7d091d1bdd67a82d22d7501d58178fd8a19ae077",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/api/test/app.e2e-spec.ts": {
+          "git_blob": "95ce8f272f95f4d6984626b3ab8c568fe5b63bc3",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "apps/api/tsconfig.json": {
+          "git_blob": "017d935d5888740642ae4abbfd8a2442c4eebdf2",
+          "roles": [
+            "support"
+          ]
+        },
+        "apps/api/tsconfig.spec.json": {
+          "git_blob": "ca0ffd95aab307141792d0cbd26045f0705e5201",
+          "roles": [
+            "support"
+          ]
+        },
+        "apps/approval-ui/app/api/console/approval-requests/[id]/route.ts": {
+          "git_blob": "af9d087625cd301475dce5cdbd572fe610284416",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/approval-requests/route.ts": {
+          "git_blob": "600f3650b8fa1e7a7036f8178d3495298a58e9cc",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/integrations/[id]/route.ts": {
+          "git_blob": "84effb756da5272f1bd0b79d39ad184cd42935df",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/integrations/route.ts": {
+          "git_blob": "1bc65e02b7f4119bffafb3b720c2383cb7b0144d",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/ledger/verify/route.ts": {
+          "git_blob": "cbcf42f2b872c0e831a0ca10e70ec950646593f8",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/policies/[id]/route.ts": {
+          "git_blob": "5578ef6080d1d284584a2d6247d3aa7e77bfc9e3",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/policies/route.ts": {
+          "git_blob": "acab8ded9d6aa50644153f64af38eb0a844aa0bb",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/app/api/console/system/security-events/route.ts": {
+          "git_blob": "16eb3375c38cd1a1b96d304f32b3910b8631d83b",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/components/console/console-approvals-page.tsx": {
+          "git_blob": "00dd07c1dc7d5a9f3b5f91e0340b483c1f603e97",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/components/console/console-integrations-page.tsx": {
+          "git_blob": "e76345c322409498f359cf248b18abd5839cd97b",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/components/console/console-ledger-page.tsx": {
+          "git_blob": "41ea285b310db57b38d7c1244cb4317ab3624531",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/components/console/console-policies-page.tsx": {
+          "git_blob": "0ea8166b45d3fb933187e855ab17601458cdae22",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/lib/console-permissions.ts": {
+          "git_blob": "c72037a7d692f4ae76db9bdb45ba0dfa9ec5b79f",
+          "roles": [
+            "support"
+          ]
+        },
+        "apps/approval-ui/lib/console-proxy.ts": {
+          "git_blob": "8b7cfd1ec5a841db98cb1fd32de726fb58882e89",
+          "roles": [
+            "source"
+          ]
+        },
+        "apps/approval-ui/package.json": {
+          "git_blob": "e93b6f14475342423e336f7ebcd7f545f7f98c4d",
+          "roles": [
+            "support"
+          ]
+        },
+        "apps/approval-ui/tsconfig.json": {
+          "git_blob": "c1a39ac95ccde26534e4a357193dec653d404242",
+          "roles": [
+            "support"
+          ]
+        },
+        "package.json": {
+          "git_blob": "9d9caa2f5ab6ec635d987c4689bd056370ab7fed",
+          "roles": [
+            "support"
+          ]
+        },
+        "packages/email/package.json": {
+          "git_blob": "2d4994d674f27e1c3bc93ddfc41fc07bf5683f78",
+          "roles": [
+            "support"
+          ]
+        },
+        "packages/email/src/index.ts": {
+          "git_blob": "a85050a16b98d84f592d24861a2e483a158c1228",
+          "roles": [
+            "source"
+          ]
+        },
+        "packages/email/tsconfig.json": {
+          "git_blob": "0d622d70b9280c5042da9bfe9997aeb43b04ba3b",
+          "roles": [
+            "support"
+          ]
+        },
+        "packages/shared/package.json": {
+          "git_blob": "7fffc5bdf14d32d8d2034262e13125df6abae7a9",
+          "roles": [
+            "support"
+          ]
+        },
+        "packages/shared/src/index.ts": {
+          "git_blob": "eeedfefc1a5abd227dd94ae36746f2d04f431ce0",
+          "roles": [
+            "support"
+          ]
+        },
+        "pnpm-lock.yaml": {
+          "git_blob": "43522d19b70cf36ebec8b756287c6b6071789e7a",
+          "roles": [
+            "support"
+          ]
+        },
+        "pnpm-workspace.yaml": {
+          "git_blob": "61c37bb0542a0ab35cf32542b118de75cb290dd4",
+          "roles": [
+            "support"
+          ]
+        }
+      }
+    },
+    "lookmanrays/codencer": {
+      "commit": "8d4908b1acf049cd97a9c4dcb752d1e44cbb8655",
+      "paths": {
+        "LICENSE": {
+          "git_blob": "2ad6e0a26a75a8a13798e071037d1b16a6966e32",
+          "roles": [
+            "notice"
+          ]
+        },
+        "NOTICE": {
+          "git_blob": "6a629fecf877eaa7aae477c3381669ef25eb7f67",
+          "roles": [
+            "notice"
+          ]
+        },
+        "go.mod": {
+          "git_blob": "2c52ee35b2079b2ede5a2f88f05eee2d9865ec47",
+          "roles": [
+            "support"
+          ]
+        },
+        "go.sum": {
+          "git_blob": "6baf1ef68d888d691879142379745a45f0a6cf4f",
+          "roles": [
+            "support"
+          ]
+        },
+        "internal/acceptance/acceptance.go": {
+          "git_blob": "8941dd9a77005bfd943926ab5ed533635c498d30",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/acceptance/acceptance_test.go": {
+          "git_blob": "34fcb1abb57cfb5f90f83d99bd2a5cd6504d19d8",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/adapters/claude/normalize.go": {
+          "git_blob": "1a11a0bf3e23b67f3a46c272f153a2711809d4bf",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/adapters/claude/normalize_test.go": {
+          "git_blob": "a2080085ec63736e3f0dc6a48a41899954ef71fb",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/adapters/claude/prompt.go": {
+          "git_blob": "6c0dfa36585d11a10f5a7cbf5ff02bdc0682c938",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/adapters/claude/prompt_test.go": {
+          "git_blob": "1d65bf06941c5840e44844cc51fc4dbd20c0d32a",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/adapters/common/artifacts.go": {
+          "git_blob": "38f585736172057c6e3b1534301e02d2455b1ea6",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/adapters/common/process_test.go": {
+          "git_blob": "cbeb0d4c2eaf624a52c3db3ce3418ff1faf96cd9",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/app/api_test.go": {
+          "git_blob": "d24ae53d0dcdfecc7db1d812fae360eee1bf8748",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/app/config.go": {
+          "git_blob": "5b7a509890e51bd571dc5aef9cf181a348081978",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/app/config_test.go": {
+          "git_blob": "0ce9ab1d489aea29fb5fb2043327c0929c5e9e5b",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/app/routes.go": {
+          "git_blob": "01c4a607d632320749b8bfe8923077e9efbf1ad5",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/cliui/cliui.go": {
+          "git_blob": "6f56b0a436fa122a2a021de98a82bc29ccf9bf8d",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/cliui/cliui_test.go": {
+          "git_blob": "aeb60e404049e04090c7829c138189f759ea4235",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/connector/backoff.go": {
+          "git_blob": "00c25f3ad8e6b067c0a45b2e94854420464486ec",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/connector/backoff_test.go": {
+          "git_blob": "d269dcfe7036a84fba2128707cb3486c1856305a",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/connector/codencer_client.go": {
+          "git_blob": "ba3c0971090bccaad0065a1271488b99baf0eb23",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/connector/codencer_client_test.go": {
+          "git_blob": "f346b3a39bc99364706d120f9c224b19f17d6737",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/connector/discover.go": {
+          "git_blob": "80f0d627ff7916ca7da7d8d250042024b883a862",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/connector/discover_test.go": {
+          "git_blob": "ba9c47b0040ac964bd23fb29546801513176039f",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/connector/status.go": {
+          "git_blob": "bee20af780d83c5edd0dd2823de4bdb6ccdcf212",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/connector/status_test.go": {
+          "git_blob": "4c40d478b510e43c0f42fc40283047c1b95f6942",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/localexec/client.go": {
+          "git_blob": "ef84dd52ce8db271fe981c1f63c050f6f95f2f4c",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/localexec/service.go": {
+          "git_blob": "9665d4711ab43f24396f328981e5b4170e824993",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/localexec/service_test.go": {
+          "git_blob": "dea87f107a21bf22ae4204e4ad8eff819b2a09b2",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/manifest/manifest.go": {
+          "git_blob": "ba49ae66786847f2178afcabd8cdc92c5f0f125e",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/manifest/manifest_test.go": {
+          "git_blob": "8cbca42c2726d3390fe69994a238a1413dabb47d",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/mcpconfig/mcpconfig.go": {
+          "git_blob": "0317e2b80552662ac32947556aacbc03f95e01f5",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/mcpconfig/mcpconfig_test.go": {
+          "git_blob": "94446f08db8e46a9589e5501dfe93111bd1b37b8",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/profile/profile.go": {
+          "git_blob": "e3c533bd6dd22c2c9fc1f8b3f9854500c31d0300",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/profile/profile_test.go": {
+          "git_blob": "9cfd9e78844eb28560bdbd2dcfc0af8f927caaff",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/projectconfig/config.go": {
+          "git_blob": "7d8ab49c1989e83e4d0774df52c60460b7f73245",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/projectconfig/config_test.go": {
+          "git_blob": "8c09239c98319bc189b11f38aa7aeb4d4cbf84e8",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/relay/hub.go": {
+          "git_blob": "3bbfecb7e206ce261153cb0c4de6c881a0755989",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/relay/session_hub.go": {
+          "git_blob": "bddea118ffc9aae3b8986c2ace269881be7fd756",
+          "roles": [
+            "support"
+          ]
+        },
+        "internal/relay/session_hub_test.go": {
+          "git_blob": "9dff44564f024c15f1cc592c7e7d90a111b5bbf3",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/release/release.go": {
+          "git_blob": "880561ea0be005c293b713729a980fc6b90e8bd4",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/release/release_test.go": {
+          "git_blob": "abb995f0fc34283d046fe406ed9bc26c381da8e2",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/state/machine.go": {
+          "git_blob": "58f6f7f50577ae578d9f55ac95461815543fe56e",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/state/machine_test.go": {
+          "git_blob": "61c08ed8b8e741994c75ef4d19396efb2a5a982d",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/storage/sqlite/runs_repo.go": {
+          "git_blob": "5d6d39fd554c10c20ab77bb6259ba33078136b4f",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/storage/sqlite/runs_repo_test.go": {
+          "git_blob": "d55ed6ca604319466772a2046fead8afb053625c",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "internal/workspace/provisioner.go": {
+          "git_blob": "e048693a1b556347fbc28879bb3e8841320ce5c3",
+          "roles": [
+            "source"
+          ]
+        },
+        "internal/workspace/provisioner_test.go": {
+          "git_blob": "bc12e59c69c70f745625a9c3353d709b13d4558d",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "web/gateway-console/api/audit.ts": {
+          "git_blob": "c0ffa09b3ff189d4365c300e1f5ff61e9f3f1ba4",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/config.ts": {
+          "git_blob": "298901c2fdfd96d5b28b5afe0198170a3d6c91e0",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/device.ts": {
+          "git_blob": "202bf51c272fb1c9dc902e44ef17f6160297f2f8",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/http.ts": {
+          "git_blob": "67288bf5a74b8216bf7c9e3178673e5182ac716c",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/projects.ts": {
+          "git_blob": "28d72f22640459087d688ae02b68af2ee3cc3d8b",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/query-keys.ts": {
+          "git_blob": "90e94d004c8b46903df6d3965da25ca3ad97c7b6",
+          "roles": [
+            "support"
+          ]
+        },
+        "web/gateway-console/api/relay-health.ts": {
+          "git_blob": "64955ba59996aa1c459af5ee1fbd0ed00a0a9db2",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/relays.ts": {
+          "git_blob": "3783d873dece4da7451e61781fdbb5395cf8b826",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/run-history.ts": {
+          "git_blob": "78e4071c1654b4180e0bdc817b1273da621f34f1",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/api/runs.ts": {
+          "git_blob": "b12efd508a6ab1925ccdafa3aa37ba4cd5756a23",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/app/api/gateway/[...path]/route.ts": {
+          "git_blob": "5f3ce446f26268d5e925c86e09dcac6de361a320",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/components/console/project-locations-table.tsx": {
+          "git_blob": "96b4be35eff7a4b3a7f1585da49a895924467599",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/features/console/audit-screen.tsx": {
+          "git_blob": "a4babe724feacb83bb91b1ad9e10ee9736a29b82",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/lib/format.ts": {
+          "git_blob": "496a959329a326d531dbbf6379e070b699b02552",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/lib/redaction.ts": {
+          "git_blob": "aa37063c21413b3f1c3ef13a33c0f9ebd65fcc0f",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/package-lock.json": {
+          "git_blob": "9ebb7da369da962c71213966dfce52dc483c17bc",
+          "roles": [
+            "support"
+          ]
+        },
+        "web/gateway-console/package.json": {
+          "git_blob": "8f8843337bf2f48a681e8802c9e13e3699154556",
+          "roles": [
+            "support"
+          ]
+        },
+        "web/gateway-console/schemas/collections.ts": {
+          "git_blob": "5ef4db61c2194e111a503499df5a067aeee0258a",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/schemas/runs.ts": {
+          "git_blob": "0c435df295d23af5350d58e335e7015bb7ecc749",
+          "roles": [
+            "source"
+          ]
+        },
+        "web/gateway-console/tests/architecture.test.ts": {
+          "git_blob": "3359a22d8cbe88a116f3a0b9ba60b96fc1c2793a",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "web/gateway-console/tests/device-panel.test.tsx": {
+          "git_blob": "9bf2391380716f6913e2e60f9d31edd3c7314c77",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "web/gateway-console/tests/e2e/console.spec.ts": {
+          "git_blob": "3ee7051d1f35915f3c0512d65af3bf3f33622d66",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "web/gateway-console/tests/redaction.test.ts": {
+          "git_blob": "2bae0c55211dbc421c05979aa90bbeaef071ee0e",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "web/gateway-console/tests/schemas.test.ts": {
+          "git_blob": "1a4d13d56f041e277c1cebe8e532a4071ce299f1",
+          "roles": [
+            "test_reference"
+          ]
+        },
+        "web/gateway-console/tests/setup.ts": {
+          "git_blob": "575d5d4a1adcbfc7bfe23565ade8c9da78de8eaa",
+          "roles": [
+            "support"
+          ]
+        },
+        "web/gateway-console/tsconfig.json": {
+          "git_blob": "e5ee1976f8c93c3d24fa8ed90a953542f889ba82",
+          "roles": [
+            "support"
+          ]
+        },
+        "web/gateway-console/vitest.config.ts": {
+          "git_blob": "a6446ac665ca6177a5b5dfdd3242443de398236d",
+          "roles": [
+            "support"
+          ]
+        }
+      }
+    }
+  }
+}

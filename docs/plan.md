@@ -273,7 +273,11 @@ P5 makes Purser cheap and proves it against the baselines. The benchmark fixture
 | P5-02 | Tier routing and escalation | Local, then Haiku, then Sonnet; three attempts per tier; contract flagged on repeat | Codex | Antigravity | S | P5-01, P4-10 |
 | P5-03 | Local models | Ollama or llama.cpp on the RTX 5070 Ti; health in `purser models` | Antigravity | Codex | S | P3-01 |
 | P5-04 | Cost metering and reports | CostRecord per call; `purser cost` by role and tier | Antigravity | Codex | S | P3-01, P1-09 |
-| P5-05 | Leaf bench | 100+ function contracts with tests from your own Go and TS projects | Antigravity | Codex | L | P0-04 |
+| P5-05a | Leaf fixtures - Go pure functions and parsing | 25 owner-approved benchmark items | Codex | Codex (second thread) | M | P0-04 |
+| P5-05b | Leaf fixtures - Go I/O and concurrency | 25 owner-approved benchmark items | Codex | Codex (second thread) | M | P0-04 |
+| P5-05c | Leaf fixtures - TypeScript pure functions and parsing | 25 owner-approved benchmark items | Codex | Codex (second thread) | M | P0-04 |
+| P5-05d | Leaf fixtures - TypeScript HTTP and React hooks | 25 owner-approved benchmark items | Codex | Codex (second thread) | M | P0-04 |
+| P5-05 | Leaf benchmark harness | First-pass acceptance and cost per tier over the full corpus | Codex | Codex (second thread) | M | P4-05, P5-05a to P5-05d |
 | P5-06 | Feature, trap and recovery benches | Fixtures, baseline B1 and B2 harness, metrics | Antigravity | Codex; you run the baselines | L | P4-11 |
 | P5-07 | Router learning | Default tiers adjusted per contract kind from outcomes | Codex | Antigravity | M | P5-02, P5-04 to P5-06 |
 
