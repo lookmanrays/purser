@@ -62,8 +62,8 @@ func parseGoSource(packageName, declarations string) (goSource, error) {
 			if d.Recv == nil {
 				s.Declared[name] = true
 			} else {
-				base, _ := goReceiverBindings(d.Recv)
-				if base == "" || d.Type.TypeParams != nil {
+				base, _ := goReceiverBindings(d)
+				if base == "" {
 					pos := s.Set.PositionFor(d.Recv.Pos(), false)
 					return goSource{}, &goSourceError{
 						Code:   "parse_error",
@@ -94,11 +94,12 @@ func (s goSource) indexPackageNames(d *ast.GenDecl) {
 	}
 }
 
-func goReceiverBindings(recv *ast.FieldList) (string, []string) {
-	if len(recv.List) != 1 || len(recv.List[0].Names) > 1 {
+func goReceiverBindings(fn *ast.FuncDecl) (string, []string) {
+	recv := fn.Recv.List
+	if len(recv) != 1 || len(recv[0].Names) > 1 {
 		return "", nil
 	}
-	base := ast.Unparen(recv.List[0].Type)
+	base := ast.Unparen(recv[0].Type)
 	if ptr, ok := base.(*ast.StarExpr); ok {
 		base = ast.Unparen(ptr.X)
 	}
@@ -113,13 +114,29 @@ func goReceiverBindings(recv *ast.FieldList) (string, []string) {
 	if !ok || id.Name == "_" {
 		return "", nil
 	}
+	receiverNames := make(map[string]bool)
+	for _, name := range recv[0].Names {
+		receiverNames[name.Name] = name.Name != "_"
+	}
 	var names []string
 	for _, arg := range args {
 		param, ok := arg.(*ast.Ident)
-		if !ok {
+		if !ok || receiverNames[param.Name] {
 			return "", nil
 		}
+		receiverNames[param.Name] = param.Name != "_"
 		names = append(names, param.Name)
+	}
+	for _, fields := range []*ast.FieldList{fn.Type.TypeParams, fn.Type.Params, fn.Type.Results} {
+		if fields != nil {
+			for _, field := range fields.List {
+				for _, name := range field.Names {
+					if receiverNames[name.Name] {
+						return "", nil
+					}
+				}
+			}
+		}
 	}
 	return id.Name, names
 }
@@ -247,7 +264,7 @@ func (s goSource) collision(helperName string, tests []string, imports []goSourc
 			}
 		}
 		if fn.Recv != nil {
-			_, names := goReceiverBindings(fn.Recv)
+			_, names := goReceiverBindings(fn)
 			for _, name := range names {
 				if bodyNames[name] {
 					record(name)
