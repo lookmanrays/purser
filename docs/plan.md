@@ -269,8 +269,9 @@ P5 makes Purser cheap and proves it against the baselines. The benchmark fixture
 | ID | Package | Output | Builds | Tests and review | Size | After |
 | --- | --- | --- | --- | --- | --- | --- |
 | P5-01 | Triage | Level 0–3 classification by rules plus a small model; human override | Codex | Antigravity | S | P4-11 |
-| P5-02 | Tier routing and escalation | Local, then Haiku, then Sonnet; three attempts per tier; contract flagged on repeat | Codex | Antigravity | S | P5-01, P4-10 |
-| P5-03 | Local models | Ollama or llama.cpp on the RTX 5070 Ti; health in `purser models` | Antigravity | Codex | S | P3-01 |
+| P5-02 | Tier routing and escalation | Local, then Haiku, then Sonnet; three attempts per tier; contract flagged on repeat | Codex | Antigravity | S | P5-01, P4-10, P5-03 |
+| P5-03 | Local model capacity and diagnostics | Gateway GPU slots and measured health for configured local providers | Codex | Codex (second thread) | M | P3-01, P3-01a |
+| P5-03a | Model status CLI | Configured roles and tiers, health, throughput and slot use | Antigravity | Codex | S | P1-09, P5-03 |
 | P5-04 | Cost metering and reports | CostRecord per call; `purser cost` by role and tier | Antigravity | Codex | S | P3-01, P1-09 |
 | P5-05 | Leaf bench | 100+ function contracts with tests from your own Go and TS projects | Antigravity | Codex | L | P0-04 |
 | P5-06 | Feature, trap and recovery benches | Fixtures, baseline B1 and B2 harness, metrics | Antigravity | Codex; you run the baselines | L | P4-11 |
