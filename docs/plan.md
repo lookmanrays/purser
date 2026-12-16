@@ -189,7 +189,8 @@ P1 ports purser-main's kernel semantics to Go with the fast read path. Antigravi
 | P1-07 | Decision operators | Assumptions, decisions, dependencies and premise observations with local invalidation | Codex | Codex (second thread) | M | P1-07a, P1-05b, P1-06 |
 | P1-08g | Effect gate hooks | Typed Git proofs on bindings, holds and approvals for any operator, redelivery lookup, dispatch cutoff | Codex | Antigravity | M | P1-04a |
 | P1-08a | Effect events and intent rules | Effect reducers, intent digest and validation, observation checks | Codex | Antigravity | M | P1-08g |
-| P1-08c | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Antigravity | M | P1-08a, P1-05q, P1-07 |
+| P1-08h | Success receipt details | The final successful operator supplies admitted receipt details, including on an eventless apply | Codex | Codex (second thread) | S | P1-04e, P1-08g |
+| P1-08c | Effect operators | Slots, grants, intents, authorization cutoffs, reconciliation of uncertain outcomes | Codex | Codex (second thread) | M | P1-08a, P1-05q, P1-07, P1-08h |
 | P1-08b | Git repository store | Private reftable repository, saved binding, fenced leases and native reads | Codex | Antigravity | M | P1-01 |
 | P1-08d | Git broker and observer | Guarded reftable transaction with protected receipt; independent observer | Codex | Antigravity | M | P1-08b |
 | P1-08f | Effect runner and local step | Launcher calls joining the gate and Git: request, dispatch, reconcile; `purser step`, the reference's `run` | Codex | Codex (second thread) | M | P1-08c, P1-08d, P1-09 |
