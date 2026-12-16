@@ -94,7 +94,8 @@ type Outcome struct {
 	Events    []codec.EventSpec
 	Rejection *Rejection
 	Pending   *Pending
-	Hold      *Hold // P1-08g
+	Hold      *Hold          // P1-08g
+	Details   map[string]any // admitted receipt details from this apply
 }
 
 // Hold asks the gate to hold a sole-op proposal for the principal, as it
