@@ -1,0 +1,58 @@
+{
+  "_comment": "Generated with python3.14 -IB from reference/python/tests/test_model_adapter.py body_for(PROMPT.request(MODEL, 1500)). Probes remove content or choices, replace the usage object or a count, or append a second JSON object. Verified each probe with purser.adapters.model_evidence.interpret using LocalEndpoint(11434, MODEL, \"0\" * 64, 8000), HTTP 200 and complete identity-encoded bodies. Reference decision content and usage are preserved verbatim. Go error codes come from the Go provider and gateway contracts.",
+  "model": "canned-synthetic-v1",
+  "cases": [
+    {
+      "name": "canonical_response",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"action\\\":\\\"edit\\\",\\\"arguments\\\":{\\\"path\\\":\\\"notify/retry.py\\\",\\\"source\\\":\\\"def retry_delays(attempts, base):\\\\n    return tuple(k * base for k in range(attempts))\\\\n\\\"}}\",\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":156,\"prompt_tokens\":696}}",
+      "reference_outcome": "decision",
+      "reply": {
+        "text": "{\"action\":\"edit\",\"arguments\":{\"path\":\"notify/retry.py\",\"source\":\"def retry_delays(attempts, base):\\n    return tuple(k * base for k in range(attempts))\\n\"}}",
+        "input_tokens": 696,
+        "output_tokens": 156
+      }
+    },
+    {
+      "name": "missing_content",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":156,\"prompt_tokens\":696}}",
+      "reference_outcome": "invalid_response",
+      "code": "bad_reply"
+    },
+    {
+      "name": "empty_choices",
+      "body": "{\"choices\":[],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":156,\"prompt_tokens\":696}}",
+      "reference_outcome": "invalid_response",
+      "code": "bad_reply"
+    },
+    {
+      "name": "invalid_usage_shape",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"action\\\":\\\"edit\\\",\\\"arguments\\\":{\\\"path\\\":\\\"notify/retry.py\\\",\\\"source\\\":\\\"def retry_delays(attempts, base):\\\\n    return tuple(k * base for k in range(attempts))\\\\n\\\"}}\",\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":[]}",
+      "reference_outcome": "invalid_usage",
+      "code": "bad_reply"
+    },
+    {
+      "name": "boolean_tokens",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"action\\\":\\\"edit\\\",\\\"arguments\\\":{\\\"path\\\":\\\"notify/retry.py\\\",\\\"source\\\":\\\"def retry_delays(attempts, base):\\\\n    return tuple(k * base for k in range(attempts))\\\\n\\\"}}\",\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":156,\"prompt_tokens\":true}}",
+      "reference_outcome": "invalid_usage",
+      "code": "bad_reply"
+    },
+    {
+      "name": "overflow_tokens",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"action\\\":\\\"edit\\\",\\\"arguments\\\":{\\\"path\\\":\\\"notify/retry.py\\\",\\\"source\\\":\\\"def retry_delays(attempts, base):\\\\n    return tuple(k * base for k in range(attempts))\\\\n\\\"}}\",\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":156,\"prompt_tokens\":9223372036854775808}}",
+      "reference_outcome": "invalid_usage",
+      "code": "bad_reply"
+    },
+    {
+      "name": "negative_tokens",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"action\\\":\\\"edit\\\",\\\"arguments\\\":{\\\"path\\\":\\\"notify/retry.py\\\",\\\"source\\\":\\\"def retry_delays(attempts, base):\\\\n    return tuple(k * base for k in range(attempts))\\\\n\\\"}}\",\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":-1,\"prompt_tokens\":696}}",
+      "reference_outcome": "invalid_usage",
+      "code": "bad_reply"
+    },
+    {
+      "name": "trailing_json",
+      "body": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"{\\\"action\\\":\\\"edit\\\",\\\"arguments\\\":{\\\"path\\\":\\\"notify/retry.py\\\",\\\"source\\\":\\\"def retry_delays(attempts, base):\\\\n    return tuple(k * base for k in range(attempts))\\\\n\\\"}}\",\"role\":\"assistant\"}}],\"model\":\"canned-synthetic-v1\",\"usage\":{\"completion_tokens\":156,\"prompt_tokens\":696}}{}",
+      "reference_outcome": "invalid_response",
+      "code": "bad_reply"
+    }
+  ]
+}
