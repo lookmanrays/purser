@@ -40,9 +40,10 @@ functions:
   - name: Provider.Complete
     post:
       - "system blocks: {text: StablePrefix}, then {cachePoint: {type: default}}, then {text: System}; the cache point is present only when StablePrefix is non-empty, and empty texts are omitted"
-      - "messages map in order, each one text block. Send maxTokens in inferenceConfig only after checking 1 <= MaxTokens <= 2147483647. Bedrock v1 uses provider-default sampling and omits temperature. A nonzero Temperature or out-of-range MaxTokens is bad_request before Converse"
+      - "messages map in order, each one text block. Send maxTokens in inferenceConfig only after checking 1 <= MaxTokens <= 2147483647. Temperature = 0 selects Bedrock's default sampling and omits the temperature field. A nonzero Temperature or out-of-range MaxTokens is bad_request before Converse"
       - "with a Schema, send outputConfig.textFormat with type json_schema, structure.jsonSchema.name purser_output and structure.jsonSchema.schema equal to the original schema JSON as a string. Without a Schema, omit outputConfig. Leave toolConfig unset"
-      - "Bedrock supports a subset of JSON Schema Draft 2020-12. Preserve the supplied schema and map a service rejection to bad_request. The gateway validates the text and owns the repair path"
+      - "the caller supplies a response schema within Bedrock's JSON Schema Draft 2020-12 subset. Each object sets additionalProperties to false. The schema allows at most 12 optional properties and 16 union-typed properties in total. Recursion, external references, minimum, maximum, multipleOf, minLength and maxLength are unsupported. minItems may be 0 or 1. See AWS's structured output documentation for the supported keywords"
+      - "forward the schema unchanged and map a service schema rejection to bad_request. The gateway validates the text against the supplied response schema and owns the repair path. The caller validates any returned contract artifacts against their full Purser schemas before proposing them"
       - "join the returned message's text blocks in order with no separator and ignore other blocks, including reasoning. No nonempty result text is bad_reply"
       - "usage: inputTokens is InputTokens, cacheWriteInputTokens is CacheWriteTokens, cacheReadInputTokens is CachedTokens, outputTokens is OutputTokens. Missing usage or either required input/output count is bad_reply. Missing cache counts are zero"
       - "ThrottlingException is throttled; ServiceUnavailableException, InternalServerException, ModelNotReadyException and timeouts are provider_unavailable; ValidationException and AccessDeniedException are bad_request"
@@ -52,6 +53,8 @@ functions:
       - given: {schema: '{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}'}
         then: {format: json_schema, schema_name: purser_output}
       - {given: {temperature: 0.25}, then: {error: bad_request, converse_calls: 0}}
+      - {given: {temperature: 0}, then: {temperature_field: omitted}}
+      - {given: {error: ValidationException}, then: {error: bad_request}}
       - {given: {error: ThrottlingException}, then: {error: throttled}}
   - name: Provider.Health
     post: ["Health only checks that a credential is present: AWS_BEARER_TOKEN_BEDROCK is set, or the AWS credential chain resolves; it makes no model call, so it costs nothing"]
