@@ -88,6 +88,7 @@ interface:
         APIKeyEnv string // openai: the environment variable holding the key; "" for none
         Region    string // bedrock
         Profile   string // bedrock: AWS profile; "" for the default chain
+        GPUSlots  int    // P5-03: zero or omitted for a provider with no local slot limit
     }
 
     type Prices struct{ Input, CacheWrite, Cached, Output int64 } // USD micros per million tokens
@@ -144,7 +145,8 @@ functions:
   - name: LoadConfig
     post:
       - "strict YAML: the top-level keys are version (integer 1), providers, models and roles"
-      - "provider entries use kind, base_url, api_key_env, region and profile, corresponding to ProviderConfig.Kind, BaseURL, APIKeyEnv, Region and Profile"
+      - "provider entries use kind, base_url, api_key_env, region, profile and optional gpu_slots, corresponding to ProviderConfig.Kind, BaseURL, APIKeyEnv, Region, Profile and GPUSlots"
+      - "P5-03: an explicit gpu_slots is a positive integer and the provider kind is openai. In a programmatic config zero omits the limit and a negative limit is invalid. Invalid limits or provider kinds for that setting are config_invalid with Detail containing providers.<name>.gpu_slots. A model using a limited provider has zero prices in all four fields. Any nonzero price is config_invalid with Detail containing models.<key>.prices"
       - "model entries use provider, name and prices; prices uses input, cache_write, cached and output, corresponding to Prices.Input, CacheWrite, Cached and Output"
       - "unknown keys at any level, a model whose provider is missing, a role outside Role's list, an empty tier name, a role entry naming a missing model, or a negative price or one above 10^12 is config_invalid with the key path in Detail"
       - "prices are integers: USD micros per million tokens, so $3 per million is 3000000"
@@ -174,6 +176,7 @@ functions:
       - "resolves Roles[Role][Tier] to a model; none is no_model before any provider call"
       - "each logical request is retried on throttled and provider_unavailable, at most three calls per logical request; the request and, with a Schema, its repair are separate logical requests, so Complete makes at most six calls; before call n (n >= 2) of a logical request it sleeps 500ms x 2^(n-2) x (0.5 + Jitter()); if that sleep would end at or after the context deadline it returns the last error at once; any other error is not retried"
       - "a done context is deadline_exceeded or canceled, whichever ctx.Err() says"
+      - "P5-03: before each actual call to a configured local provider, acquire one slot from that provider's gateway pool, cancellably. Release it once the provider returns and before retry sleep or repair. A cancellation or deadline while waiting makes no provider call and increments no Calls. Replay takes no slot"
       - "with a Schema, the reply text must be one JSON object, alone or inside one Markdown code fence, that validates against the Schema; otherwise exactly one repair call follows, with the same request plus two messages: {assistant: the reply text} and {user: \"The previous reply did not satisfy the JSON Schema: \" + the first validation error + \". Reply with only the corrected JSON object.\"}; a second failure is schema_violation"
       - "Calls counts every attempt, including a provider reply later rejected as bad_reply. Latency is taken from Now around the whole Complete. For an accepted reply, sum token counts over accepted replies and price the sums once: USDMicros = (Input x Prices.Input + CacheWrite x Prices.CacheWrite + Cached x Prices.Cached + Output x Prices.Output + 500000) div 1000000, computed exactly with no overflow"
       - "before structured-output validation or recording a successful transport reply, test whether all four new aggregate token counts and the corresponding rounded charge fit nonnegative int64. A negative reply count or an unrepresentable new aggregate is bad_reply, with no retry or repair. The rejected reply contributes one call and elapsed time, zero tokens or charge, and no record file. Keep any token counts, charge and records from already accepted replies"
