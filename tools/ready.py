@@ -26,7 +26,8 @@ Steps and owners:
     hold          lead          the manager holds the PR: no freeze, merge or resume until released
     blocked       -             waiting for dependencies. A resolution can add one, so build
                                 and resume wait too: a build for every dependency to be done,
-                                tests for each to be done or frozen
+                                tests for each to be done or frozen unless the brief
+                                lists it in test_resume_requires_merge
 
 A verdict is a comment (or review) whose first line starts with APPROVE or
 REQUEST CHANGES and names its author in parentheses, for example
@@ -276,11 +277,17 @@ def assess(repo, briefs, pulls, tags):
                 rows.append({**row, "step": "hold", "owner": "lead", "detail": "manager hold: " + why})
                 continue
             if has_contradiction(repo, num, pid):
+                require_merge = b.get("test_resume_requires_merge", [])
+                waiting_for = [
+                    f"{dep} to merge" if dep in require_merge else f"frozen/{dep}"
+                    for dep in unmet
+                    if dep in require_merge or dep not in tags
+                ]
                 if resolution(repo, num, pid, head_time(repo, sha)) is None:
                     rows.append({**row, "step": "escalation", "owner": "lead", "detail": "contradiction note on the tests branch"})
-                elif unfrozen := [d for d in unmet if d not in tags]:
-                    rows.append({**row, "step": "blocked", "owner": "-",
-                                 "detail": "waiting for frozen/" + ", frozen/".join(unfrozen) + "; escalation resolved by the lead"})
+                elif waiting_for:
+                    rows.append({**row, **waiting,
+                                 "detail": "waiting for " + ", ".join(waiting_for) + "; escalation resolved by the lead"})
                 else:
                     rows.append({**row, "step": "resume", "owner": author, "detail": "escalation resolved by the lead"})
                 continue
