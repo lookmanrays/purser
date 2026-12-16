@@ -98,6 +98,5 @@ func (a *admission) resolve(t Tentative, row projection.Record, op map[string]an
 		}
 	}
 	events = append(events, receiptEvent(actor, id, op["request_digest"].(string), disposition, code, details))
-	a.details = map[string]any{"approval_id": row.ID, "state": state}
-	return Outcome{Events: events}, nil
+	return Outcome{Events: events, Details: map[string]any{"approval_id": row.ID, "state": state}}, nil
 }
