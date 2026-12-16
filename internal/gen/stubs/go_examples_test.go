@@ -150,13 +150,20 @@ func TestAC3_GoExamplesVetAndFail(t *testing.T) {
 				{"TestCheckout", "unimplemented: shop.cart checkout", false},
 			},
 		},
+		{
+			example: goExample{name: "private_receiver", modulePath: "example.com/shop"},
+			pkg:     "./internal/shop/cart",
+			tests:   []expectedFailure{{"Test_goSource_declarationText", "unimplemented: shop.cart", true}},
+		},
 	} {
 		t.Run(tc.example.name, func(t *testing.T) {
 			defer guard(t)
 			files := generate(t, tc.example.fixturePath("contract.yaml"), tc.example.modulePath)
 			root := t.TempDir()
 			writeFile(t, filepath.Join(root, "go.mod"), []byte("module "+tc.example.modulePath+"\n\ngo 1.18\n"))
-			writeFile(t, filepath.Join(root, tc.support), []byte(tc.source))
+			if tc.support != "" {
+				writeFile(t, filepath.Join(root, tc.support), []byte(tc.source))
+			}
 			for _, file := range files {
 				if filepath.Ext(file.Path) != ".go" {
 					continue

@@ -1,0 +1,17 @@
+// cart holds line items.
+type cart struct{} // type tail
+
+const size = 1 // const tail
+
+var X = 1 /* first
+second */ /* third */ // var tail
+
+// F keeps its documentation.
+func F() int // authored note
+
+// read keeps its documentation.
+func (c *cart) read() string /* method first
+method second */ // method tail
+
+// G follows the method.
+func G()

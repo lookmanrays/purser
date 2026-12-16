@@ -1,0 +1,18 @@
+contract: shop.cart
+kind: module
+version: 2
+status: draft
+package: internal/shop/cart
+layer: adapter
+allowed_imports: []
+owner: P9-03
+summary: Reading the cart's authored declaration.
+interface:
+  go: |
+    type goSource struct{}
+
+    func (s *goSource) declarationText() string
+functions:
+  - name: goSource.declarationText
+    examples:
+      - {given: {}, then: {text: ""}}
