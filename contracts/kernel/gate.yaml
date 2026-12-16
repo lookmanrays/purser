@@ -168,6 +168,7 @@ interface:
         Rejection *Rejection
         Pending   *Pending
         Hold      *Hold // P1-08g
+        Details   map[string]any // admitted receipt details from this apply
     }
 
     // Hold asks the gate to hold a sole-op proposal for the principal, as it
@@ -277,6 +278,7 @@ functions:
       - "collection reads: union the declared full keys per family across all ops in validation. After record visibility checks, visit the verified events strictly after base_revision in revision order. Invoke each declared family's extractor once per event, intersect its emitted keys with that family's declared key set, and keep the latest matching event revision per full key. Merge collection, record and absence conflicts and sort by key. Insertion and deletion in the same committed batch still conflict. Skip collection history reads and extractors if there are no declared keys or the base is the head. Reference gate.decide and decisionops.incoming_conflicts"
       - "tentative state applies each op's events with Options.Store.Registry(), the registry the store appends and replays with, so an op sees earlier ops' events of any registered type; a tentative event is applied with batch end equal to its own revision, as the reference does"
       - "the receipt event and admitted events form one batch; a rejection is a one-event batch"
+      - "the final successful op's Outcome.Details from the apply phase is the admitted receipt's details, even when the op emits no events. Nil and an empty map both encode as {}. Earlier ops' details are discarded, including when the final op has no details. As in gate.decide, validation-phase details never reach a receipt. Refusals still use their own details, and held and pending receipts use the approval rules below. The answering principal keeps the existing {approval_id, state} details and the origin receipt is finalized as before. Transport redelivery returns the saved receipt without appending or applying again. P1-08h"
       - "a pending outcome records the approval and a needs_principal receipt with the approval ID"
       - "an Outcome with Hold: approval_expired when codec.FormatTime(At) >= ExpiresAt; otherwise ApprovalRequested with read_versions over Reads sorted, each {key, changed} with 0 for an absent record, and the pending needs_principal receipt (reference Admission.hold). P1-08g"
       - "approving an approval whose request's op is registered by an Approver: Approve's events replace CommitmentActivated; its rejection rejects the answer with that code and the approval stays pending (reference Admission.resolve). P1-08g"
