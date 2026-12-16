@@ -16,6 +16,7 @@ func (o operation) reduce(p projection.Projection, data map[string]any, revision
 	id, scope := text(data, "id"), text(data, "commitment")
 	graph := impact.New(p)
 	if !exact(data, "id commitment "+o.fields+o.eventOnly) || !o.valid(data) ||
+		o.name == OpDecisionOpine && !nonblank(text(data, "author")) ||
 		scoped(p, scope, scope, "Commitment").ID == "" || o.check(p, graph, data, "") != "" {
 		return p, projection.Changes{}, invalidEvent(revision, o.event)
 	}
@@ -25,30 +26,28 @@ func (o operation) reduce(p projection.Projection, data map[string]any, revision
 	values := maps.Clone(data)
 	delete(values, "id")
 	delete(values, "commitment")
-	row := projection.Record{ID: id, Commitment: scope, Fields: values}
+	row := projection.Record{ID: id, Kind: o.recordKind, Commitment: scope, Fields: values}
 	switch o.name {
 	case OpAssumptionCreate:
-		row.Kind = "Assumption"
 		values["state"], values["causes"], values["affected"] = "held", []any{}, []any{}
 	case OpDecisionRecord:
-		row.Kind = "Decision"
 		values["state"], values["effective_revision"], values["causes"] = "effective", revision, []any{}
 		for _, support := range data["support"].([]any) {
 			e.edge(id, support.(string), true)
 		}
 		if previous := text(data, "supersedes"); previous != "" {
 			e.write(record(p, previous), map[string]any{"state": "superseded", "superseded_by": id})
-			for _, dependent := range graph.Incoming(previous) {
-				e.edge(dependent, previous, false)
-				e.edge(dependent, id, true)
-				e.write(record(p, dependent), nil)
+			for i, edge := range e.Edges {
+				if edge.Kind == dependsOn && edge.ToID == previous {
+					edge.Changed = revision
+					e.changes.Removed = append(e.changes.Removed, edge)
+					edge.ToID = id
+					e.Edges[i] = edge
+					e.changes.Edges = append(e.changes.Edges, edge)
+					e.write(record(p, edge.FromID), nil)
+				}
 			}
 		}
-	case OpDecisionOpine:
-		if !nonblank(text(data, "author")) {
-			return p, projection.Changes{}, invalidEvent(revision, o.event)
-		}
-		row.Kind = "DecisionOpinion"
 	case OpAssumptionObserve:
 		premise := text(data, "assumption")
 		assumption := record(p, premise)
@@ -56,7 +55,6 @@ func (o operation) reduce(p projection.Projection, data map[string]any, revision
 		if data["observer"] != assumption.Fields["observer"] || len(digest) != 64 || strings.Trim(digest, "0123456789abcdef") != "" {
 			return p, projection.Changes{}, invalidEvent(revision, o.event)
 		}
-		row.Kind = "Observation"
 		if data["finding"] == "contradicts" && assumption.Fields["state"] == "held" {
 			e.invalidate(p, graph, premise, id)
 		}
@@ -65,12 +63,18 @@ func (o operation) reduce(p projection.Projection, data map[string]any, revision
 		e.edge(id, support, o.name == OpDependencyAdd)
 		e.write(record(p, id), nil)
 		before := view.New(p)
+		parents := make(map[string]bool)
+		for _, edge := range p.Edges {
+			if edge.Kind == "child_of" {
+				parents[edge.ToID] = true
+			}
+		}
 		for _, item := range append(graph.Affected(id), id) {
 			dependent := record(p, item)
 			f := dependent.Fields
 			if text(f, "assignment") != "" || f["state"] == "closed" || len(graph.Acquired(item)) != 0 {
 				e.stale(dependent, support)
-			} else if f["coverage"] != nil || len(p.EdgesTo("child_of", item)) != 0 {
+			} else if f["coverage"] != nil || parents[item] {
 				outcome, err := before.Outcome(item)
 				if err != nil {
 					return p, projection.Changes{}, err
@@ -84,7 +88,6 @@ func (o operation) reduce(p projection.Projection, data map[string]any, revision
 	if row.Kind != "" {
 		e.write(row, nil)
 	}
-	slices.SortFunc(e.Records, func(a, b projection.Record) int { return cmp.Compare(a.ID, b.ID) })
 	slices.SortFunc(e.Edges, compareEdge)
 	return e.Projection, e.changes, nil
 }
@@ -123,10 +126,10 @@ func (e *eventEdit) write(row projection.Record, fields map[string]any) {
 	row.Changed = e.revision
 	row.Fields = maps.Clone(row.Fields)
 	maps.Copy(row.Fields, fields)
-	if i := slices.IndexFunc(e.Records, func(r projection.Record) bool { return r.ID == row.ID }); i >= 0 {
+	if i, found := slices.BinarySearchFunc(e.Records, row, func(a, b projection.Record) int { return cmp.Compare(a.ID, b.ID) }); found {
 		e.Records[i] = row
 	} else {
-		e.Records = append(e.Records, row)
+		e.Records = slices.Insert(e.Records, i, row)
 	}
 	e.changes.Records = append(e.changes.Records, row.ID)
 }

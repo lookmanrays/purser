@@ -44,7 +44,7 @@ func (o operator) read(t gate.Tentative, graph *impact.Graph, op map[string]any,
 		premise := text(op, "assumption")
 		reads.Collection(incomingDependencies, incomingKey(premise))
 		for _, id := range graph.Affected(premise) {
-			if assignment := assignmentOf(t.Projection, id); assignment != "" {
+			if assignment := text(record(t.Projection, id).Fields, "assignment"); assignment != "" {
 				refs = append(refs, assignment)
 			}
 			reads.Collection(incomingDependencies, incomingKey(id))
@@ -84,10 +84,6 @@ var incomingDependencies = gate.NewCollectionFamily(func(event codec.Event) []st
 })
 
 func incomingKey(id string) string { return dependsOn + ":incoming:" + id }
-
-func assignmentOf(p projection.Projection, id string) string {
-	return text(record(p, id).Fields, "assignment")
-}
 
 func scoped(p projection.Projection, scope, id string, kinds ...string) projection.Record {
 	row := record(p, id)
@@ -139,7 +135,8 @@ func (o operation) check(p projection.Projection, graph *impact.Graph, data map[
 				return "forbidden"
 			}
 			for _, id := range graph.Affected(premise) {
-				if record(p, assignmentOf(p, id)).Fields["executor"] == actor {
+				assignment := text(record(p, id).Fields, "assignment")
+				if record(p, assignment).Fields["executor"] == actor {
 					return "forbidden"
 				}
 			}

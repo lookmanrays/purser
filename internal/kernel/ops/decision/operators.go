@@ -25,16 +25,16 @@ const (
 const dependsOn = "depends_on"
 
 type operation struct {
-	name, event, fields, reference, eventOnly string
+	name, event, fields, reference, eventOnly, recordKind string
 }
 
 var operations = []operation{
-	{OpAssumptionCreate, "AssumptionCreated", "statement observer", "", ""},
-	{OpDecisionRecord, "DecisionRecorded", "choice alternatives rationale support triggers supersedes", "", ""},
-	{OpDecisionOpine, "DecisionOpinionRecorded", "decision opinion", "decision", " author"},
-	{OpDependencyAdd, "DependencyAdded", "support", "support", ""},
-	{OpDependencyRemove, "DependencyRemoved", "support", "support", ""},
-	{OpAssumptionObserve, "PremiseObserved", "assumption finding", "assumption", " observer artifact_sha256"},
+	{OpAssumptionCreate, "AssumptionCreated", "statement observer", "", "", "Assumption"},
+	{OpDecisionRecord, "DecisionRecorded", "choice alternatives rationale support triggers supersedes", "", "", "Decision"},
+	{OpDecisionOpine, "DecisionOpinionRecorded", "decision opinion", "decision", " author", "DecisionOpinion"},
+	{OpDependencyAdd, "DependencyAdded", "support", "support", "", ""},
+	{OpDependencyRemove, "DependencyRemoved", "support", "support", "", ""},
+	{OpAssumptionObserve, "PremiseObserved", "assumption finding", "assumption", " observer artifact_sha256", "Observation"},
 }
 
 type operator struct {
