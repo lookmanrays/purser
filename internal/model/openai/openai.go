@@ -10,35 +10,59 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strings"
 
 	"github.com/lookmanrays/purser/internal/model"
 )
 
 type provider struct {
 	name      string
-	baseURL   string
+	baseURL   *url.URL
 	apiKeyEnv string
 	client    *http.Client
 }
 
 // New builds the gateway's OpenAI-compatible provider using the default HTTP client.
-func New(name string, pc model.ProviderConfig) (model.Provider, error) {
-	return NewWithClient(name, pc, nil)
+func New(name string, p model.ProviderConfig) (model.Provider, error) {
+	return NewWithClient(name, p, nil)
 }
 
-// NewWithClient builds the provider using client; a nil client falls back to http.DefaultClient.
-func NewWithClient(name string, pc model.ProviderConfig, client *http.Client) (model.Provider, error) {
-	u, err := url.Parse(pc.BaseURL)
+// NewWithClient builds the provider using client; a nil client takes http.DefaultClient's
+// Transport, Jar and Timeout and leaves the caller's client untouched.
+func NewWithClient(name string, p model.ProviderConfig, client *http.Client) (model.Provider, error) {
+	u, err := url.Parse(p.BaseURL)
 	if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, &model.Error{Code: "config_invalid", Detail: "BaseURL must be an absolute http or https URL: " + pc.BaseURL}
+		return nil, &model.Error{Code: "config_invalid", Detail: "BaseURL must be an absolute http or https URL: " + p.BaseURL}
 	}
-	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	if client != nil {
-		c.Transport, c.Jar, c.Timeout = client.Transport, client.Jar, client.Timeout
+	src := client
+	if src == nil {
+		src = http.DefaultClient
 	}
-	return &provider{name, strings.TrimRight(pc.BaseURL, "/"), pc.APIKeyEnv, c}, nil
+	rt := src.Transport
+	if rt == nil {
+		rt = http.DefaultTransport
+	}
+	c := &http.Client{
+		Transport:     stripLocation{rt: rt},
+		Jar:           src.Jar,
+		Timeout:       src.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return &provider{name, u, p.APIKeyEnv, c}, nil
 }
+
+// stripLocation drops the Location header from 3xx replies so Client.Do never
+// attempts to parse or follow it; the raw response is classified by status.
+type stripLocation struct{ rt http.RoundTripper }
+
+func (s stripLocation) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := s.rt.RoundTrip(req)
+	if err == nil && resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		resp.Header.Del("Location")
+	}
+	return resp, err
+}
+
+func (p *provider) endpoint(seg string) string { return p.baseURL.JoinPath(seg).String() }
 
 type wireMessage struct {
 	Role    string `json:"role"`
@@ -79,7 +103,7 @@ func (p *provider) Complete(ctx context.Context, modelName string, r model.Reque
 	if err != nil {
 		return model.Reply{}, &model.Error{Code: "bad_request", Detail: err.Error()}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/chat/completions", bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.endpoint("chat/completions"), bytes.NewReader(data))
 	if err != nil {
 		return model.Reply{}, &model.Error{Code: "bad_request", Detail: err.Error()}
 	}
@@ -90,8 +114,12 @@ func (p *provider) Complete(ctx context.Context, modelName string, r model.Reque
 		return model.Reply{}, &model.Error{Code: "provider_unavailable", Detail: err.Error()}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	raw, readErr := io.ReadAll(resp.Body)
+	ok := resp.StatusCode >= 200 && resp.StatusCode < 300
+	if ok && readErr != nil {
+		return model.Reply{}, &model.Error{Code: "provider_unavailable", Detail: readErr.Error()}
+	}
+	if !ok {
 		return model.Reply{}, httpError(resp.StatusCode, raw)
 	}
 	return parseReply(raw)
@@ -154,14 +182,14 @@ func parseReply(raw []byte) (model.Reply, error) {
 	if d := r.Usage.PromptTokensDetails; d != nil && d.CachedTokens != nil {
 		cached = *d.CachedTokens
 	}
-	if prompt < 0 || output < 0 || cached < 0 {
-		return model.Reply{}, &model.Error{Code: "bad_reply", Detail: "negative token count"}
+	if prompt < 0 || output < 0 || cached < 0 || cached > prompt {
+		return model.Reply{}, &model.Error{Code: "bad_reply", Detail: "invalid token count"}
 	}
 	return model.Reply{Text: *r.Choices[0].Message.Content, InputTokens: prompt - cached, CachedTokens: cached, OutputTokens: output}, nil
 }
 
 func (p *provider) Health(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURL+"/models", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.endpoint("models"), nil)
 	if err != nil {
 		return &model.Error{Code: "provider_unavailable", Detail: err.Error()}
 	}
