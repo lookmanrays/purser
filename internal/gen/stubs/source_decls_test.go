@@ -11,7 +11,7 @@ import (
 
 const cartHelper = "unimplementedCart"
 
-func guard(t *testing.T) {
+func guardGoSourcePanic(t *testing.T) {
 	if r := recover(); r != nil {
 		t.Fatalf("panic: %v", r)
 	}
@@ -63,7 +63,7 @@ func checkGoSourceIndex(t *testing.T, src goSource, declared, functions []string
 }
 
 func TestAC1_GoSourceSpanExample(t *testing.T) {
-	defer guard(t)
+	defer guardGoSourcePanic(t)
 	// The CRLF example from gen.go-source.
 	const raw = "var X = 1 /* first\r\nsecond */\r\nfunc F() int\r\n"
 	src := mustParseGoSource(t, "cart", raw)
@@ -81,7 +81,7 @@ func TestAC1_GoSourceSpanExample(t *testing.T) {
 }
 
 func TestAC1_GoSourceSpans(t *testing.T) {
-	defer guard(t)
+	defer guardGoSourcePanic(t)
 	// Extend the X and F examples in gen.go-source with consecutive trailing
 	// comments and a following declaration with its own doc comment.
 	const xLeading = "// X documents the variable."
@@ -107,7 +107,7 @@ func TestAC1_GoSourceSpans(t *testing.T) {
 	}
 	for _, ending := range []struct{ name, newline string }{{"LF", "\n"}, {"CRLF", "\r\n"}} {
 		t.Run(ending.name, func(t *testing.T) {
-			defer guard(t)
+			defer guardGoSourcePanic(t)
 			src := mustParseGoSource(t, "cart", strings.ReplaceAll(declarations, "\n", ending.newline))
 			prefix, found := strings.CutSuffix(src.Text, declarations)
 			if !found || strings.TrimSpace(prefix) != "package cart" || strings.Contains(src.Text, "\r\n") {
@@ -144,7 +144,7 @@ func TestAC1_GoSourceSpans(t *testing.T) {
 }
 
 func TestAC1_GoSourceErrorCodes(t *testing.T) {
-	defer guard(t)
+	defer guardGoSourcePanic(t)
 	for _, tc := range []struct{ name, declarations, code string }{
 		{"syntax", "var X = ", "parse_error"},
 		{"function body", "func F() int { return 1 }", "unsupported_declaration"},
@@ -156,7 +156,7 @@ func TestAC1_GoSourceErrorCodes(t *testing.T) {
 		{"multiple receivers", "type Cart struct{}\nfunc (a, b Cart) F()", "parse_error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			defer guard(t)
+			defer guardGoSourcePanic(t)
 			_, err := parseGoSource("cart", tc.declarations)
 			var sourceErr *goSourceError
 			if !errors.As(err, &sourceErr) || sourceErr == nil {
@@ -170,7 +170,7 @@ func TestAC1_GoSourceErrorCodes(t *testing.T) {
 }
 
 func TestAC2_GoSourceReservedBindings(t *testing.T) {
-	defer guard(t)
+	defer guardGoSourcePanic(t)
 	emitted := []string{"TestF"}
 	for _, tc := range []struct {
 		name, declarations string
@@ -200,7 +200,7 @@ func TestAC2_GoSourceReservedBindings(t *testing.T) {
 		{name: "other scopes", declarations: "type Cart struct{ a0 int }\nfunc (Cart) new() other.nil\nfunc F[panic, recv any]() panic", tests: emitted},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			defer guard(t)
+			defer guardGoSourcePanic(t)
 			src := mustParseGoSource(t, "cart", tc.declarations)
 			if got := src.collision(cartHelper, tc.tests, tc.imports); got != tc.want {
 				t.Errorf("collision = %q, want %q", got, tc.want)
@@ -211,7 +211,7 @@ func TestAC2_GoSourceReservedBindings(t *testing.T) {
 	// Each of these names is reserved only when a skeleton has emitted tests.
 	for _, name := range []string{"true", "string", "any", "testing", "t", "examples", "ex", "recv", "a0", "a123", "TestF"} {
 		t.Run("scaffold/"+name, func(t *testing.T) {
-			defer guard(t)
+			defer guardGoSourcePanic(t)
 			src := mustParseGoSource(t, "cart", "var "+name+" int")
 			if got := src.collision(cartHelper, emitted, nil); got != name {
 				t.Errorf("collision = %q, want %q", got, name)
@@ -221,7 +221,7 @@ func TestAC2_GoSourceReservedBindings(t *testing.T) {
 }
 
 func TestAC2_GoSourceFirstCollision(t *testing.T) {
-	defer guard(t)
+	defer guardGoSourcePanic(t)
 	for _, tc := range []struct {
 		name, declarations string
 		tests              []string
@@ -245,7 +245,7 @@ func TestAC2_GoSourceFirstCollision(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			defer guard(t)
+			defer guardGoSourcePanic(t)
 			src := mustParseGoSource(t, "cart", tc.declarations)
 			reverseTests := slices.Clone(tc.tests)
 			slices.Reverse(reverseTests)
@@ -270,7 +270,7 @@ func TestAC2_GoSourceFirstCollision(t *testing.T) {
 }
 
 func TestAC3_GoSourceExamplesAndReceiverKeys(t *testing.T) {
-	defer guard(t)
+	defer guardGoSourcePanic(t)
 	// The billing.ApplyCredit and shop.cart declarations are from gen.stubs.
 	for _, tc := range []struct {
 		name, pkg, declarations string
@@ -322,7 +322,7 @@ func F(unknown.Type) missing.Value
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			defer guard(t)
+			defer guardGoSourcePanic(t)
 			src := mustParseGoSource(t, tc.pkg, tc.declarations)
 			checkGoSourceIndex(t, src, tc.declared, tc.functions)
 		})
