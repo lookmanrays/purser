@@ -1,0 +1,12 @@
+contract: shop.parseError
+kind: module
+version: 1
+status: draft
+package: internal/shop/cart
+layer: adapter
+allowed_imports: []
+owner: P9-03
+summary: The Go declaration is missing a closing parenthesis.
+interface:
+  go: |
+    func Total(
