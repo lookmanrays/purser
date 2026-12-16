@@ -6,21 +6,20 @@ import (
 	"time"
 )
 
-var unimplemented = func() { panic("unimplemented: P3-01c") }
-
-// Role identifies a model consumer.
+// Role identifies a Purser role (router, architect, lead, test_author,
+// implementer, integrator, reviewer).
 type Role string
 
-// Tier is a configured tier name for a role.
+// Tier identifies a configured model tier from config/models.yaml.
 type Tier string
 
-// Message is one user or assistant message.
+// Message is one conversation turn with role user or assistant.
 type Message struct {
 	Role    string
 	Content string
 }
 
-// Request is a model completion request.
+// Request is a model completion request routed by role and tier.
 type Request struct {
 	Role         Role
 	Tier         Tier
@@ -43,7 +42,7 @@ type Reply struct {
 	OutputTokens     int64
 }
 
-// Usage accounts for the provider calls made for a completion.
+// Usage records provider, model, token counts, cost, latency, and call count.
 type Usage struct {
 	Provider         string
 	Model            string
@@ -56,14 +55,15 @@ type Usage struct {
 	Calls            int
 }
 
-// Response is a gateway completion result.
+// Response is the result of Gateway.Complete.
 type Response struct {
 	Text  string
 	JSON  map[string]any
 	Usage Usage
 }
 
-// Provider is one configured endpoint.
+// Provider is one configured endpoint. It returns *Error with code
+// throttled or provider_unavailable for failures worth retrying.
 type Provider interface {
 	Complete(ctx context.Context, model string, r Request) (Reply, error)
 	Health(ctx context.Context) error
@@ -72,15 +72,15 @@ type Provider interface {
 // Factory builds a provider of one kind from its config entry.
 type Factory func(name string, p ProviderConfig) (Provider, error)
 
-// Error reports a gateway or provider failure.
+// Error is a structured gateway or provider error.
 type Error struct {
 	Code   string
 	Detail string
 	Usage  Usage
 }
 
-// Error returns a description of the failure.
-func (*Error) Error() string { unimplemented(); return "" }
+// Error formats e as an error message.
+func (e *Error) Error() string { return e.Code + ": " + e.Detail }
 
 // ProviderConfig describes a configured provider endpoint.
 type ProviderConfig struct {
@@ -91,7 +91,7 @@ type ProviderConfig struct {
 	Profile   string
 }
 
-// Prices gives token prices in USD micros per million tokens.
+// Prices holds per-million-token prices in USD micros.
 type Prices struct{ Input, CacheWrite, Cached, Output int64 }
 
 // Spec is one model entry in Config.Models.
@@ -101,17 +101,14 @@ type Spec struct {
 	Prices   Prices
 }
 
-// Config maps roles and tiers to models and their providers.
+// Config holds parsed providers, models, and role-to-tier mappings.
 type Config struct {
 	Providers map[string]ProviderConfig
 	Models    map[string]Spec
 	Roles     map[Role]map[Tier]string
 }
 
-// LoadConfig reads config/models.yaml.
-func LoadConfig(_ string) (Config, error) { unimplemented(); return Config{}, nil }
-
-// Options controls transport mode and timing.
+// Options configures recording, replay, and injected timing hooks.
 type Options struct {
 	RecordDir string
 	ReplayDir string
@@ -119,18 +116,6 @@ type Options struct {
 	Jitter    func() float64
 	Now       func() time.Time
 }
-
-// Gateway holds the configured model routes.
-type Gateway struct{}
-
-// New builds a gateway. In replay mode it builds no provider at all.
-func New(_ Config, _ map[string]Factory, _ Options) (*Gateway, error) {
-	unimplemented()
-	return nil, nil
-}
-
-// NewFromEnv is New with LoadConfig(path) and the two mode environment variables.
-func NewFromEnv(_ string, _ map[string]Factory) (*Gateway, error) { unimplemented(); return nil, nil }
 
 // Info describes one configured role and tier.
 type Info struct {
@@ -140,6 +125,3 @@ type Info struct {
 	Model    string
 	Healthy  bool
 }
-
-// Models lists every configured role and tier, sorted by role then tier.
-func (*Gateway) Models(_ context.Context) []Info { unimplemented(); return nil }
