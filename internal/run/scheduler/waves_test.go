@@ -47,6 +47,7 @@ func assertInvalidWave(t *testing.T, frontier []view.FrontierItem, nodes []WaveN
 
 func TestAC1_EligibilityFromFrontierAndClosure(t *testing.T) {
 	defer guardWave(t)
+	const closedID, readyID = "W-done_1.0", "W-next_2.1"
 	nodes := []WaveNode{
 		{ID: "A", Closed: true, Frozen: true},
 		{ID: "B", Frozen: true, Dependencies: []string{"A"}},
@@ -55,14 +56,16 @@ func TestAC1_EligibilityFromFrontierAndClosure(t *testing.T) {
 		{ID: "E", Dependencies: []string{"A"}},
 		{ID: "F", Frozen: true},
 		{ID: "G", Frozen: true},
+		{ID: closedID, Closed: true, Frozen: true},
+		{ID: readyID, Frozen: true, Dependencies: []string{closedID}},
 	}
-	frontier := append(assignSubjects("A", "B", "C", "D", "E", "B"),
+	frontier := append(assignSubjects("A", "B", "C", "D", "E", "B", readyID),
 		view.FrontierItem{Action: "execute", Subject: "F"},
 		view.FrontierItem{Action: "principal_approve", Subject: "Approval"})
 	capacity := WaveCapacity{Workers: 7, BudgetUSDMicros: 10}
 
 	// Selecting B does not close it. C and D remain blocked for this snapshot.
-	assertWave(t, frontier, nodes, capacity, Wave{WorkIDs: []string{"B"}, Code: "planned"})
+	assertWave(t, frontier, nodes, capacity, Wave{WorkIDs: []string{"B", readyID}, Code: "planned"})
 }
 
 func TestAC1_MalformedGraph(t *testing.T) {
@@ -258,6 +261,21 @@ func TestAC4_CapacityAtAndPastTheLimit(t *testing.T) {
 				Wave{WorkIDs: tc.want, Code: "planned"})
 		})
 	}
+}
+
+func TestAC4_NamedProvidersHaveSeparateStartLimits(t *testing.T) {
+	defer guardWave(t)
+	nodes := []WaveNode{
+		{ID: "A", Frozen: true, Provider: "local"},
+		{ID: "B", Frozen: true, Provider: "local"},
+		{ID: "C", Frozen: true, Provider: "remote"},
+		{ID: "D", Frozen: true, Provider: "remote"},
+	}
+	capacity := WaveCapacity{
+		Workers: 4, BudgetUSDMicros: 10, Starts: map[string]int{"local": 1, "remote": 1},
+	}
+	assertWave(t, assignSubjects("D", "C", "B", "A"), nodes, capacity,
+		Wave{WorkIDs: []string{"A", "C"}, Code: "planned"})
 }
 
 func TestAC4_StartingBudgetExhausted(t *testing.T) {
