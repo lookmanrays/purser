@@ -13,6 +13,7 @@ spec_refs:
   - reference/python/docs/contracts/work-v1.md#outcomes-and-reads
   - reference/python/docs/contracts/kernel-v1.md#cli-surface-and-no-model-answers
   - reference/python/purser/kernel/workview.py
+  - reference/python/purser/kernel/effectops.py
   - reference/python/purser/queries.py
 vectors:
   - testdata/vectors/purser-v1/lifecycle-v1.json#outcome_vectors
@@ -58,6 +59,8 @@ interface:
     func (v *View) RefAttempts(effect map[string]any) []projection.Record
     // Dispatchable returns "" or effect_unavailable, a LiveAuthority code, or ref_unresolved.
     func (v *View) Dispatchable(effect map[string]any, at time.Time) string
+    // AssignmentHeldBy matches the recorded executor in a commitment. P1-08c.
+    func (v *View) AssignmentHeldBy(assignmentID, commitmentID, actorID string) bool
     // Reads lists, sorted, every record read to evaluate workID's outcome: the work, its
     // descendants, their assignments and results, and each record a qualifying or
     // rejecting verdict or waiver depends on (workview.reads). work.close and
@@ -123,6 +126,14 @@ functions:
       - "effectpolicy.dispatchable: effect_unavailable unless the effect is ready or confirmed_absent and still its slot's effect; then LiveAuthority with the effect's own instance and paths; then ref_unresolved while any RefAttempts entry is unresolved"
     examples:
       - {given: {state: "another commitment's attempt on the same resource and instance is dispatching"}, then: ref_unresolved}
+  - name: AssignmentHeldBy
+    post:
+      - "return true exactly when the snapshot has an Assignment record at assignmentID, its commitment equals commitmentID and its executor equals actorID"
+      - "check the recorded owner for current and retired assignments. Assignment liveness, generation, grants and time belong to the separate authority checks"
+    examples:
+      - {given: {assignment: {id: AS1, commitment: C1, executor: "executor:ada", state: retired}, query: [AS1, C1, "executor:ada"]}, then: true}
+      - {given: {assignment: {id: AS1, commitment: C1, executor: "executor:ada"}, query: [AS1, C2, "executor:ada"]}, then: false}
+      - {given: {assignment: absent, query: [AS1, C1, "executor:ada"]}, then: false}
 invariants:
   - "no I/O, no clock reads; evaluation time is a parameter"
   - "an evaluation time changes derived expiry only"
