@@ -1,0 +1,73 @@
+contract: run.waves
+kind: module
+version: 1
+status: draft
+package: internal/run/scheduler
+layer: run
+allowed_imports: [internal/kernel/codec, internal/kernel/view]
+owner: P4-04a
+summary: Selects a deterministic wave of work from one trusted scheduling snapshot and its remaining capacity.
+spec_refs: [docs/design.md#execution-runtime, contracts/kernel/view.yaml, contracts/kernel/ops-work.yaml]
+interface:
+  go: |
+    type WaveNode struct {
+        ID            string
+        Dependencies  []string
+        Closed        bool
+        Frozen        bool
+        Write         []string
+        GPUSlots      int
+        Provider      string
+        CostUSDMicros int64
+    }
+
+    type WaveCapacity struct {
+        Workers         int
+        GPUSlots        int
+        Starts          map[string]int
+        BudgetUSDMicros int64
+        RunningWrites   []string
+    }
+
+    type Wave struct {
+        WorkIDs []string
+        Code    string // planned, idle, or budget_exhausted
+    }
+
+    func SelectWave(frontier []view.FrontierItem, nodes []WaveNode, remaining WaveCapacity) (Wave, error)
+functions:
+  - name: SelectWave
+    pre:
+      - "trusted scheduling inputs from one snapshot and one workspace. nodes contains the full work DAG for the workspace. Closed and Frozen report authoritative closure and contract-freeze facts at that revision"
+      - "remaining is available capacity after all reserved and running work, including their canonical repo-relative write globs in RunningWrites. Provider starts are admissions available for the wave, as supplied by the caller's rate policy"
+    post:
+      - "validate all inputs first. Node IDs and every dependency ID must pass codec.ValidID. Node IDs are unique, dependency edges are unique per node, every dependency exists, and the graph is acyclic. Every assign frontier subject must identify a node. Worker, GPU, provider and cost values are nonnegative, and every nonempty node provider has an entry in Starts. A write glob is a nonempty relative slash path with no empty, '.' or '..' component, ASCII control character or backslash. An invalid input returns the zero Wave and *codec.Error with Code invalid_input, Revision zero and empty Detail"
+      - "eligible nodes are distinct assign frontier subjects that are open, frozen and have every direct dependency closed. Other frontier actions do not select a node. Sort eligible nodes by descending critical path length and then ascending ID by bytes. Length counts nodes along the longest downstream path from the node in the graph of open work, including the node itself"
+      - "before selecting, return budget_exhausted when eligible work exists and the starting budget is zero or every eligible node's cost exceeds the starting budget"
+      - "for conflicts use the longest leading sequence of literal ASCII path components in each glob. Stop at a component containing '*', '?', '[', ']', '{', '}', '(' or ')' or any non-ASCII byte. Two globs are disjoint only if the prefixes differ at a shared position under ASCII case-insensitive comparison. Otherwise treat the pair as overlapping. A node conflicts if any of its globs overlaps a running or already selected write glob. An empty write list contributes no conflict"
+      - "visit eligible nodes once in order. Stop selecting when the remaining budget reaches zero. Select a node if its scope does not conflict and the remaining resources cover one worker, GPUSlots, CostUSDMicros and one start for its nonempty Provider. On selection subtract those resources before visiting the next node. Empty Provider spends no provider start. Return selected work IDs in visit order"
+      - "return planned when a node was selected. Empty waves that reach the end of selection return idle. Successful empty results use a non-nil empty WorkIDs slice"
+    errors: [invalid_input]
+    examples:
+      - given:
+          frontier: [{action: assign, subject: D}, {action: assign, subject: A}]
+          nodes:
+            - {id: A, dependencies: [], closed: false, frozen: true, write: ["src/**"], gpu_slots: 0, provider: "", cost_usd_micros: 1}
+            - {id: B, dependencies: [A], closed: false, frozen: true, write: ["other/b.go"], gpu_slots: 0, provider: "", cost_usd_micros: 1}
+            - {id: D, dependencies: [], closed: false, frozen: true, write: ["src/x.go"], gpu_slots: 0, provider: "", cost_usd_micros: 1}
+          remaining: {workers: 2, gpu_slots: 0, starts: {}, budget_usd_micros: 10, running_writes: []}
+        then: {work_ids: [A], code: planned}
+      - given:
+          frontier: [{action: assign, subject: A}]
+          nodes:
+            - {id: A, dependencies: [], closed: false, frozen: true, write: [], gpu_slots: 0, provider: "", cost_usd_micros: 3}
+          remaining: {workers: 1, gpu_slots: 0, starts: {}, budget_usd_micros: 2, running_writes: []}
+        then: {work_ids: [], code: budget_exhausted}
+invariants:
+  - "selection is pure, has no side effects and never authorizes or launches work"
+  - "caller-owned input collections are immutable to the selector"
+  - "permuting frontier rows, node rows, dependencies or write globs leaves the result unchanged"
+errors:
+  invalid_input: "malformed work, scope, frontier, graph or capacity input"
+non_goals:
+  - "Resource reservation, worker dispatch, Git actions, budget metering and restart recovery"
