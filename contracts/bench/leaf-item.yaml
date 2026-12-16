@@ -15,7 +15,7 @@ data:
   - {name: file, type: string, required: true, rule: "The slash-relative target file within workspace. Its enclosing package provides the contract's interface types."}
 invariants:
   - "each item directory has item.yaml with exactly the data fields, contract.yaml with a valid format-v1 function contract and at least one example, workspace/ containing the stubbed surrounding package and authored benchmark tests, and reference/ containing the pinned original target file"
-  - "workspace paths are relative and contain no symlink or path traversal. The only model inputs are the function contract and designated workspace files. The workspace contains no copy of the reference body, reference directory or source-repository locator"
+  - "workspace paths are relative and contain no symlink or path traversal. The only model inputs are the function contract and designated workspace files. Neither the function contract nor the workspace contains the reference body, reference files or the source-repository locator"
   - "the identical tests fail on the stub through a targeted assertion or the unimplemented error and pass when the original target file is overlaid on a fresh isolated copy. The harness must be able to run benchmark tests without fetching a repository or reading credentials"
   - "each batch contains at least 25 items and records the exact source provenance and stub-versus-reference test evidence for every item. The owner approves specific repositories, revisions and paths for publication before a batch is ready"
 non_goals:
