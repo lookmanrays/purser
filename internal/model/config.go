@@ -2,6 +2,7 @@ package model
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -38,7 +39,7 @@ func LoadConfig(path string) (Config, error) {
 	}
 	for name, node := range r.mapping("providers", &providers) {
 		var p ProviderConfig
-		r.fields("providers."+name, node, fields{
+		r.fields(keyPath("providers", name), node, fields{
 			"kind": &p.Kind, "base_url": &p.BaseURL, "api_key_env": &p.APIKeyEnv,
 			"region": &p.Region, "profile": &p.Profile,
 		})
@@ -46,17 +47,17 @@ func LoadConfig(path string) (Config, error) {
 	}
 	for name, node := range r.mapping("models", &models) {
 		var s Spec
-		r.fields("models."+name, node, fields{"provider": &s.Provider, "name": &s.Name, "prices": fields{
+		r.fields(keyPath("models", name), node, fields{"provider": &s.Provider, "name": &s.Name, "prices": fields{
 			"input": &s.Prices.Input, "cache_write": &s.Prices.CacheWrite, "cached": &s.Prices.Cached, "output": &s.Prices.Output,
 		}})
 		cfg.Models[name] = s
 	}
 	for role, node := range r.mapping("roles", &roles) {
-		path := "roles." + role
+		path := keyPath("roles", role)
 		tiers := make(map[Tier]string)
 		for tier, node := range r.mapping(path, node) {
 			var model string
-			r.field(path+"."+tier, node, &model)
+			r.field(keyPath(path, tier), node, &model)
 			tiers[Tier(tier)] = model
 		}
 		cfg.Roles[Role(role)] = tiers
@@ -82,25 +83,29 @@ func (r *configReader) reject(path, reason string) {
 
 func (r *configReader) mapping(path string, node *yaml.Node) map[string]*yaml.Node {
 	if node.Kind != yaml.MappingNode || node.ShortTag() != "!!map" {
-		if path == "" {
-			path = "config"
-		}
-		r.reject(path, "expected a mapping")
+		r.reject(cmp.Or(path, "config"), "expected a mapping")
 		return nil
 	}
 	out := make(map[string]*yaml.Node, len(node.Content)/2)
 	for i := 0; i < len(node.Content); i += 2 {
-		key := node.Content[i]
+		key := resolveAlias(node.Content[i])
 		switch {
 		case key.Kind != yaml.ScalarNode || key.ShortTag() != "!!str":
 			r.reject(keyPath(path, key.Value), "expected a string key")
 		case out[key.Value] != nil:
 			r.reject(keyPath(path, key.Value), "duplicate key")
 		default:
-			out[key.Value] = node.Content[i+1]
+			out[key.Value] = resolveAlias(node.Content[i+1])
 		}
 	}
 	return out
+}
+
+func resolveAlias(node *yaml.Node) *yaml.Node {
+	if node.Kind == yaml.AliasNode {
+		return node.Alias
+	}
+	return node
 }
 
 func (r *configReader) fields(path string, node *yaml.Node, allowed fields) {
@@ -131,6 +136,7 @@ func (r *configReader) field(path string, node *yaml.Node, dst any) {
 }
 
 func keyPath(path, key string) string {
+	key = cmp.Or(key, `""`)
 	if path == "" {
 		return key
 	}
@@ -139,7 +145,7 @@ func keyPath(path, key string) string {
 
 func (cfg Config) validate() error {
 	for key, spec := range cfg.Models {
-		path := "models." + key
+		path := keyPath("models", key)
 		if _, ok := cfg.Providers[spec.Provider]; !ok {
 			return configError(path + ".provider: unknown provider")
 		}
@@ -153,16 +159,16 @@ func (cfg Config) validate() error {
 		}
 	}
 	for role, tiers := range cfg.Roles {
-		path := "roles." + string(role)
+		path := keyPath("roles", string(role))
 		if !validRole(role) {
 			return configError(path + ": unknown role")
 		}
 		for tier, model := range tiers {
 			if tier == "" {
-				return configError(path + ": empty tier")
+				return configError(keyPath(path, string(tier)) + ": empty tier")
 			}
 			if _, ok := cfg.Models[model]; !ok {
-				return configError(path + "." + string(tier) + ": unknown model")
+				return configError(keyPath(path, string(tier)) + ": unknown model")
 			}
 		}
 	}
