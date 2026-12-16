@@ -1,0 +1,12 @@
+success: 0
+pending: 3
+rejected: 4
+invalid_input: 2
+not_found: 4
+bad_revision: 4
+id_conflict: 4
+inactive_assignment: 4
+unauthenticated: 5
+unavailable: 6
+integrity_error: 7
+unsupported_version: 7
