@@ -1,0 +1,193 @@
+{
+  "_comment": "Hand-authored LSP wire exchanges and Go expectations from LSP 3.18 and contracts/graph/lsp.yaml. file:///workspace is replaced with the temporary workspace URI. No Python LSP reference exists.",
+  "cases": [
+    {
+      "name": "changes",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/prepareRename",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {
+              "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}},
+              "placeholder": "ApplyCredit"
+            }
+          },
+          {
+            "method": "textDocument/rename",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "newName": "RecordCredit"
+            },
+            "result": {
+              "changes": {
+                "file:///workspace/main.go": [
+                  {
+                    "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}},
+                    "newText": "RecordCredit"
+                  },
+                  {
+                    "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}},
+                    "newText": "RecordCredit"
+                  }
+                ],
+                "file:///workspace/other%20file.go": [
+                  {
+                    "range": {"start": {"line": 2, "character": 26}, "end": {"line": 2, "character": 37}},
+                    "newText": "RecordCredit"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      ],
+      "want": [
+        {
+          "Path": "main.go",
+          "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16},
+          "NewText": "RecordCredit"
+        },
+        {
+          "Path": "main.go",
+          "Range": {"StartLine": 4, "StartCol": 13, "EndLine": 4, "EndCol": 24},
+          "NewText": "RecordCredit"
+        },
+        {
+          "Path": "other file.go",
+          "Range": {"StartLine": 3, "StartCol": 30, "EndLine": 3, "EndCol": 41},
+          "NewText": "RecordCredit"
+        }
+      ],
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "newName": "RecordCredit"
+    },
+    {
+      "name": "document_changes",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/prepareRename",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}}
+          },
+          {
+            "method": "textDocument/rename",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14},
+              "newName": "RecordCredit"
+            },
+            "result": {
+              "documentChanges": [
+                {
+                  "textDocument": {"uri": "file:///workspace/main.go", "version": null},
+                  "edits": [
+                    {
+                      "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}},
+                      "newText": "RecordCredit"
+                    },
+                    {
+                      "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}},
+                      "newText": "RecordCredit"
+                    }
+                  ]
+                },
+                {
+                  "textDocument": {"uri": "file:///workspace/other%20file.go", "version": null},
+                  "edits": [
+                    {
+                      "range": {"start": {"line": 2, "character": 26}, "end": {"line": 2, "character": 37}},
+                      "newText": "RecordCredit"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      ],
+      "want": [
+        {
+          "Path": "main.go",
+          "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16},
+          "NewText": "RecordCredit"
+        },
+        {
+          "Path": "main.go",
+          "Range": {"StartLine": 4, "StartCol": 13, "EndLine": 4, "EndCol": 24},
+          "NewText": "RecordCredit"
+        },
+        {
+          "Path": "other file.go",
+          "Range": {"StartLine": 3, "StartCol": 30, "EndLine": 3, "EndCol": 41},
+          "NewText": "RecordCredit"
+        }
+      ],
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "newName": "RecordCredit"
+    },
+    {
+      "name": "rejected",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/prepareRename",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": null
+          }
+        ]
+      ],
+      "want": null,
+      "path": "main.go",
+      "line": 4,
+      "col": 14,
+      "newName": "RecordCredit",
+      "error": {"Code": "rename_rejected"}
+    }
+  ]
+}
