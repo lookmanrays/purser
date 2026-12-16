@@ -8,7 +8,7 @@ allowed_imports: [internal/model]
 owner: P3-01b
 summary: >
   Anthropic models on Amazon Bedrock through the Converse API, with a prompt
-  cache point after the stable prefix and structured output as a forced tool.
+  cache point after the stable prefix and native JSON Schema output.
   Authenticates with a Bedrock API key (bearer) or the AWS credential chain.
 spec_refs:
   - docs/design.md
@@ -29,16 +29,32 @@ interface:
     func New(name string, p model.ProviderConfig) (model.Provider, error)
     func NewWithClient(name string, client ConverseAPI) model.Provider
 functions:
+  - name: New
+    post:
+      - "construct the Bedrock Runtime client with exactly one SDK attempt per Converse call. The gateway owns retries and accounts for each attempt"
+      - "use a non-empty AWS_BEARER_TOKEN_BEDROCK as the bearer credential. Otherwise use the default AWS credential chain with Profile"
+    errors: [config_invalid]
+    examples:
+      - {given: {region: ""}, then: {error: config_invalid}}
+      - {given: {region: eu-central-1, credentials: synthetic_bearer}, then: {auth: bearer, max_attempts: 1}}
   - name: Provider.Complete
     post:
       - "system blocks: {text: StablePrefix}, then {cachePoint: {type: default}}, then {text: System}; the cache point is present only when StablePrefix is non-empty, and empty texts are omitted"
-      - "messages map in order, each one text block; inferenceConfig {maxTokens, temperature}"
-      - "with a Schema: toolConfig with one tool, purser_output, whose inputSchema is the Schema, and toolChoice {tool: {name: purser_output}}; the reply text is the canonical JSON of that tool's input. Without one, the reply text is the text blocks joined"
-      - "usage: inputTokens is InputTokens, cacheWriteInputTokens is CacheWriteTokens, cacheReadInputTokens is CachedTokens, outputTokens is OutputTokens; no usage is bad_reply"
+      - "messages map in order, each one text block. Send maxTokens in inferenceConfig only after checking 1 <= MaxTokens <= 2147483647. Temperature = 0 selects Bedrock's default sampling and omits the temperature field. A nonzero Temperature or out-of-range MaxTokens is bad_request before Converse"
+      - "with a Schema, send outputConfig.textFormat with type json_schema, structure.jsonSchema.name purser_output and structure.jsonSchema.schema equal to the original schema JSON as a string. Without a Schema, omit outputConfig. Leave toolConfig unset"
+      - "the caller supplies a response schema within Bedrock's JSON Schema Draft 2020-12 subset. Each object sets additionalProperties to false. The schema allows at most 12 optional properties and 16 union-typed properties in total. Recursion, external references, minimum, maximum, multipleOf, minLength and maxLength are unsupported. minItems may be 0 or 1. See AWS's structured output documentation for the supported keywords"
+      - "forward the schema unchanged and map a service schema rejection to bad_request. The gateway validates the text against the supplied response schema and owns the repair path. The caller validates any returned contract artifacts against their full Purser schemas before proposing them"
+      - "join the returned message's text blocks in order with no separator and ignore other blocks, including reasoning. No nonempty result text is bad_reply"
+      - "usage: inputTokens is InputTokens, cacheWriteInputTokens is CacheWriteTokens, cacheReadInputTokens is CachedTokens, outputTokens is OutputTokens. Missing usage or either required input/output count is bad_reply. Missing cache counts are zero"
       - "ThrottlingException is throttled; ServiceUnavailableException, InternalServerException, ModelNotReadyException and timeouts are provider_unavailable; ValidationException and AccessDeniedException are bad_request"
     errors: [throttled, provider_unavailable, bad_request, bad_reply]
     examples:
       - {given: {stable_prefix: "", system: "s"}, then: {system_blocks: [{text: s}]}}
+      - given: {schema: '{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}'}
+        then: {format: json_schema, schema_name: purser_output}
+      - {given: {temperature: 0.25}, then: {error: bad_request, converse_calls: 0}}
+      - {given: {temperature: 0}, then: {temperature_field: omitted}}
+      - {given: {error: ValidationException}, then: {error: bad_request}}
       - {given: {error: ThrottlingException}, then: {error: throttled}}
   - name: Provider.Health
     post: ["Health only checks that a credential is present: AWS_BEARER_TOKEN_BEDROCK is set, or the AWS credential chain resolves; it makes no model call, so it costs nothing"]
@@ -49,8 +65,9 @@ invariants:
   - "credentials come only from AWS_BEARER_TOKEN_BEDROCK or the AWS credential chain; their values never appear in logs, recordings, errors or config"
   - "New rejects an empty Region with config_invalid"
 errors:
+  config_invalid: "required Region is empty"
   throttled: "ThrottlingException"
   provider_unavailable: "service unavailable, internal error, model not ready, timeout or no credentials"
-  bad_request: "validation or access denied"
-  bad_reply: "no usage in the reply"
+  bad_request: "unsupported sampling or token limit, service validation or access denied"
+  bad_reply: "missing text, usage or required token counts"
 non_goals: ["Streaming; models other than Anthropic's (Bedrock's OpenAI-compatible endpoint is reachable through the openai provider)"]
