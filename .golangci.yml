@@ -128,6 +128,15 @@ linters:
             - github.com/lookmanrays/purser/internal/kernel/view$
             - github.com/lookmanrays/purser/internal/kernel/ops/effect$
             - github.com/lookmanrays/purser/internal/effects/git$
+        scheduler:
+          list-mode: strict
+          files:
+            - "${config-path}/internal/run/scheduler/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/lookmanrays/purser/internal/kernel/codec$
+            - github.com/lookmanrays/purser/internal/kernel/view$
         model:
           list-mode: strict
           files:
