@@ -1,0 +1,4 @@
+{
+  "main.go": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n",
+  "other file.go": "package fixture\n\nvar Café = \"é😀\"; var _ = ApplyCredit\nvar _ = \"é😀\" + Café\nvar CreditTotal = 1\n"
+}

@@ -1,0 +1,190 @@
+{
+  "_comment": "gopls_markdown was recorded from gopls v0.24.0 over stdio in a temporary Go module example.com/lspfixture, with its source name and workspace URI normalized to main.go and file:///workspace. Other cases are hand-authored from LSP 3.18 and contracts/graph/lsp.yaml. No Python LSP reference exists.",
+  "cases": [
+    {
+      "name": "gopls_markdown",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/hover",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {
+              "contents": {
+                "kind": "markdown",
+                "value": "```go\nfunc ApplyCredit()\n```\n\n---\n\n[`fixture.ApplyCredit` on pkg.go.dev](https://pkg.go.dev/example.com/lspfixture#ApplyCredit)"
+              },
+              "range": {"start": {"line": 3, "character": 13}, "end": {"line": 3, "character": 24}}
+            }
+          }
+        ]
+      ],
+      "want": "```go\nfunc ApplyCredit()\n```\n\n---\n\n[`fixture.ApplyCredit` on pkg.go.dev](https://pkg.go.dev/example.com/lspfixture#ApplyCredit)",
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    },
+    {
+      "name": "markup",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/hover",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {
+              "contents": {
+                "kind": "markdown",
+                "value": "```go\nfunc ApplyCredit(inv Invoice) Invoice\n```\n\nApplyCredit applies a credit."
+              }
+            }
+          }
+        ]
+      ],
+      "want": "```go\nfunc ApplyCredit(inv Invoice) Invoice\n```\n\nApplyCredit applies a credit.",
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    },
+    {
+      "name": "marked_string",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/hover",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {"contents": "F does it."}
+          }
+        ]
+      ],
+      "want": "F does it.",
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    },
+    {
+      "name": "marked_object",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/hover",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {"contents": {"language": "go", "value": "func F()"}}
+          }
+        ]
+      ],
+      "want": "```go\nfunc F()\n```",
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    },
+    {
+      "name": "marked_array",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/hover",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": {"contents": [{"language": "go", "value": "func F()"}, "F does it."]}
+          }
+        ]
+      ],
+      "want": "```go\nfunc F()\n```\n\nF does it.",
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    },
+    {
+      "name": "null",
+      "sessions": [
+        [
+          {
+            "method": "textDocument/didOpen",
+            "params": {
+              "textDocument": {
+                "uri": "file:///workspace/main.go",
+                "languageId": "go",
+                "text": "package fixture\n\nfunc ApplyCredit() {}\nfunc use() { ApplyCredit() }\n"
+              }
+            }
+          },
+          {
+            "method": "textDocument/hover",
+            "params": {
+              "textDocument": {"uri": "file:///workspace/main.go"},
+              "position": {"line": 3, "character": 14}
+            },
+            "result": null
+          }
+        ]
+      ],
+      "want": "",
+      "path": "main.go",
+      "line": 4,
+      "col": 14
+    }
+  ]
+}

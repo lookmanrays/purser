@@ -1,0 +1,50 @@
+{
+  "_comment": "Hand-authored LSP wire exchanges and Go expectations from LSP 3.18 and contracts/graph/lsp.yaml. file:///workspace is replaced with the temporary workspace URI. No Python LSP reference exists.",
+  "cases": [
+    {
+      "name": "mapped_kinds",
+      "sessions": [
+        [
+          {
+            "method": "workspace/symbol",
+            "params": {"query": "Credit"},
+            "result": [
+              {
+                "name": "ApplyCredit",
+                "kind": 12,
+                "location": {
+                  "uri": "file:///workspace/main.go",
+                  "range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 16}}
+                }
+              },
+              {
+                "name": "CreditTotal",
+                "kind": 99,
+                "location": {
+                  "uri": "file:///workspace/other%20file.go",
+                  "range": {"start": {"line": 4, "character": 4}, "end": {"line": 4, "character": 15}}
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "want": [
+        {
+          "Name": "ApplyCredit",
+          "Kind": "function",
+          "Location": {"Path": "main.go", "Range": {"StartLine": 3, "StartCol": 5, "EndLine": 3, "EndCol": 16}}
+        },
+        {
+          "Name": "CreditTotal",
+          "Kind": "unknown",
+          "Location": {
+            "Path": "other file.go",
+            "Range": {"StartLine": 5, "StartCol": 4, "EndLine": 5, "EndCol": 15}
+          }
+        }
+      ],
+      "query": "Credit"
+    }
+  ]
+}
