@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "revision", "head_hash"],
+  "properties": {
+    "v": {"type": "integer", "const": 1},
+    "revision": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"},
+    "head_hash": {"$ref": "../records/defs.schema.json#/$defs/sha256"}
+  },
+  "if": {"required": ["revision"], "properties": {"revision": {"const": 0}}},
+  "then": {"properties": {"head_hash": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}},
+  "else": {"properties": {"head_hash": {"not": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}
+}
