@@ -1,0 +1,34 @@
+contract: shop.cart
+kind: module
+version: 2
+status: draft
+package: internal/shop/cart
+layer: adapter
+allowed_imports: [internal/shop/money]
+owner: P9-03
+summary: A shopping cart.
+interface:
+  go: |
+    // Cart holds line items.
+    type Cart struct {
+        Lines []Line
+    }
+
+    type Line struct {
+        SKU   string
+        Price money.Amount
+    }
+
+    // ErrEmpty is returned for a cart with no lines.
+    var ErrEmpty = errors.New("cart is empty")
+
+    func (c *Cart) Total(ctx context.Context) (money.Amount, error)
+functions:
+  - name: Cart.Total
+    post: ["result is the sum of the line prices"]
+    errors: [cart_empty]
+    examples:
+      - {given: {lines: ["9.99 EUR", "0.01 EUR"]}, then: {total: "10.00 EUR"}}
+  - name: checkout
+    examples:
+      - {given: {lines: []}, then: {error: cart_empty}}
