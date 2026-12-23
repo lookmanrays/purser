@@ -118,6 +118,9 @@ def check_brief(pid, fm, body, ids, rep):
             rep.err(w, f"unknown dependency {dep}")
         elif PHASES.index(dep.split("-")[0]) > PHASES.index(fm["phase"]):
             rep.err(w, f"depends on later phase {dep}")
+    require_merge = fm.get("test_resume_requires_merge", [])
+    if not isinstance(require_merge, list) or any(dep not in fm["depends_on"] for dep in require_merge):
+        rep.err(w, "test_resume_requires_merge must list dependencies from depends_on")
     for cpath in contract_paths(fm["contract"]):
         if not (ROOT / cpath).exists():
             (rep.err if fm["status"] == "ready" else rep.warn)(w, f"contract {cpath} not found")

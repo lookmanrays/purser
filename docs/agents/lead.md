@@ -17,6 +17,8 @@ A worker that finds a contradiction writes `docs/packages/<ID>.contradiction.md`
 3. Comment on the escalated PR with a first line starting `RESOLVED (lead)`. When frozen tests changed, include `re-freeze frozen/<ID> at <full sha>`. Say what the worker does next.
 4. If the fix adds design, the escalation waits for the owner (see Decisions).
 
+After a tests-branch resolution, a frozen or merged dependency satisfies the default resume check. List implementation prerequisites in the brief's `test_resume_requires_merge` so their consumers resume after the build reaches main.
+
 ### Review build (kernel parity)
 
 Every kernel (P1) build needs your `APPROVE (lead)` on its head commit, besides its reviewer's.
