@@ -226,7 +226,7 @@ P3 gives Purser its architect and module lead, plus the deterministic validator 
 | P3-01c | Gateway setup and model inventory | Configuration validation, factory assembly, local defaults, sorted inventory and health | Codex | Codex (independent) | M | P0-03 |
 | P3-01 | Model gateway core | Request routing, structured output with one repair call, retries, pricing, record and replay | Codex | Antigravity, with recorded fixtures | M | P3-01c |
 | P3-01a | OpenAI-compatible provider | Ollama, llama.cpp, LM Studio and hosted compatible endpoints over net/http | Antigravity | Codex | S | P3-01 |
-| P3-01b | Bedrock provider | Anthropic models through Converse, cache points, forced-tool structured output; waits for the owner's confirmation | Codex | Antigravity | S | P3-01 |
+| P3-01b | Bedrock provider | Anthropic models through Converse, cache points and native JSON Schema output | Codex | Codex (independent) | S | P3-01 |
 | P3-02 | Context pack builder | Contract, neighbours' interfaces, decisions, reuse targets, tests, budget; size limits | Codex | Antigravity | M | P1-05, P2-07, P0-04 |
 | P3-03 | Architect session | Plan bundle, `contract.register`, prompt pack and output schemas for decisions, contracts, module work graph, acceptance tests; proposals through the gate | Codex | Antigravity, with golden tasks | L | P1-07, P3-01, P3-02, P0-04 |
 | P3-04 | Module-lead session | Function contracts, unit test specs, leaf nodes | Codex | Antigravity, with golden tasks | M | P3-03 |
