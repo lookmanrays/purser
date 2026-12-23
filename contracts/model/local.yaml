@@ -1,0 +1,52 @@
+contract: model.local
+kind: module
+version: 1
+status: draft
+package: internal/model
+layer: adapter
+allowed_imports: []
+owner: P5-03
+summary: Limits calls to explicitly configured local endpoints and measures a bounded diagnostic through the existing gateway.
+spec_refs: [contracts/model/gateway.yaml, contracts/model/openai.yaml, docs/design.md#execution-runtime]
+interface:
+  go: |
+    import "context"
+
+    type LocalInfo struct {
+        Provider        string
+        Model           string
+        Slots           int
+        InUse           int
+        Status          string // healthy, unhealthy, busy, or not_probed
+        TokensPerSecond *float64
+    }
+
+    func (g *Gateway) ProbeLocal(ctx context.Context, role Role, tier Tier) (LocalInfo, error)
+functions:
+  - name: Gateway.ProbeLocal
+    post:
+      - "an already done caller context returns canceled or deadline_exceeded. An invalid role or empty tier returns bad_request. An unmapped route or one whose configured provider lacks a GPU slot limit returns no_model, with Detail role slash tier. No provider is called on those errors"
+      - "return Provider and Model from the gateway route, Slots from the provider's limit, and InUse from its slot pool when forming the result. In replay mode return not_probed and InUse zero with no factory, provider, or replay file access"
+      - "on a live gateway, try to acquire one slot without waiting. If there is no free slot return busy and make no provider call. If acquired, call the configured Provider.Complete once with the selected model, one user message 'Reply with OK.', MaxTokens 4, Temperature zero, and no schema, prefix, system message or work ID. Use a child context capped at 10 seconds. Release the slot on all returns. The diagnostic writes no replay record and has no retry or repair"
+      - "if the caller context became done return canceled or deadline_exceeded, respectively, and the zero LocalInfo. Otherwise a provider error, an elapsed child deadline or a reply with a negative token count yields unhealthy with no rate. A successful reply yields healthy. With positive elapsed time measured by Options.Now around the provider call, TokensPerSecond equals reply.OutputTokens divided by elapsed seconds. With nonpositive elapsed time leave the rate absent"
+      - "a valid result returns a nil error. Busy, unhealthy and not_probed have an absent rate. A caller may use an unhealthy result to skip that local route for the current routing attempt. Busy reports in-flight capacity, and not_probed reports an unmeasured route"
+    errors: [bad_request, no_model, canceled, deadline_exceeded]
+    examples:
+      - {given: {provider: workstation, model: coder, slots: 2, output_tokens: 4, elapsed_ms: 500}, then: {provider: workstation, model: coder, slots: 2, in_use: 0, status: healthy, tokens_per_second: 8}}
+      - {given: {provider: workstation, model: coder, slots: 1, occupied_slots: 1}, then: {provider: workstation, model: coder, slots: 1, in_use: 1, status: busy, tokens_per_second: null, calls: 0}}
+      - {given: {provider: workstation, model: coder, slots: 1, replay: true}, then: {provider: workstation, model: coder, slots: 1, in_use: 0, status: not_probed, tokens_per_second: null, calls: 0}}
+invariants:
+  - "each gateway has one slot pool for each local provider key. All roles, tiers and models using that key share the pool"
+  - "each actual provider completion attempt, including diagnostics, retries and repairs, holds a slot only for its provider invocation. Waiting, retry sleep and reply processing do not hold a slot. Canceling a slot wait makes no provider call and contributes no attempt to Usage.Calls"
+  - "the configured provider key identifies one endpoint in one gateway. Configure each physical endpoint once and use one gateway for its execution lane"
+  - "provider names, local settings and all capabilities come from trusted model configuration"
+errors:
+  bad_request: "the role or tier is malformed"
+  no_model: "the role and tier do not map to a configured local provider"
+  canceled: "the caller context was canceled"
+  deadline_exceeded: "the caller context deadline passed"
+reuse: [model.Gateway, model.Provider, model.Options]
+non_goals:
+  - "Running, installing or discovering a model server. The operator supplies its existing URL"
+  - "Cross-process slot coordination, changing Windows or WSL2 networking, and collecting paid model measurements"
+  - "CLI composition (P5-03a) and routing policy (P5-02)"
