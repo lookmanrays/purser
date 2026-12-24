@@ -1,0 +1,51 @@
+# Coverage cache validity and publication
+
+**Owner decision requested.** Approve caching coverage only against complete
+test inputs and replacing each test's prior coverage atomically when a new
+result is available. Keep live per-test runs for cases whose inputs cannot be
+established, and keep the unchanged-fixture cache-hit requirement.
+
+## Evidence
+
+The draft P2-06 key hashes the test file and the tested package's source.
+An isolated Go module reproduced a stale hit on main at
+`757d1ef94dd129cf2386d3a2df507410cb98170f`. It ran the same test with
+`-coverpkg=./...` before and after changing one imported package. SHA-256
+of both unchanged files in the test's own package matched across runs.
+The imported package's `First` went from 100% coverage to 0%, and
+`Second` went from 0% to 100%. The existing key would return the first profile
+on the second run.
+
+For a new result, append-only writes also retain obsolete `covered_by` edges
+when both the test and symbol still exist. The P2-01 store's `DropDangling`
+only removes edges with missing endpoints. Replacing a file through
+`Replace` operates on every owned node and its outgoing edges. Coverage's
+authority is narrower. The regression observer uses these edges to pick tests.
+
+P2-02's SCIP contract already identifies a Go test as
+`test:<repository-relative path>:<function name>`, including at the head of
+#163. This PR aligns the draft P2-06 contract and brief with that ID. Vitest
+still identifies a run by its test file.
+
+## Proposed boundary
+
+- P2-06 owns cache eligibility. Bind cached profiles to the test identity,
+  tool and coverage options, and a reproducible inventory of inputs that can
+  change the run. For Go it includes the transitive build inputs, including
+  imported packages. Include runner configuration and declared runtime inputs
+  where applicable. Run the test fresh when the input inventory is incomplete.
+  Map a reused profile against the current indexed symbols before publishing.
+- The graph store owns publication. Give coverage a write scoped to its
+  `covered_by` edges for the test IDs being refreshed or removed. Replace the
+  old edges and write any coverage-owned test nodes in the same transaction.
+  Reject a write against a superseded index. A partial profile from a failed
+  test can still replace the prior result and retains its failed status.
+- A repository-wide cache key would also invalidate unrelated tests. A
+  per-test input inventory preserves reuse where inputs can be established.
+  File-level store replacement would give coverage responsibility for
+  republishing unrelated graph rows.
+
+After approval, specify the cache inputs, retirement and edge publication in
+the relevant contracts. Verify an unchanged cache hit, the imported-package
+change, a refreshed result that clears a still-valid old edge, and rollback
+on a rejected write. Complete the P2-06 audit after P2-02 and P2-03 settle.
