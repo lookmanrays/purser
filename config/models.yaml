@@ -1,0 +1,15 @@
+version: 1
+providers:
+  ollama: {kind: openai, base_url: "http://localhost:11434/v1"}
+  # hosted: {kind: openai, base_url: "https://api.example.com/v1", api_key_env: PURSER_HOSTED_API_KEY}
+models:
+  coder: {provider: ollama, name: "qwen2.5-coder:14b", prices: {input: 0, cache_write: 0, cached: 0, output: 0}}
+  # hosted_model: {provider: hosted, name: "model-name", prices: {input: 0, cache_write: 0, cached: 0, output: 0}}
+roles:
+  router: {local: coder}
+  architect: {local: coder}
+  lead: {local: coder}
+  test_author: {local: coder}
+  implementer: {local: coder}
+  integrator: {local: coder}
+  reviewer: {local: coder}

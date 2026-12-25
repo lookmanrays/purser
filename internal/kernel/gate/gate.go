@@ -52,7 +52,6 @@ type admission struct {
 	gate     *Gate
 	proposal Proposal
 	digest   string
-	details  map[string]any
 }
 
 const principal = "principal:local"
@@ -123,7 +122,7 @@ func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bo
 	if g.opts.Store == nil {
 		return projection.Receipt{}, false, &codec.Error{Code: "unavailable", Detail: "no admission store"}
 	}
-	a := admission{gate: g, proposal: p, digest: digest, details: map[string]any{}}
+	a := admission{gate: g, proposal: p, digest: digest}
 	snap, committed, err := g.opts.Store.Transact(b.ActorID, p.ProposalID, g.opts.Clock, func(s store.Snapshot, at time.Time) ([]codec.EventSpec, error) {
 		if _, found, err := g.redeliver(s, b, p, digest); found || err != nil {
 			return nil, err
@@ -136,7 +135,7 @@ func (g *Gate) admit(b Binding, raw []byte, cutoff bool) (projection.Receipt, bo
 		if err != nil {
 			return nil, err
 		}
-		events, disposition, code, details := out.Events, "admitted", "ok", a.details
+		events, disposition, code, details := out.Events, "admitted", "ok", out.Details
 		switch {
 		case out.Rejection != nil:
 			events, disposition, code, details = nil, "rejected", out.Rejection.Code, out.Rejection.Details
@@ -258,6 +257,7 @@ func (g *Gate) evaluate(t Tentative, a *admission, head store.TrustedHead) (Outc
 			return a.hold(t, *out.Hold), nil
 		}
 		result.Pending = out.Pending
+		result.Details = out.Details
 		result.Events = append(result.Events, out.Events...)
 		if i+1 < len(ops) {
 			if err := g.preview(&t, out.Events); err != nil {

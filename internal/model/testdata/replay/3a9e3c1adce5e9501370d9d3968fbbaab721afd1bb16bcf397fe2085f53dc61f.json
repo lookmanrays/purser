@@ -1,0 +1,27 @@
+{
+  "key": "3a9e3c1adce5e9501370d9d3968fbbaab721afd1bb16bcf397fe2085f53dc61f",
+  "provider": "ollama",
+  "model": "qwen2.5-coder:14b",
+  "request": {
+    "provider": "ollama",
+    "model": "qwen2.5-coder:14b",
+    "stable_prefix": "",
+    "system": "Return JSON.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "give answer"
+      }
+    ],
+    "schema": "{\"type\":\"object\",\"required\":[\"answer\"],\"properties\":{\"answer\":{\"type\":\"string\"}}}",
+    "max_tokens": 128,
+    "temperature": "0.5"
+  },
+  "reply": {
+    "text": "{\"answer\":\"replayed\"}",
+    "input_tokens": 250,
+    "cache_write_tokens": 0,
+    "cached_tokens": 50,
+    "output_tokens": 25
+  }
+}
