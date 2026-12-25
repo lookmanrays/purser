@@ -53,3 +53,33 @@ P2-05 dependency. The store follow-up needs evidence for rollback and same-handl
 replacement. P2-05 needs clean-index comparisons for deleting the last file,
 renaming across packages and preserving a still-imported external package, plus
 its existing one-file benchmark. The P2-05 audit remains after P2-02 and P2-03.
+
+## Coverage and snapshot identity
+
+The indexed snapshot contains all normalized index nodes and edges. Its
+canonical digest includes every row in that snapshot. A coverage run is
+optional and depends on test execution, so the store keeps its observation
+rows separately, in the same database, keyed to the indexed commit and
+indexed digest. P2-06 writes these rows through the scoped operation proposed
+in #194. The existing P2-01 digest algorithm and legacy `Replace` keep their
+behavior for callers that hand them graph rows.
+
+The P2-05 file update and whole-snapshot write change the indexed graph and
+its metadata. Both leave stored coverage observations intact. As the index
+moves, observations from the old snapshot are historical. The graph CLI
+queries coverage as current only for the exact indexed identity. An index run
+without `--coverage` does not execute tests or give old observations a new
+identity. The kernel's P2-08 `GraphSnapshot` records the full indexed digest.
+
+For regression selection, P4-03a reads the candidate diff's exact base and
+queries that base's coverage for the pre-change symbols, including deleted
+and renamed symbols. It resolves selected tests on the candidate and runs
+them there. Missing, partial or unmappable evidence expands selection to the
+configured full regression suite. If that suite cannot run, the observer
+reports inconclusive.
+
+The owner can decide #193 and #194 together. Their implementation shares one
+store contract amendment. Test the clean full and incremental digest on a
+store with historical coverage and confirm that a change to an indexed row
+still changes the digest. Verify the observer after an index-only update,
+with both usable base coverage and missing coverage.
