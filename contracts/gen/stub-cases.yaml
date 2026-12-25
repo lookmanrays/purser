@@ -23,7 +23,7 @@ functions:
       - "same input, file bytes, file order and errors as Generate. A generation failure returns no files and no cases. Both entry points use the same generator"
       - "emit one case for each row rendered into an author file, in author-file order, then entry and table-row order. An empty table emits zero cases. Preserve duplicate identities in their original positions for the validator to diagnose"
       - "Go: Name is the emitted Go test function name, then '/', then the table row's name in Go testing display form. Replace Unicode whitespace with '_' and use strconv.QuoteRune without its enclosing quotes for non-printable runes. Preserve slashes. The name precedes any runner-added disambiguation suffix. A row calling a stub has FailureMode go_panic and Message 'unimplemented: <contract ID>'. A placeholder has FailureMode go_fatal and Message 'unimplemented: <contract ID> <entry name>'"
-      - "TypeScript: Name is '<contract ID> <entry name>: <row name>'. FailureMode is ts_error. An exported function, synchronous or async, has Message 'unimplemented: <contract ID>'. A placeholder, including a private function, has Message 'unimplemented: <contract ID> <entry name>'"
+      - "TypeScript: Name is '<contract ID> <entry name>: <row name>'. Preserve the complete row name. P3-07 uses the pinned Vitest profile with taskTitleValueFormatTruncate set to 0 so the JSON reporter yields this full name. FailureMode is ts_error. An exported function, synchronous or async, has Message 'unimplemented: <contract ID>'. A placeholder, including a private function, has Message 'unimplemented: <contract ID> <entry name>'"
     errors: [invalid_contract, unsupported_kind, invalid_package, parse_error, unsupported_declaration, unresolved_import, ambiguous_import]
     examples:
       - given: {contract_example: billing.ApplyCredit, module_path: example.com/app}
@@ -67,6 +67,25 @@ functions:
           cases:
             - {Path: internal/demo/probe_test.go, Name: TestProbe/vector_fixtures/go_sample.json, FailureMode: go_panic, Message: 'unimplemented: demo.Probe'}
             - {Path: internal/demo/probe_test.go, Name: TestProbe/vector_fixtures/go_sample.json, FailureMode: go_panic, Message: 'unimplemented: demo.Probe'}
+      - given:
+          module_path: example.com/app
+          contract: |
+            contract: demo.probe
+            kind: function
+            version: 1
+            status: draft
+            package: web/src/demo
+            owner: P9-06
+            summary: Exercises the full TypeScript vector row identity.
+            interface:
+              ts: |
+                export function probe(): number;
+            vectors: ["fixtures/harness/very-long-repository-relative-example.json"]
+            functions:
+              - name: probe
+        then:
+          cases:
+            - {Path: web/src/demo/probe.test.ts, Name: 'demo.probe probe: vector fixtures/harness/very-long-repository-relative-example.json', FailureMode: ts_error, Message: 'unimplemented: demo.probe'}
 errors:
   invalid_contract: "the contract failed to load"
   unsupported_kind: "the contract is neither module nor function"
