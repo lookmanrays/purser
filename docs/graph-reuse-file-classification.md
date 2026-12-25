@@ -22,10 +22,10 @@ The digest changes, but the stored fields give the finder no file role.
 
 ## Proposed boundary
 
-- Index ingestion classifies the owning file from evidence at the indexed
+- P2-05 classifies the owning file from evidence at the indexed
   revision. Set explicit precedence when more than one role applies. Establish
   the evidence used for recognized Go and TypeScript tests, generated output
-  and production sources in the indexing contracts. A file whose classification
+  and production sources in the classifier contract. A file whose classification
   cannot be established is unknown.
 - The graph store persists the file classification alongside the indexed
   file. Older indexes read as unknown until reindexed. The reuse finder
@@ -38,8 +38,34 @@ The digest changes, but the stored fields give the finder no file role.
   repositories whose classification evidence is incomplete.
 
 After approval, specify the field and compatibility in the store contract,
-the classification rules in the ingestion contracts, and the filter in
+the classification rules at snapshot publication, and the filter in
 P2-07. Check the original at a normal source path still ranks in the top three,
 a Go test helper and a TypeScript test are excluded, and generated and unknown
 files at normal source paths are excluded. P2-07's formal audit still follows
 P2-02 and P2-03. Its outcome gates the P3-02 context pack.
+
+## Publisher, frozen tests and digest
+
+P2-05 owns classification at graph publication. An independently specified
+graph classification and store follow-up supplies the classifier and the
+file-node field. P2-05 invokes it on normalized file nodes after either SCIP
+or syntax loading and before the indexed graph is written. P2-07 consumes
+the persisted field. This avoids classifying in the CLI, which depends on
+P2-07, and gives full and incremental indexing the same classifier.
+
+P2-02 and P2-03 continue to emit unclassified batches. The P2-02 frozen
+goldens compare complete file nodes. Both existing freezes stay valid
+because the loader outputs still hold the field's zero value. New
+classification tests belong to the follow-up and P2-05. P2-07 tests filtering
+using a populated store.
+
+Unknown is the zero value and is omitted in JSON. `Digest` includes a
+nonempty classification as part of each canonical indexed file row. Old
+stored rows with the absent field decode as unknown and retain their exact
+canonical bytes. P2-01's existing digest fixture stays valid. Newly
+classified rows enter the same digest on both clean full and incremental
+index runs.
+
+If classification evidence changes with the source, test configuration or
+generated-file inventory, the publisher must reclassify affected files.
+Use the full-index path when affected classifications cannot be bounded.
