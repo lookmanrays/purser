@@ -37,9 +37,10 @@ still identifies a run by its test file.
   Map a reused profile against the current indexed symbols before publishing.
 - The graph store owns publication. Give coverage a write scoped to its
   `covered_by` edges for the test IDs being refreshed or removed. Replace the
-  old edges and write any coverage-owned test nodes in the same transaction.
-  Reject a write against a superseded index. A partial profile from a failed
-  test can still replace the prior result and retains its failed status.
+  old coverage edges and write coverage-owned test records in the same
+  observation transaction. Reject a write against a superseded index. A
+  partial profile from a failed test can replace the prior result and
+  retains its failed status.
 - A repository-wide cache key would also invalidate unrelated tests. A
   per-test input inventory preserves reuse where inputs can be established.
   File-level store replacement would give coverage responsibility for
@@ -59,6 +60,13 @@ IDs atomically within that identity. Reject a write when the index advanced
 or when the identity does not match. A failed run's partial observations
 belong to that identity and carry their failure status.
 
+The file-level Vitest identity `test:ts:<repo-relative file>` is a
+coverage-owned test record. Store it with the coverage observations under
+the same indexed commit and digest. The observation view resolves Vitest
+coverage edges against those records. Go edges refer to existing indexed
+SCIP test IDs. A Vitest run therefore adds its test record and edges to the
+coverage view without adding indexed rows.
+
 P2-05's per-file and whole-snapshot index writes leave those observations
 intact, including when coverage is disabled. Once the index moves, the old
 observations are historical. A current coverage query takes the exact
@@ -75,4 +83,6 @@ only. The result of running that test on the candidate supplies its verdict.
 The owner can decide #193 and #194 together. Specify both in one graph-store
 contract amendment. In the same regression, exercise index-only updates,
 historical observation lookup, stale publication rejection and the observer
-fallback when the base has no usable coverage.
+fallback when the base has no usable coverage. Publish Vitest coverage for a
+file the indexer emitted without a test node. Its test record and edge must
+be readable in the coverage view and the indexed digest must stay byte-identical.
