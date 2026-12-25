@@ -49,3 +49,30 @@ After approval, specify the cache inputs, retirement and edge publication in
 the relevant contracts. Verify an unchanged cache hit, the imported-package
 change, a refreshed result that clears a still-valid old edge, and rollback
 on a rejected write. Complete the P2-06 audit after P2-02 and P2-03 settle.
+
+## Index and observer boundary
+
+Coverage observations are separate from indexed graph rows in the same
+store. The coverage runner publishes a result against the exact commit and indexed
+digest used to resolve the symbols. Replace coverage for the affected test
+IDs atomically within that identity. Reject a write when the index advanced
+or when the identity does not match. A failed run's partial observations
+belong to that identity and carry their failure status.
+
+P2-05's per-file and whole-snapshot index writes leave those observations
+intact, including when coverage is disabled. Once the index moves, the old
+observations are historical. A current coverage query takes the exact
+indexed identity. P2-08 records the complete indexed graph digest from #193.
+The digest includes all indexed rows. Test execution does not alter it.
+
+P4-03a queries the exact diff base for coverage of pre-change symbols,
+including deleted or renamed symbols, then runs selected tests on the
+candidate. Missing, partial or unmappable evidence calls for the full
+configured regression suite. If that suite cannot run, the verdict is
+inconclusive. A historical observation is evidence for selecting a test
+only. The result of running that test on the candidate supplies its verdict.
+
+The owner can decide #193 and #194 together. Specify both in one graph-store
+contract amendment. In the same regression, exercise index-only updates,
+historical observation lookup, stale publication rejection and the observer
+fallback when the base has no usable coverage.
