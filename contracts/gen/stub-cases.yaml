@@ -1,0 +1,146 @@
+contract: gen.GenerateWithCases
+kind: function
+version: 1
+status: draft
+package: internal/gen/stubs
+owner: P3-06c
+summary: Generates skeleton files and the expected failure for each row rendered into a test skeleton.
+spec_refs: [contracts/gen/stubs.yaml, docs/packages/P3-07.md]
+interface:
+  go: |
+    // Case identifies one rendered test row and its expected failure.
+    type Case struct {
+        Path string // relative path of the author file
+        Name string // Go test2json Test or Vitest assertionResults[].fullName
+        FailureMode string // go_panic, go_fatal or ts_error
+        Message string // failure message before runner-specific decoration
+    }
+
+    func GenerateWithCases(contractPath string, opts Options) ([]File, []Case, error)
+functions:
+  - name: GenerateWithCases
+    post:
+      - "same input, file bytes, file order and errors as Generate. A generation failure returns no files and no cases. Both entry points use the same generator"
+      - "emit one case for each row rendered into an author file, in author-file order, then entry and table-row order. A functions entry with neither examples nor contract vectors emits exactly one placeholder row under gen.stubs and yields its case. A contract without functions entries yields zero cases. Preserve duplicate identities in their original positions for the validator to diagnose"
+      - "Go: Name is the emitted Go test function name, then '/', then the table row's name in Go testing display form. Replace Unicode whitespace with '_' and use strconv.QuoteRune without its enclosing quotes for non-printable runes. Preserve slashes. The name precedes any runner-added disambiguation suffix. A row calling a stub has FailureMode go_panic and Message 'unimplemented: <contract ID>'. A row that uses t.Fatal, including every placeholder row, has FailureMode go_fatal and Message 'unimplemented: <contract ID> <entry name>'. A placeholder is named '<test function>/placeholder'"
+      - "TypeScript: Name is '<contract ID> <entry name>: <row name>'. Preserve the complete row name. P3-07 uses the pinned Vitest profile with taskTitleValueFormatTruncate set to 0 so the JSON reporter yields this full name. FailureMode is ts_error. A row that calls an exported function, synchronous or async, has Message 'unimplemented: <contract ID>'. Any row that throws directly, including every placeholder row and a row for a private function, has Message 'unimplemented: <contract ID> <entry name>'. A placeholder is named '<contract ID> <entry name>: placeholder'"
+    errors: [invalid_contract, unsupported_kind, invalid_package, parse_error, unsupported_declaration, unresolved_import, ambiguous_import]
+    examples:
+      - given: {contract_example: billing.ApplyCredit, module_path: example.com/app}
+        then:
+          cases:
+            - {Path: internal/billing/apply_credit_test.go, Name: TestApplyCredit/example_1, FailureMode: go_panic, Message: 'unimplemented: billing.ApplyCredit'}
+            - {Path: internal/billing/apply_credit_test.go, Name: TestApplyCredit/example_2, FailureMode: go_panic, Message: 'unimplemented: billing.ApplyCredit'}
+      - given: {contract_example: shop.cart, module_path: example.com/shop}
+        then:
+          cases:
+            - {Path: internal/shop/cart/cart_test.go, Name: TestCart_Total/example_1, FailureMode: go_panic, Message: 'unimplemented: shop.cart'}
+            - {Path: internal/shop/cart/cart_test.go, Name: TestCheckout/example_1, FailureMode: go_fatal, Message: 'unimplemented: shop.cart checkout'}
+      - given: {contract_example: billing.applyCredit, module_path: example.com/app}
+        then:
+          cases:
+            - {Path: web/src/billing/apply-credit.test.ts, Name: 'billing.applyCredit applyCredit: example 1', FailureMode: ts_error, Message: 'unimplemented: billing.applyCredit'}
+            - {Path: web/src/billing/apply-credit.test.ts, Name: 'billing.applyCredit applyCredit: example 2', FailureMode: ts_error, Message: 'unimplemented: billing.applyCredit'}
+      - given: {contract_example: ui.cart, module_path: example.com/app}
+        then:
+          cases:
+            - {Path: web/src/cart/cart.test.ts, Name: 'ui.cart total: example 1', FailureMode: ts_error, Message: 'unimplemented: ui.cart'}
+            - {Path: web/src/cart/cart.test.ts, Name: 'ui.cart subtotal: example 1', FailureMode: ts_error, Message: 'unimplemented: ui.cart subtotal'}
+            - {Path: web/src/cart/cart.test.ts, Name: 'ui.cart estimate: example 1', FailureMode: ts_error, Message: 'unimplemented: ui.cart'}
+      - given:
+          module_path: example.com/app
+          contract: |
+            contract: demo.Probe
+            kind: function
+            version: 1
+            status: draft
+            package: internal/demo
+            owner: P9-05
+            summary: Exercises the vector row identity.
+            interface:
+              go: |
+                func Probe() error
+            vectors: ["fixtures/go sample.json", "fixtures/go sample.json"]
+            functions:
+              - name: Probe
+        then:
+          cases:
+            - {Path: internal/demo/probe_test.go, Name: TestProbe/vector_fixtures/go_sample.json, FailureMode: go_panic, Message: 'unimplemented: demo.Probe'}
+            - {Path: internal/demo/probe_test.go, Name: TestProbe/vector_fixtures/go_sample.json, FailureMode: go_panic, Message: 'unimplemented: demo.Probe'}
+      - given:
+          module_path: example.com/app
+          contract: |
+            contract: demo.probe
+            kind: function
+            version: 1
+            status: draft
+            package: web/src/demo
+            owner: P9-06
+            summary: Exercises the full TypeScript vector row identity.
+            interface:
+              ts: |
+                export function probe(): number;
+            vectors: ["fixtures/harness/very-long-repository-relative-example.json"]
+            functions:
+              - name: probe
+        then:
+          cases:
+            - {Path: web/src/demo/probe.test.ts, Name: 'demo.probe probe: vector fixtures/harness/very-long-repository-relative-example.json', FailureMode: ts_error, Message: 'unimplemented: demo.probe'}
+      - given:
+          module_path: example.com/app
+          contract: |
+            contract: demo.goRows
+            kind: function
+            version: 1
+            status: draft
+            package: internal/demo
+            owner: P9-07
+            summary: Exercises the Go placeholder beside a callable example.
+            interface:
+              go: |
+                func Collect() error
+                func Check() error
+            functions:
+              - name: Collect
+                examples:
+                  - {given: {}, then: {}}
+              - name: Check
+        then:
+          cases:
+            - {Path: internal/demo/go_rows_test.go, Name: TestCollect/example_1, FailureMode: go_panic, Message: 'unimplemented: demo.goRows'}
+            - {Path: internal/demo/go_rows_test.go, Name: TestCheck/placeholder, FailureMode: go_fatal, Message: 'unimplemented: demo.goRows Check'}
+      - given:
+          module_path: example.com/app
+          contract: |
+            contract: demo.tsRows
+            kind: function
+            version: 1
+            status: draft
+            package: web/src/demo
+            owner: P9-08
+            summary: Exercises the TypeScript placeholder for an exported async function.
+            interface:
+              ts: |
+                export function collect(): number;
+                export async function check(): Promise<void>;
+            functions:
+              - name: collect
+                examples:
+                  - {given: {}, then: {}}
+              - name: check
+        then:
+          cases:
+            - {Path: web/src/demo/ts-rows.test.ts, Name: 'demo.tsRows collect: example 1', FailureMode: ts_error, Message: 'unimplemented: demo.tsRows'}
+            - {Path: web/src/demo/ts-rows.test.ts, Name: 'demo.tsRows check: placeholder', FailureMode: ts_error, Message: 'unimplemented: demo.tsRows check'}
+errors:
+  invalid_contract: "the contract failed to load"
+  unsupported_kind: "the contract is neither module nor function"
+  invalid_package: "the Go package name is invalid"
+  parse_error: "the interface did not parse"
+  unsupported_declaration: "the interface uses an unsupported form"
+  unresolved_import: "a Go qualifier does not resolve"
+  ambiguous_import: "two allowed imports resolve the same qualifier"
+reuse: [stubs.Generate]
+invariants:
+  - "case rows are collected from the same data used to render the skeleton"
+  - "equal inputs give equal files and cases without writing to disk or running tools"
