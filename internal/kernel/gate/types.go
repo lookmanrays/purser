@@ -17,6 +17,7 @@ type Binding struct {
 	Assignment     *string
 	Witness        *Witness        // observer proof for observation.record (P1-04a)
 	Criterion      *Criterion      // verifier proof for trusted enrollment in obligation.set (P1-04a)
+	Premise        *Premise        // observer proof for assumption.observe (P1-07)
 	GitPreparation *GitPreparation // executor or broker proof for effect.request and effect.authorize (P1-08g)
 	GitObservation *GitObservation // observer proof for effect.reconcile (P1-08g)
 	Attachments    map[string]any  // binding keys ingress did not recognize: any entry is unauthenticated
@@ -36,6 +37,11 @@ type Criterion struct {
 	Observer    string
 	Definition  []byte
 	Environment []byte
+}
+
+// Premise is the evidence an observer measured for an assumption (reference binding["premise"]).
+type Premise struct {
+	Artifact []byte
 }
 
 // MaxProofBytes bounds each byte field of a Witness, Criterion or Premise.
@@ -67,7 +73,8 @@ type Tentative struct {
 	Binding    Binding
 	Commitment string
 	Artifacts  ArtifactStore
-	OpCount    int // ops in the proposal (P1-08g)
+	OpCount    int                    // ops in the proposal (P1-08g)
+	Base       *projection.Projection // the snapshot at BaseRevision when it is neither 0 nor the head (P1-07)
 }
 
 // Rejection describes a semantic refusal with code and details.
@@ -87,7 +94,8 @@ type Outcome struct {
 	Events    []codec.EventSpec
 	Rejection *Rejection
 	Pending   *Pending
-	Hold      *Hold // P1-08g
+	Hold      *Hold          // P1-08g
+	Details   map[string]any // admitted receipt details from this apply
 }
 
 // Hold asks the gate to hold a sole-op proposal for the principal, as it

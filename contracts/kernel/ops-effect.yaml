@@ -88,13 +88,17 @@ functions:
     examples:
       - {given: {state: confirmed_absent, matching_transitions: 1}, then: false}
   - name: Bound
-    post: ["the callers rule below, as one predicate (effectops.bound)"]
+    post:
+      - "the role, actor and assignment rules below, as one predicate (effectops.bound). Admission separately checks that effect.authorize carries GitPreparation and effect.reconcile carries GitObservation"
     examples:
       - {given: {op: effect.authorize, actor: "broker:git", role: broker, assignment: "the op's effect"}, then: true}
       - {given: {op: effect.request, role: executor, assignment: "not the intent's assignment"}, then: false}
   - name: ExecutorAccess
+    post:
+      - "return false for a binding with an absent assignment or commitment. Otherwise delegate to View.AssignmentHeldBy with the assignment, commitment and actor from the trusted binding and the snapshot passed by the caller"
     examples:
       - {given: {binding: "executor whose assignment names another executor"}, then: false}
+      - {given: {binding: "the recorded executor of a retired assignment in its commitment"}, then: true}
   - name: callers
     post:
       - "effect.authorize: role broker, actor broker:git, assignment the op's effect, with a GitPreparation; effect.reconcile: role observer, actor observer:git, assignment the op's attempt, with a GitObservation"
