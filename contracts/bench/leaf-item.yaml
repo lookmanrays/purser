@@ -1,0 +1,24 @@
+contract: bench.leaf-item
+kind: data
+version: 1
+status: draft
+owner: P5-05
+summary: Defines one publishable leaf benchmark item and the boundary between model inputs and the reference solution.
+spec_refs: [docs/design.md#evaluation, contracts/format/contract-v1.draft.md, docs/packages/P5-05.sources.json]
+data:
+  - {name: id, type: string, required: true, rule: "Unique in the full leaf corpus, equal to the enclosing item-directory name. Use lowercase ASCII letters, digits and hyphens."}
+  - {name: language, type: string, required: true, rule: "go or typescript. The function contract and fixture workspace use the same language."}
+  - {name: category, type: string, required: true, rule: "One of pure, io, parsing, concurrency, http or react_hook."}
+  - {name: difficulty, type: string, required: true, rule: "One of easy, medium or hard."}
+  - {name: source, type: object, required: true, rule: "Exactly repository, commit and path. Repository identifies an owner-approved public source. Commit is its full pinned Git object ID. Path is the slash-relative file holding the target function."}
+  - {name: symbol, type: string, required: true, rule: "Names the one target function in the function contract and its workspace."}
+  - {name: file, type: string, required: true, rule: "The slash-relative target file within workspace. Its enclosing package provides the contract's interface types."}
+invariants:
+  - "each item directory has item.yaml with exactly the data fields, contract.yaml with a valid format-v1 function contract and at least one example, workspace/ containing the stubbed surrounding package and independently frozen benchmark tests, and reference/ containing the pinned original target file"
+  - "workspace paths are relative and contain no symlink or path traversal. The only model inputs are the function contract and designated workspace files. Neither the function contract nor the workspace contains the reference body, reference files or the source-repository locator"
+  - "run each item's identical frozen tests on two fresh isolated copies. The stub run compiles and reaches a targeted assertion or the unimplemented error. The reference run overlays the original target file and passes. Both runs work offline with synthetic inputs and fixtures"
+  - "each batch contains the 25 item IDs, target symbols and pinned source paths approved for it in docs/packages/P5-05.sources.json. Copy upstream content only from the listed repository, commit and paths. Verify the Git blob of each copied upstream file before using it. Preserve its applicable notices and record exact stub and reference test evidence per item"
+  - "each batch keeps the pinned LICENSE for every contributing repository and the pinned NOTICE from Codencer byte-for-byte in licenses/<repository name>/. Preserve source notices on copied files and record the paths modified for the fixture"
+non_goals:
+  - "Publishing private project content or fetching remote source during a benchmark run"
+  - "Model calls, scoring and tier selection"
