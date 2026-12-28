@@ -1,0 +1,275 @@
+{
+  "_comment": "From the repository root run python3.11 -IB internal/schema/testdata/cli/generate.py. The reference EffectAuthority lifecycle trace drives the store to dispatch. The isolated reference CLI captures stdout and process exits from that revision, malformed proposals and separate disposable history probes.",
+  "domain_exits": {
+    "pending": 3,
+    "rejected": 4,
+    "success": 0
+  },
+  "error_exits": {
+    "bad_revision": 4,
+    "id_conflict": 4,
+    "inactive_assignment": 4,
+    "integrity_error": 7,
+    "invalid_input": 2,
+    "not_found": 4,
+    "unauthenticated": 5,
+    "unavailable": 6,
+    "unsupported_version": 7
+  },
+  "malformed_proposals": {
+    "duplicate_key": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "invalid_utf8": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "lone_surrogate": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "nonfinite": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "noninteger": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "overflow": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "stray_character": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "trailing_data": {
+      "exit": 2,
+      "stdout": {
+        "error": {
+          "code": "invalid_input",
+          "details": {}
+        },
+        "v": 1
+      }
+    }
+  },
+  "reference_errors": {
+    "bad_revision": {
+      "exit": 4,
+      "stdout": {
+        "error": {
+          "code": "bad_revision",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "inactive_assignment": {
+      "exit": 4,
+      "stdout": {
+        "error": {
+          "code": "inactive_assignment",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "integrity_error": {
+      "exit": 7,
+      "stdout": {
+        "error": {
+          "code": "integrity_error",
+          "details": {
+            "revision": 2
+          }
+        },
+        "v": 1
+      }
+    },
+    "not_found": {
+      "exit": 4,
+      "stdout": {
+        "error": {
+          "code": "not_found",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "unavailable": {
+      "exit": 6,
+      "stdout": {
+        "error": {
+          "code": "unavailable",
+          "details": {}
+        },
+        "v": 1
+      }
+    },
+    "unsupported_version": {
+      "exit": 7,
+      "stdout": {
+        "error": {
+          "code": "unsupported_version",
+          "details": {
+            "revision": 1
+          }
+        },
+        "v": 1
+      }
+    }
+  },
+  "replies": {
+    "context": {
+      "acceptance": "automatic",
+      "assignment": {
+        "executor": "executor:beta",
+        "id": "AS-B"
+      },
+      "capabilities": [
+        {
+          "capability": "git.commit",
+          "expires_at": "2026-11-18T14:00:00.000000Z",
+          "grant": "G-publish",
+          "paths": [
+            "notify/retry.py"
+          ],
+          "repository": "R-notify",
+          "repository_instance": "7777777777777777777777777777777777777777777777777777777777777777",
+          "resource": "refs/heads/purser-demo",
+          "slot": "publish"
+        }
+      ],
+      "commitment": {
+        "id": "C-notify",
+        "statement": "Add notification retries."
+      },
+      "decisions": [
+        {
+          "choice": "exponential",
+          "id": "D-revised",
+          "revision": 41,
+          "support": []
+        }
+      ],
+      "effects": [
+        {
+          "effect": "F-publish",
+          "slot": "publish",
+          "state": "dispatching"
+        }
+      ],
+      "head_hash": "a040f59c31b96940017cfe7a0738039544162fd4a66a2481f3ec9d4f1cb526e5",
+      "limits": {
+        "results_per_assignment": 1,
+        "shared_effects": 1
+      },
+      "obligations": [
+        {
+          "definition_sha256": "96b332a0b3bce7722c54ffc1ed81ba84d777e69fabce165337fcd49b85d5708f",
+          "environment_sha256": "506ff2e067b80659af54b389a340ca7676dcf954f5a6605920f2dbe0d031e2dc",
+          "id": "O-retries",
+          "state": "passed",
+          "title": "Queue behavior",
+          "verifier": "verifier:test",
+          "version": 1,
+          "witness": {
+            "evidence": "E-B",
+            "id": "O-retries",
+            "run": "V-B",
+            "version": 1,
+            "waiver": null
+          }
+        }
+      ],
+      "observations": [
+        {
+          "artifact_sha256": "604cee807f644af47487bf2bbab442b94212ac5119f36f995f78e9e4694dae8c",
+          "id": "Obs-B",
+          "observer": "observer:test",
+          "run": "V-B"
+        }
+      ],
+      "reasons": [
+        {
+          "code": "effect_unresolved",
+          "refs": [
+            "F-publish"
+          ]
+        }
+      ],
+      "revision": 84,
+      "v": 1,
+      "work": {
+        "candidate": {
+          "algorithm": "sha1",
+          "digest": "3333333333333333333333333333333333333333",
+          "kind": "git.commit"
+        },
+        "children": [],
+        "coverage": null,
+        "generation": 2,
+        "id": "W2",
+        "state": "submitted",
+        "title": "Implement W2"
+      }
+    },
+    "frontier": {
+      "actions": [
+        {
+          "action": "reconcile",
+          "subject": "F-publish"
+        }
+      ],
+      "as_of": "2026-11-18T13:59:59.000000Z",
+      "head_hash": "a040f59c31b96940017cfe7a0738039544162fd4a66a2481f3ec9d4f1cb526e5",
+      "revision": 84,
+      "v": 1
+    }
+  }
+}

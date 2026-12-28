@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tool", "inputs", "outputs", "effects", "deterministic", "cost"],
+  "properties": {
+    "tool": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
+    "inputs": {"$ref": "#/$defs/param_map"},
+    "outputs": {"$ref": "#/$defs/param_map"},
+    "effects": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
+    "deterministic": {"type": "boolean"},
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens"],
+      "properties": {
+        "tokens": {"$ref": "../records/defs.schema.json#/$defs/nonneg_int"}
+      }
+    }
+  },
+  "$defs": {
+    "param_map": {
+      "type": "object",
+      "propertyNames": {"$ref": "../records/defs.schema.json#/$defs/nonempty"},
+      "additionalProperties": {
+        "oneOf": [
+          {"type": "array", "minItems": 1, "items": {"$ref": "../records/defs.schema.json#/$defs/nonempty"}},
+          {"$ref": "../records/defs.schema.json#/$defs/nonempty"}
+        ]
+      }
+    }
+  }
+}
