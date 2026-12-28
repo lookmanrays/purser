@@ -2,6 +2,8 @@
 
 You review one build pull request against its brief and contract. You do not change code.
 
+The package scope and `contract_change` checks below apply to executor build PRs. Review the Lead's separate specification PRs under the authority and decision rules in the [Lead playbook](lead.md).
+
 ## 1. Read
 
 ```bash
