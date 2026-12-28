@@ -1,0 +1,65 @@
+contract: graph.scip-metadata
+kind: module
+version: 1
+status: draft
+package: internal/graph/scip
+layer: graph
+allowed_imports: [internal/graph/store]
+owner: P2-02a
+summary: Interprets normalized SCIP occurrence positions, source spelling and symbol metadata for the graph loader.
+spec_refs: [contracts/graph/scip.yaml]
+interface:
+  go: |
+    type scipDescriptor struct {
+        Name string
+        Suffix string
+    }
+
+    func rangeToStore(typed, legacy []int32, encoding string, lines []string) (store.Range, error)
+    func typescriptExported(typedEnclosing, legacyEnclosing []int32, encoding string, lines []string) bool
+    func classifySymbol(kind string, descriptors []scipDescriptor) (string, bool)
+    func symbolText(displayName, signature string, docs []string, descriptors []scipDescriptor) (name, signatureText, doc string)
+    func isGoTestFunction(name string) bool
+    func isGoExported(name string) bool
+functions:
+  - name: rangeToStore
+    pre: ["encoding is utf8, utf16 or utf32, resolved by the loader from the document or indexer"]
+    post:
+      - "use a non-nil typed range in preference to legacy. Three values supply line, start column and end column. Four supply start line, start column, end line and end column. A selected range of any other length is invalid even when the fallback exists"
+      - "convert zero-based line and column values to store.Range with one-based lines and byte columns. UTF-8 counts bytes. UTF-16 counts code units at rune boundaries. UTF-32 counts runes. Either endpoint may be the end of its line. A malformed, out-of-bounds or reversed range returns a non-nil error for the loader to report as invalid_index"
+    examples:
+      - given: {typed: [0, 3, 4], legacy: [0, 1, 2], encoding: utf16, lines: ["a😀b"]}
+        then: {StartLine: 1, StartCol: 5, EndLine: 1, EndCol: 6}
+      - {given: {typed: [0, 2, 3], encoding: utf16, lines: ["a😀b"]}, then: {error: true}}
+  - name: typescriptExported
+    post:
+      - "take the start of the declaration occurrence's enclosing range using typed precedence and source position conversion. Report true when its first keyword is export and it is an export of that declaration, including default and declare. Export clauses and star re-exports return false. A missing or invalid start returns false"
+    examples:
+      - {given: {typed_enclosing: [0, 0, 18], encoding: utf8, lines: ["export const X = 1"]}, then: true}
+      - {given: {typed_enclosing: [0, 0, 12], encoding: utf8, lines: ["export { X }"]}, then: false}
+  - name: classifySymbol
+    post:
+      - "kind and suffix are the SCIP enum names. Use graph.scip's symbol kind table. UnspecifiedKind uses the trailing descriptor rule. A kind that does not make a symbol node returns the empty string and false"
+    examples:
+      - {given: {kind: UnspecifiedKind, descriptors: [{Name: T, Suffix: Type}, {Name: F, Suffix: Method}]}, then: {kind: method, ok: true}}
+      - {given: {kind: Module}, then: {kind: "", ok: false}}
+  - name: symbolText
+    post:
+      - "use displayName when present, otherwise the final descriptor's name or the empty string. Preserve signature_documentation.text when present. Remove the first documentation entry exactly when it is a single Markdown fenced code block. Its inner lines become the signature only when the explicit signature is empty. Join the remaining documentation entries with two newlines"
+    examples:
+      - given: {display_name: "", signature: "func F()", docs: ["```go\nold\n```", "first", "second"], descriptors: [{Name: F, Suffix: Method}]}
+        then: {name: F, signature: "func F()", doc: "first\n\nsecond"}
+  - name: isGoTestFunction
+    post:
+      - "report Go testing names with prefix Test, Benchmark, Fuzz or Example followed by an empty suffix or a first rune that is not Unicode lower case. The loader separately checks the file extension and symbol kind"
+    examples:
+      - {given: {name: TestAmount}, then: true}
+      - {given: {name: Testamount}, then: false}
+  - name: isGoExported
+    post:
+      - "report whether the first rune is Unicode upper case. An empty name returns false"
+    examples:
+      - {given: {name: Åmount}, then: true}
+      - {given: {name: amount}, then: false}
+invariants:
+  - "interpretation reads only the supplied facts and lines. The loader owns reads, protobuf types and graph batches"
