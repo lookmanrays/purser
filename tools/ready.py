@@ -24,9 +24,9 @@ Steps and owners:
     resume        worker        the Lead resolved the escalation; the note's author continues
     contract      lead          draft brief: contract still to be designed
     hold          lead          the manager holds the PR: no freeze, merge or resume until released
-    blocked       -             waiting for dependencies. A resolution can add one, so build
-                                and resume wait too: a build for every dependency to be done,
-                                tests for each to be done or frozen
+    blocked       -             waiting for dependencies. An open build PR also waits for
+                                every dependency to be done. Resuming tests waits for each
+                                dependency to be done or frozen
 
 A verdict is a comment (or review) whose first line starts with APPROVE or
 REQUEST CHANGES and names its author in parentheses, for example
@@ -244,6 +244,9 @@ def assess(repo, briefs, pulls, tags):
                     rows.append({**row, **waiting, "detail": waiting["detail"] + "; escalation resolved by the lead"})
                 else:
                     rows.append({**row, "step": "resume", "owner": builder, "detail": "escalation resolved by the lead"})
+                continue
+            if unmet:
+                rows.append({**row, **waiting})
                 continue
             needed = {reviewer} | ({"lead"} if pid.startswith("P1-") else set())
             latest, since = verdicts(repo, num, reviewer), head_time(repo, sha)
