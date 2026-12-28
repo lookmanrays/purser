@@ -29,7 +29,7 @@ functions:
   - name: GoCoverage
     post:
       - "each test function runs alone with -coverpkg=./...; covered blocks map to the symbols whose ranges contain them"
-      - "test nodes test:go:<package>.<TestName>; edges symbol -> test with kind covered_by"
+      - "Go coverage uses the graph.scip test ID test:<repository-relative path>:<function name>; edges symbol -> that test with kind covered_by"
       - "cache key: SHA-256 of the test file and the package's source files"
     errors: [go_failed, timeout]
     examples:
