@@ -51,6 +51,8 @@ jobs:
         run: make briefcheck
       - name: Check briefs and contracts
         run: python3 -I tools/check_briefs.py
+      - name: Check readiness scheduling
+        run: python3 -IB -m unittest discover -s tools -p test_ready.py
       - name: Check Python reference vectors
         run: python3 reference/python/docs/contracts/check_vectors.py
         env:
