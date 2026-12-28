@@ -57,3 +57,7 @@ jobs:
         run: python3 reference/python/docs/contracts/check_vectors.py
         env:
           PYTHONDONTWRITEBYTECODE: "1"
+      - name: Fuzz smoke
+        run: make fuzz
+      - name: Benchmark ratio checks
+        run: make bench
