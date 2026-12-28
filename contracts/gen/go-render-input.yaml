@@ -1,0 +1,54 @@
+contract: gen.go-render-input
+kind: module
+version: 1
+status: draft
+package: internal/gen/stubs
+layer: plan
+allowed_imports: []
+owner: P3-06d
+summary: Resolves the parsed Go source into retained imports and raw leading comments for the generator.
+spec_refs: [contracts/gen/go-source.yaml, contracts/gen/stubs.yaml]
+interface:
+  go: |
+    import "go/ast"
+
+    type goRenderImport struct {
+        Binding goSourceImport
+        Alias string
+        Standard bool
+    }
+
+    func (s goSource) leadingDocText(d ast.Decl) string
+    func (s goSource) resolveImports(nodes []ast.Node, allowed []string, modulePath string, testOutput, needsTesting bool) ([]goRenderImport, error)
+functions:
+  - name: goSource.leadingDocText
+    pre: ["d belongs to this goSource"]
+    post:
+      - "return the normalized raw source from the first source offset of d's owned leading doc comments through the end of their last raw comment, or the empty string. End a line comment at LF or EOF and a block comment after its closing delimiter. Keep bare CR bytes inside the span and use the owning group selected by gen.go-source"
+    examples:
+      - {given: {raw: "/* before\rafter */\nfunc F()", declaration: F}, then: "/* before\rafter */"}
+      - {given: {raw: "// previous\n\nfunc F()", declaration: F}, then: ""}
+  - name: goSource.resolveImports
+    pre:
+      - "nodes are AST nodes from the one parsed source that the output will retain. The stub supplies non-import declarations, including signatures. A skeleton supplies the receiver and parameter type nodes it emits. testOutput is true for a skeleton. needsTesting is true exactly when the skeleton contains tests"
+    post:
+      - "reject an explicit dot import before qualifier resolution, with *goSourceError Code unsupported_declaration and Detail 'Go dot import: <path>'. The import path in the detail is unquoted"
+      - "a qualifier is the identifier X of a selector X.Y with no lexical declaration at that use. Honor local and package declarations, including declarations inside an initializer. Use the existing parsed source and retain binding metadata needed to distinguish these cases. No dependency package is loaded"
+      - "visit qualifier names in byte order. Resolve explicit import binding first, then an allowed_imports path with that tail under modulePath, then the standard-library names in gen.stubs. Explicit imports with no alias bind to the path tail. Authors use an explicit alias when a package declares a different name. A qualifier with multiple distinct matching paths at the first matching level returns ambiguous_import. An unresolved qualifier or required allowed_imports path with an empty modulePath returns unresolved_import. Both qualifier errors are *goSourceError with Detail equal to the qualifier"
+      - "return the distinct retained (Name, Path) pairs, ordered first by standard-library group then by path and name in byte order. A resolved repo import prefixed by modulePath is nonstandard. For other imports the first path segment without a dot denotes the standard-library group. Keep explicit blank imports only in the stub. An unused ordinary or aliased import is omitted. Alias is empty for an implicit spelling, or the authored alias including when it equals the path tail. Standard reports the group used for sorting. When an implicit and explicit spelling of the same pair are both authored, retain the explicit alias"
+      - "for needsTesting add canonical testing for path testing with an empty Alias. It is the same binding as testing with an explicit testing alias, so retain it once with an empty Alias. Keep a distinct alias such as tt when used by a retained type. Return any retained noncanonical testing binding to the caller for fixed-name checking"
+    errors: [unsupported_declaration, ambiguous_import, unresolved_import]
+    examples:
+      - {given: {explicit: [{name: testing, path: testing}], selector: "testing.T", output: skeleton}, then: [{name: testing, path: testing, alias: "", standard: true}]}
+      - {given: {explicit: [{name: tt, path: testing}], selector: "tt.T", output: skeleton}, then: [{name: testing, path: testing, alias: "", standard: true}, {name: tt, path: testing, alias: tt, standard: true}]}
+      - {given: {explicit: [{name: money, path: example.com/money}], selector: "money.Amount", output: stub}, then: [{name: money, path: example.com/money, alias: money, standard: false}]}
+      - {given: {explicit: [{name: ".", path: io}], output: stub}, then: {code: unsupported_declaration, detail: "Go dot import: io"}}
+      - {given: {source: "var X = func() int { b := struct{ N int }{1}; return b.N }()", output: stub}, then: []}
+invariants:
+  - "a binding pair is data for the caller's collision check. The resolver grants no dependency or layer approval"
+errors:
+  unsupported_declaration: "an authored dot import"
+  ambiguous_import: "one required qualifier names multiple distinct paths"
+  unresolved_import: "no supported path for a required qualifier, or the module path for it is missing"
+non_goals:
+  - "Template emission, global binding collision rules, dependency approval and TypeScript"
