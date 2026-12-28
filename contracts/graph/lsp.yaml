@@ -4,7 +4,7 @@ version: 1
 status: draft
 package: internal/graph/lsp
 layer: graph
-allowed_imports: []
+allowed_imports: [internal/graph/lsp/internal/stdio, internal/graph/lsp/internal/project]
 owner: P2-04
 summary: Minimal LSP client for gopls and typescript-language-server.
 interface:
@@ -28,9 +28,9 @@ interface:
 
     // Error is every error the client returns; callers use errors.As.
     type Error struct {
-        Code    string // timeout, server_crashed, server_error or rename_rejected
-        RPCCode int    // server_error: the JSON-RPC error code; 0 otherwise
-        Message string // server_error: the JSON-RPC message; otherwise a description
+        Code    string // timeout, server_crashed, server_error, rename_rejected or workspace_layout
+        RPCCode int    // a JSON-RPC error response's code; 0 for local errors
+        Message string // a JSON-RPC error response's message; otherwise a description
     }
     func (e *Error) Error() string
 
@@ -40,7 +40,7 @@ interface:
     type Config struct {
         Command []string // e.g. ["gopls"] or ["typescript-language-server", "--stdio"]
         Root    string
-        Timeout time.Duration
+        Timeout time.Duration // nonpositive uses 30 seconds
     }
 
     type Client struct{ /* unexported */ }
@@ -53,6 +53,30 @@ interface:
     func (c *Client) Rename(ctx context.Context, path string, line, col int, newName string) ([]Edit, error)
     func (c *Client) Close() error
 functions:
+  - name: Start
+    post:
+      - "validates the client configuration and constructs a lazy client. It starts no process until the first query. Invalid local configuration is server_error with RPCCode zero"
+      - "supported project discovery comes from graph.lsp.project. The client recognizes gopls and typescript-language-server by the configured executable basename. Other commands use explicitly open documents with no claim of complete project membership"
+      - "for TypeScript resolve PURSER_TYPESCRIPT to an installed package root or lib directory. If unset, resolve typescript/lib/typescript.js with Node from the real installed server package directory, outside the workspace and without NODE_PATH or NODE_OPTIONS. Use that lib directory for Capture and pass its tsserver.js to initializationOptions.tsserver.path with automatic type acquisition disabled. Failure to resolve the library is workspace_layout on the query"
+    errors: [server_error]
+    examples:
+      - {given: {command: [gopls], workspace: "supported Go module"}, then: {server_processes_started: 0}}
+  - name: Query
+    post:
+      - "Definition, References, Hover, WorkspaceSymbols and Rename share a single context budget from public entry through initialization, inventory, synchronization, RPCs, retry and conversion. Use the earlier context deadline and positive Config.Timeout. A nonpositive Config.Timeout uses 30 seconds"
+      - "one ordered query at a time per generation observes one immutable snapshot for synchronization, request positions and result positions. Open entering documents, update changed documents with monotonic versions, close departed documents, and retain the same source snapshot through a replay"
+      - "an unexpected peer loss may replace the generation once per client. All calls observing the same failed generation share that replacement, and an eligible query retries only once. If a timeout corrupted transport framing, retire that generation without charging the peer-loss allowance. A later call can start a replacement"
+      - "an incomplete or unsupported project inventory, or a requested source path outside a recognized project's captured membership, fails before sending document or query messages, with workspace_layout. Results outside snapshotted documents use the existing disk-based coordinate fallback for external libraries, preserving unknown-file decoding"
+    errors: [timeout, server_crashed, server_error, workspace_layout]
+    examples:
+      - {given: {workspace: supported, open_file_edited: true, method: workspace/symbol}, then: {query_uses: synchronized_revision}}
+      - {given: {startup_exceeds_query_budget: true}, then: {error: timeout, next_call_can_start: true}}
+  - name: Close
+    post:
+      - "marks the client closed and uses one two-second deadline for shutdown, exit and process retirement, including queued writes. A child still alive at the deadline is killed and remains owned by the reaper. Repeated Close after successful closure has no effect"
+    errors: [timeout, server_error]
+    examples:
+      - {given: {peer: acknowledges_shutdown_and_closes_stdout_but_remains_alive}, then: {child_killed: true, reaper_retained: true}}
   - name: SymbolKind
     post:
       - "the store's spellings where it has one: 5 class, 6 method, 9 method, 10 enum, 11 interface, 12 function, 13 var, 14 const, 8 field, 7 field, 22 const, 23 type"
@@ -64,24 +88,25 @@ functions:
     post:
       - "a null result is \"\" with no error"
       - "MarkupContent returns its value verbatim; a MarkedString string returns itself; a MarkedString object {language, value} becomes \"```\" + language + \"\\n\" + value + \"\\n```\"; an array projects each entry so and joins them with \"\\n\\n\""
-    errors: [timeout, server_crashed, server_error]
+    errors: [timeout, server_crashed, server_error, workspace_layout]
     examples:
       - {given: {contents: {kind: markdown, value: "```go\nfunc ApplyCredit(inv Invoice) Invoice\n```\n\nApplyCredit applies a credit."}}, then: "```go\nfunc ApplyCredit(inv Invoice) Invoice\n```\n\nApplyCredit applies a credit."}
       - {given: {contents: [{language: go, value: "func F()"}, "F does it."]}, then: "```go\nfunc F()\n```\n\nF does it."}
   - name: References
     post: ["positions in and out use 1-based lines and 0-based byte columns, as store.Range; the client converts to LSP's 0-based lines and UTF-16 columns exactly"]
-    errors: [timeout, server_crashed, server_error]
+    errors: [timeout, server_crashed, server_error, workspace_layout]
     examples:
       - {given: {fixture: "testdata/exchanges/references.json"}, then: {result: "the recorded locations"}}
   - name: Rename
     post: ["returns edits; never writes files"]
-    errors: [timeout, server_crashed, server_error, rename_rejected]
+    errors: [timeout, server_crashed, server_error, rename_rejected, workspace_layout]
     examples:
       - {given: {fixture: "testdata/exchanges/rename.json"}, then: {edits: "the recorded edits"}}
 errors:
-  timeout: "a call exceeded Config.Timeout; the client stays usable"
-  server_crashed: "the server exited twice"
-  server_error: "a JSON-RPC error response; Error.RPCCode and Error.Message carry its code and message"
+  timeout: "the call or close context ended. RPCCode is zero. Query expiration alone does not consume the peer-loss allowance"
+  server_crashed: "a second spontaneous peer loss exhausted the client's single restart allowance. RPCCode is zero"
+  server_error: "a JSON-RPC error carries its code and message. A local configuration, process, protocol, coordinate or closed-client error has RPCCode zero and a local description"
+  workspace_layout: "the project or installed compiler does not provide a complete supported inventory. RPCCode is zero"
   rename_rejected: "prepareRename refused the position"
 non_goals:
   - "No diagnostics, completion or code actions"

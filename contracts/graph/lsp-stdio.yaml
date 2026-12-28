@@ -1,0 +1,67 @@
+contract: graph.lsp.stdio
+kind: module
+version: 1
+status: draft
+package: internal/graph/lsp/internal/stdio
+layer: graph
+allowed_imports: []
+owner: P2-04b
+summary: Owns one child process, the framed JSON-RPC exchange over its pipes and retirement of the connection.
+interface:
+  go: |
+    type Conn struct{ /* unexported */ }
+
+    // Error classifies a terminal or per-exchange outcome for the LSP client.
+    type Error struct {
+        Code string
+        RPCCode int
+        Message string
+    }
+    func (e *Error) Error() string
+
+    func Start(ctx context.Context, args []string, dir string) (*Conn, error)
+    func (c *Conn) Call(ctx context.Context, method string, params any, result any) error
+    func (c *Conn) Notify(ctx context.Context, method string, params any) error
+    func (c *Conn) Stop(ctx context.Context) error
+functions:
+  - name: Start
+    post:
+      - "starts one child with the given argv and working directory and connects its stdin and stdout using JSON-RPC 2.0 with Content-Length framing"
+      - "ctx bounds creation. Canceling it after a successful return does not retire the connection. A child created during a failed start is retired and reaped"
+      - "the connection has exactly one owner of Cmd.Wait from successful process creation through exit, even if the caller retires the connection or replaces it"
+    errors: [timeout, canceled, process_error]
+    examples:
+      - {given: {context: already_canceled}, then: {error: canceled, child_started: false}}
+  - name: Call
+    post:
+      - "one ctx bounds waiting for the writer, dispatch, response and any best-effort cancellation notification. A request that was not dispatched has no response waiter. A late response cannot satisfy a different call"
+      - "canceling a pending response releases that caller. Cancellation of a write that may already have sent any bytes retires the connection and closes its pipes. Queued and pending callers are released with their own effective context error or the reason for retirement"
+      - "a peer disappearance that cannot complete an exchange retires this connection. An EOF caused by local retirement uses the local reason"
+      - "a JSON-RPC error response preserves its numeric code and message"
+    errors: [timeout, canceled, peer_gone, retired, process_error, rpc_error]
+    examples:
+      - {given: {first_write: stalled_until_deadline, second_write: queued_with_live_context}, then: {first_error: timeout, second_error: retired, second_dispatched: false}}
+  - name: Notify
+    post:
+      - "uses the same bounded writer and retirement rules as Call and returns when the notification is sent or fails. Does not wait for a response"
+    errors: [timeout, canceled, peer_gone, retired, process_error]
+    examples:
+      - {given: {context: done_before_dispatch}, then: {notification_dispatched: false}}
+  - name: Stop
+    post:
+      - "retires the connection once. Closes pipes, unblocks all exchanges and kills a child still alive. Waits for the owned reaper within ctx. Context expiration never abandons the reaper. Safe to repeat and safe against an overlapping exchange"
+      - "the caller attempts protocol shutdown and exit, then uses Stop with the same deadline. Stop issues no protocol requests"
+    errors: [timeout, canceled, process_error]
+    examples:
+      - {given: {peer: stdout_closed_child_alive, context: live}, then: {child_reaped: true}}
+errors:
+  timeout: "the exchange or retirement reached its deadline"
+  canceled: "its context was canceled"
+  peer_gone: "unexpected child exit or terminal peer disconnect before local retirement"
+  retired: "a different caller retired this connection"
+  process_error: "local start, framing, pipe or process failure"
+  rpc_error: "the peer returned a JSON-RPC error. Its code and message are returned verbatim"
+invariants:
+  - "the transport owns only one child and one connection. It never creates a replacement or replays a request"
+  - "waiting writers and response waiters terminate when this connection retires"
+  - "RPCCode is zero except for rpc_error"
