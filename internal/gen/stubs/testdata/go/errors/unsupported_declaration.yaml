@@ -1,0 +1,12 @@
+contract: shop.unsupportedDeclaration
+kind: module
+version: 1
+status: draft
+package: internal/shop/cart
+layer: adapter
+allowed_imports: []
+owner: P9-03
+summary: The Go function declaration has a body.
+interface:
+  go: |
+    func Total() int { return 0 }

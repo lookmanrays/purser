@@ -1,0 +1,8 @@
+contract: shop.cartData
+kind: data
+version: 1
+status: draft
+owner: P9-03
+summary: The cart identifier.
+data:
+  - {name: id, type: string, required: true}

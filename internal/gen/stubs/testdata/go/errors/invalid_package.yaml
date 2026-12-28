@@ -1,0 +1,12 @@
+contract: shop.invalidPackage
+kind: module
+version: 1
+status: draft
+package: internal/shop/func
+layer: adapter
+allowed_imports: []
+owner: P9-03
+summary: The package name is a Go keyword.
+interface:
+  go: |
+    type Cart struct{}
