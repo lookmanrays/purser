@@ -35,8 +35,19 @@ Work only inside that directory from now on.
     | grep -E '^[+-]' | grep -vE '^(\+\+\+|---) ' | grep -vcE '^[+-][[:space:]]*$'
   ```
 
-  Report that number in the pull request.
+  Use the fixture corpus count below when the brief calls for it. Report the count in the pull request.
 - Do not refactor, rename or improve anything the brief does not ask for.
+
+### Fixture corpus budget
+
+For a brief that uses this count, take the changed files under the brief's batch directory from `git diff --no-renames --name-only origin/main...HEAD -- <batch directory>`. Count nonblank added and deleted lines for each of those files, including stubs, dependency doubles and tool configuration under `testdata/`. Apply these rules per file:
+
+- Exclude paths matching the brief's `tests_frozen`. Check them against the freeze tag.
+- Exclude each approved item's top-level `item.yaml` and `contract.yaml`. Review those files against the exact approved item list and validate both schemas.
+- Exclude byte-identical copies of approved upstream blobs, including licenses and notices, after verifying the blob IDs. For a file adapted from an approved blob, use `git diff --no-index --no-ext-diff --no-color -U0 -- <verified upstream copy> <fixture file>` and count its nonblank added lines. Review the full adaptation diff for fidelity.
+- For all other files, use `git diff --no-renames --no-ext-diff --no-color -U0 origin/main...HEAD -- <file>` and count nonblank added and deleted lines. Count only lines in patch hunks, excluding the patch headers.
+
+In the build PR, list the authored line count per changed file and the total. Identify every excluded or adapted file and the rule used. The reviewer checks the count against the same Git base and approved blobs.
 
 ## 4. Fidelity rules
 
